@@ -1,11 +1,15 @@
 type Status = 'present' | 'excused' | 'absent';
-type Meeting = { id: string; starts_at: string };
+type Meeting = { id: string; starts_at: string; cancelled_reason?: string | null };
 type Row = { meeting_id: string; status: Status; checked_in_at: string | null; method: string };
 
-/** Past meetings (newest first) joined with attendance records; missing records count as absent. */
+/**
+ * Past meetings (newest first) joined with attendance records; missing records count as absent.
+ * Cancelled meetings (e.g. Nov 23, Thanksgiving) were never held, so they are left out (owner, 2026-12-03).
+ */
 export function attendanceHistory<M extends Meeting>(pastMeetings: M[], rows: Row[]) {
   const byMeeting = new Map(rows.map((r) => [r.meeting_id, r]));
-  const items = [...pastMeetings]
+  const items = pastMeetings
+    .filter((m) => !m.cancelled_reason)
     .sort((a, b) => b.starts_at.localeCompare(a.starts_at))
     .map((m) => {
       const r = byMeeting.get(m.id);

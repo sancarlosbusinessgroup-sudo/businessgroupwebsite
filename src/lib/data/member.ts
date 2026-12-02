@@ -69,13 +69,14 @@ export async function getAdminStats(range: DateRange): Promise<AdminStatRow[]> {
   }));
 }
 
-/** Calendar date (Pacific) of the most recent group meeting that has started, for "this meeting cycle". */
+/** Calendar date (Pacific) of the most recent group meeting that has started and wasn't cancelled, for "this meeting cycle". */
 export async function getLastMeetingDate(): Promise<string | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('meetings')
     .select('starts_at')
     .eq('category', 'Networking')
+    .is('cancelled_reason', null)
     .lte('starts_at', new Date().toISOString())
     .order('starts_at', { ascending: false })
     .limit(1)

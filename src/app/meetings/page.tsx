@@ -34,8 +34,10 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
     supabase.from('rsvps').select('meeting_id, attending').eq('profile_id', me.id),
     supabase
       .from('meetings')
-      .select('id, starts_at, ends_at')
+      .select('id, starts_at, ends_at, cancelled_reason')
       .eq('category', 'Networking')
+      // A cancelled meeting was never held: not "Absent" in the history (owner, 2026-12-03).
+      .is('cancelled_reason', null)
       .lt('ends_at', new Date().toISOString())
       .gte('starts_at', since)
       .order('starts_at', { ascending: false }),

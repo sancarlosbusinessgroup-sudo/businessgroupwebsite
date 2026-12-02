@@ -22,6 +22,18 @@ describe('attendanceHistory', () => {
     expect(h.held).toBe(4);
   });
 
+  it('leaves out cancelled meetings: no "Absent", not counted as held, no break in the streak (Nov 23, Thanksgiving)', () => {
+    const withCancelled = [meetings[0]!, { id: 'c1', starts_at: '2026-09-28T15:15:00Z', cancelled_reason: 'Thanksgiving Holiday' }, meetings[2]!];
+    const rows = [
+      { meeting_id: 'm1', status: 'present' as const, checked_in_at: null, method: 'self' },
+      { meeting_id: 'm3', status: 'present' as const, checked_in_at: null, method: 'self' },
+    ];
+    const h = attendanceHistory(withCancelled, rows);
+    expect(h.items.map((i) => i.meeting.id)).toEqual(['m1', 'm3']);
+    expect(h.held).toBe(2);
+    expect(h.streak).toBe(2);
+  });
+
   it('an excused absence does not break the streak', () => {
     const rows = [
       { meeting_id: 'm1', status: 'present' as const, checked_in_at: null, method: 'self' },

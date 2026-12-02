@@ -55,7 +55,7 @@ const info: Record<SlideKey, SlideInfo> = {
   visitor_path: { label: 'Visitors (how to join)' },
   leadership: { label: 'Meet the Management Team', time: '8:31' },
   guests: { label: 'Introduction of Visitors' },
-  infomercials: { label: '60-second infomercial and reporting', time: '8:33' },
+  infomercials: { label: '30-second infomercial and 30-second reporting', time: '8:33' },
   asks: { label: 'This week we’re looking for…', time: '8:33' },
   statistics: { label: 'Statistics', time: '9:00' },
   leaderboards: { label: 'Leaderboards', time: '9:00' },
@@ -192,7 +192,7 @@ export type TimerKey = (typeof TIMER_KEYS)[number];
 export type TimerSettings = Record<TimerKey, boolean>;
 
 export const timerLabels: Record<TimerKey, string> = {
-  infomercials: '60-second infomercial and reporting',
+  infomercials: '30-second infomercial and 30-second reporting',
   five_minute: '5-minute presentation slide',
   five_materials: 'Slides added for the 5-minute presentation',
   five_qa: 'Questions for the 5-minute presentation',

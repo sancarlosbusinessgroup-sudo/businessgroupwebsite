@@ -650,8 +650,8 @@ export function buildSlides(d: DeckData): DeckSlide[] {
         page(key, { title: 'Introduction of Visitors', center: true, body: null });
         break;
       case 'infomercials': {
-        const items: [IconName, string][] = [
-          ['megaphone', 'Infomercial'],
+        // Owner, 2026-12-03: 30 seconds for the infomercial, 30 seconds for reporting (people were using all 60 on themselves).
+        const reporting: [IconName, string][] = [
           ['share', 'Referrals'],
           ['chat', 'One-to-ones'],
           ['dollar', 'Closed business'],
@@ -659,22 +659,31 @@ export function buildSlides(d: DeckData): DeckSlide[] {
           ['star', 'Testimonials'],
           ['bulb', 'Leads'],
         ];
+        const group = (heading: string, items: [IconName, string][], cols: number) => (
+          <section className="flex flex-col gap-[0.8cqw]" aria-label={heading}>
+            <h3 className="font-display m-0 text-[1.6cqw] font-extrabold" style={{ color: BLUE }}>
+              {heading}
+            </h3>
+            <ul className="m-0 grid list-none gap-[1.2cqw] p-0" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+              {items.map(([icon, t]) => (
+                <li key={t} className={`${card(true)} flex items-center gap-[1cqw] px-[1.2cqw] py-[1.1cqw]`}>
+                  <Badge name={icon} size={3.8} />
+                  <span className="font-display text-[1.8cqw] leading-tight font-bold" style={{ color: INK }}>
+                    {t}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
         page(key, {
-          title: '60-second infomercial and reporting',
-          aside: d.timers.infomercials ? <SlideTimer seconds={60} label="60-second infomercial" /> : undefined,
+          title: '30-second infomercial and 30-second reporting',
+          aside: d.timers.infomercials ? <SlideTimer seconds={60} label="Infomercial and reporting" /> : undefined,
           body: (
-            <>
-              <ul className="m-0 grid list-none grid-cols-4 gap-[1.2cqw] p-0">
-                {items.map(([icon, t]) => (
-                  <li key={t} className={`${card(true)} flex items-center gap-[1cqw] px-[1.2cqw] py-[1.1cqw]`}>
-                    <Badge name={icon} size={3.8} />
-                    <span className="font-display text-[1.8cqw] leading-tight font-bold" style={{ color: INK }}>
-                      {t}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <div className="grid items-start gap-[2cqw]" style={{ gridTemplateColumns: '1fr 3fr' }}>
+              {group('Infomercial · 30 seconds', [['megaphone', 'Infomercial']], 1)}
+              {group('Reporting · 30 seconds', reporting, 3)}
+            </div>
           ),
         });
         break;

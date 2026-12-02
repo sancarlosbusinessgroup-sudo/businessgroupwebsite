@@ -49,7 +49,7 @@ describe('slide settings', () => {
       slideTime('ten_minute'),
       slideTime('adjourn'),
     ]).toEqual(['8:15', '8:30', '8:33', '9:10', '9:11', '9:45']);
-    expect(slideLabel('infomercials')).toBe('60-second infomercial and reporting');
+    expect(slideLabel('infomercials')).toBe('30-second infomercial and 30-second reporting');
     // Back in the standard deck after the infomercials (owner, 2026-10-24).
     expect(slideLabel('guests')).toBe('Introduction of Visitors');
     for (const k of SLIDE_KEYS) expect(slideLabel(k)).toMatch(/\w/);

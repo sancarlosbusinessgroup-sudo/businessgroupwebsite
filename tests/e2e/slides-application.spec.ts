@@ -64,7 +64,7 @@ test.describe('meeting slides follow the new agenda', () => {
       'Let’s begin (meeting called to order)',
       'Visitors (how to join)',
       'Meet the Management Team',
-      '60-second infomercial and reporting',
+      '30-second infomercial and 30-second reporting',
       'Introduction of Visitors',
       'Statistics',
       // Owner, 2026-11-25: two leaderboards slides, this month and the year so far (test-plan 172).
@@ -134,7 +134,7 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(deck.getByRole('heading', { name: 'Introduction of Guests' })).toHaveCount(0);
     const info = deck.getByRole('group').filter({ visible: true });
     await expect(info.getByRole('listitem')).toHaveText(['Infomercial', 'Referrals', 'One-to-ones', 'Closed business', 'Thank-yous', 'Testimonials', 'Leads']);
-    await expect(info.getByRole('heading', { name: '60-second infomercial and reporting' })).toBeVisible();
+    await expect(info.getByRole('heading', { name: '30-second infomercial and 30-second reporting' })).toBeVisible();
     // No sentence under the title (owner, 2026-10-22).
     await expect(info.getByText(/Tells who you are/)).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
@@ -273,7 +273,7 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(page.getByText('Website added.')).toBeVisible();
     const form = page.getByRole('form', { name: 'Slides to show' });
     for (const box of await form.getByRole('checkbox', { name: /^Show timer:/ }).all()) await expect(box).not.toBeChecked();
-    await form.getByLabel('Show timer: 60-second infomercial and reporting').check();
+    await form.getByLabel('Show timer: 30-second infomercial and 30-second reporting').check();
     await form.getByLabel('Show timer: 5-minute presentation slide').check();
     await form.getByLabel('Show timer: Questions for the 10-minute presentation').check();
     // The question slides are optional since 2026-10-23: switch them on to check their timers.
@@ -284,13 +284,13 @@ test.describe('meeting slides follow the new agenda', () => {
     await expectAccessible(page);
 
     await page.getByRole('link', { name: 'Open the slides' }).click();
-    await goToSlide(deck, page, '60-second infomercial and reporting');
-    const timer = deck.getByRole('timer', { name: /60-second infomercial/ });
+    await goToSlide(deck, page, '30-second infomercial and 30-second reporting');
+    const timer = deck.getByRole('timer', { name: /Infomercial and reporting/ });
     await expect(timer).toHaveText('1:00');
-    await deck.getByRole('button', { name: /Start timer \(60-second infomercial\)/ }).click();
+    await deck.getByRole('button', { name: /Start timer \(Infomercial and reporting\)/ }).click();
     await expect(timer).not.toHaveText('1:00', { timeout: 3000 });
     await deck.getByRole('button', { name: /Pause/ }).click();
-    await deck.getByRole('button', { name: /Reset 60-second infomercial/ }).click();
+    await deck.getByRole('button', { name: /Reset Infomercial and reporting/ }).click();
     await expect(timer).toHaveText('1:00');
     await goToSlide(deck, page, '5-Minute Educational Presentation');
     await expect(deck.getByRole('timer', { name: /5-minute presentation/ })).toBeVisible();
