@@ -75,3 +75,50 @@ test.describe('past members', () => {
     await expect(page.getByText(/Lena Formerly/).first()).toBeVisible();
   });
 });
+
+test.describe('add a past member', () => {
+  test('admins add one from the Past members list (invalid, then valid, then a duplicate) @responsive', async ({ page }) => {
+    const first = 'Quinn';
+    // Past members get a placeholder email, so global setup doesn't remove them: a fresh name each run.
+    const last = `Gone${test.info().project.name}${Date.now().toString(36)}`;
+    await login(page, users.admin, undefined, '/admin/members?status=past');
+    await page.getByRole('button', { name: 'Add a past member' }).click();
+    const form = page.getByRole('form', { name: 'Add a past member' });
+    await expect(form.getByLabel('First name')).toBeFocused();
+    await form.getByRole('button', { name: 'Add past member' }).click();
+    await expect(form.getByText('First name is required')).toBeVisible();
+    await expect(form.getByText('Last name is required')).toBeVisible();
+    await expectAccessible(page);
+
+    await form.getByLabel('First name').fill(first);
+    await form.getByLabel('Last name').fill(last);
+    await form.getByLabel('Business name').fill('Gone Realty');
+    await form.getByLabel('Phone').fill('(650) 555-0199');
+    await form.getByRole('button', { name: 'Add past member' }).click();
+    await expect(form.getByText(`${first} ${last} was added as a past member.`)).toBeVisible();
+    await expect(form.getByLabel('First name')).toHaveValue('');
+
+    // Saved as a past member: inactive, out of the directory, no way to sign in, placeholder email.
+    const [p] = await db<{ id: string; status: string; is_past_member: boolean; show_in_directory: boolean; business_name: string }>(
+      `profiles?select=id,status,is_past_member,show_in_directory,business_name&first_name=eq.${first}&last_name=eq.${last}`,
+    );
+    expect(p).toMatchObject({ status: 'inactive', is_past_member: true, show_in_directory: false, business_name: 'Gone Realty' });
+    const [c] = await db<{ email: string; phone: string }>(`member_contacts?select=email,phone&profile_id=eq.${p!.id}`);
+    expect(c!.email).toMatch(/@past-member\.invalid$/);
+    expect(c!.phone).toBe('(650) 555-0199');
+    await page.reload();
+    await expect(page.getByRole('row', { name: new RegExp(`${first} ${last}`) })).toBeVisible();
+
+    // The same name again is refused.
+    await page.getByRole('button', { name: 'Add a past member' }).click();
+    await form.getByLabel('First name').fill(first.toUpperCase());
+    await form.getByLabel('Last name').fill(last);
+    await form.getByRole('button', { name: 'Add past member' }).click();
+    await expect(form.getByText(`${first.toUpperCase()} ${last} is already a past member.`)).toBeVisible();
+  });
+
+  test('members cannot reach the Past members list', async ({ page }) => {
+    await login(page, users.member, undefined, '/admin/members?status=past');
+    await expect(page.getByRole('button', { name: 'Add a past member' })).toHaveCount(0);
+  });
+});

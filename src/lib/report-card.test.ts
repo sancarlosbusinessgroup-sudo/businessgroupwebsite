@@ -46,4 +46,11 @@ describe('report cards (owner, 2026-11-24)', () => {
     const lines = reportCardLines({ ...base, meetingsHeld: 0, attended: 0 }, { one_on_ones: null, referrals: null, visitors: null, attendance_pct: 75 });
     expect(lines[0]).toMatchObject({ value: 'No meetings with attendance taken', met: null });
   });
+
+  it('closed business shows only for Super Admins (owner, 2026-12-04)', () => {
+    const goals = { one_on_ones: null, referrals: null, visitors: null, attendance_pct: null };
+    expect(reportCardLines(base, goals).find((l) => l.key === 'closed')).toMatchObject({ value: '1 / 0' });
+    expect(reportCardLines(base, goals, { closed: true }).some((l) => l.key === 'closed')).toBe(true);
+    expect(reportCardLines(base, goals, { closed: false }).some((l) => l.key === 'closed')).toBe(false);
+  });
 });

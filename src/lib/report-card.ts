@@ -75,8 +75,10 @@ export type ReportCardLine = { key: string; label: string; value: string; goal: 
 export const attendancePct = (c: Pick<ReportCardInput, 'meetingsHeld' | 'attended'>) =>
   c.meetingsHeld ? Math.round((c.attended / c.meetingsHeld) * 100) : null;
 
-/** The lines of one member's report card, with each goal and whether it was met (null when there is no goal). */
-export function reportCardLines(c: ReportCardInput, goals: Goals): ReportCardLine[] {
+/** The lines of one member's report card, with each goal and whether it was met (null when there is no goal).
+ *  Closed business is shown only to Super Admins (owner, 2026-12-04): pass `{ closed: false }` for other admins. */
+export function reportCardLines(c: ReportCardInput, goals: Goals, opts: { closed?: boolean } = {}): ReportCardLine[] {
+  const showClosed = opts.closed ?? true;
   const pct = attendancePct(c);
   const vs = (n: number, goal: number | null) => (goal == null ? null : n >= goal);
   return [
@@ -107,7 +109,9 @@ export function reportCardLines(c: ReportCardInput, goals: Goals): ReportCardLin
       met: vs(c.referralsGiven, goals.referrals),
     },
     { key: 'referrals_received', label: 'Referrals received', value: String(c.referralsReceived), goal: null, met: null },
-    { key: 'closed', label: 'Closed business (given / received)', value: `${c.closedGiven} / ${c.closedReceived}`, goal: null, met: null },
+    ...(showClosed
+      ? [{ key: 'closed', label: 'Closed business (given / received)', value: `${c.closedGiven} / ${c.closedReceived}`, goal: null, met: null }]
+      : []),
     {
       key: 'visitors',
       label: 'Visitors brought',

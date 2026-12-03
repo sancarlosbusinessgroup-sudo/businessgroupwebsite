@@ -15,12 +15,14 @@ import { matchesMember, parseStatsSearch, statsQuery, statValue, visibleStatColu
 export const metadata: Metadata = { title: 'Member Stats' };
 
 export default async function AdminStatsPage({ searchParams }: { searchParams: Promise<StatsSearch> }) {
-  await requireAdmin();
+  const viewer = await requireAdmin();
+  // Per-member closed business is for Super Admins only (owner, 2026-12-04); the database returns it empty for others.
+  const superAdmin = !!viewer.profile.is_owner;
   // Live (owner, 2026-11-25): read before the page data; the page reloads by itself when activity changes.
   const liveVersion = await getActivityVersion(REPORT_KINDS);
   const sp = await searchParams;
   const { period, range, sort, dir } = parseStatsSearch(sp, await getLastMeetingDate());
-  const showClosed = sp.closed === '1';
+  const showClosed = superAdmin && sp.closed === '1';
   const statColumns = visibleStatColumns(showClosed);
   const rows = sortStatRows(await getAdminStats(range), sort, dir).filter((r) => matchesMember(r, sp.q));
   const totals = Object.fromEntries(statColumns.map((c) => [c.key, rows.reduce((n, r) => n + Number(r[c.key]), 0)]));
@@ -39,8 +41,9 @@ export default async function AdminStatsPage({ searchParams }: { searchParams: P
         <h1 className="font-display m-0 text-[clamp(28px,3.4vw,40px)] font-extrabold">Member Stats</h1>
         <AdminNav current="/admin/stats" />
         <HowThisWorks tab="/admin/stats">
-          Per-member counts are visible to admins only. Members see the leaderboard and group totals. One-on-ones count for both members as soon as one of them reports it;
-          referrals and closed business count for the member who gave the referral. Business given and received add up the dollar value of closed business.
+          Per-member counts are visible to admins only. Members see the leaderboard and group totals. One-on-ones count for both members as soon as one of them
+          reports it; referrals and closed business count for the member who gave the referral. Business given and received add up the dollar value of closed
+          business.
         </HowThisWorks>
 
         <form action="/admin/stats" className="card flex flex-wrap items-end gap-4 p-5" aria-label="Choose a period">
@@ -74,10 +77,12 @@ export default async function AdminStatsPage({ searchParams }: { searchParams: P
             </label>
             <input id="q" name="q" type="search" className="field" placeholder="Name or business" defaultValue={sp.q ?? ''} maxLength={100} />
           </div>
-          <label className="flex min-h-11 items-center gap-2 text-base">
-            <input type="checkbox" name="closed" value="1" defaultChecked={showClosed} className="h-5 w-5" />
-            Show closed business (confidential)
-          </label>
+          {superAdmin ? (
+            <label className="flex min-h-11 items-center gap-2 text-base">
+              <input type="checkbox" name="closed" value="1" defaultChecked={showClosed} className="h-5 w-5" />
+              Show closed business (confidential)
+            </label>
+          ) : null}
           {sp.sort ? <input type="hidden" name="sort" value={sp.sort} /> : null}
           {sp.dir ? <input type="hidden" name="dir" value={sp.dir} /> : null}
           <button type="submit" className="btn btn-primary btn-sm">

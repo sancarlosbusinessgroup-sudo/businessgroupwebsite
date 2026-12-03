@@ -14,7 +14,8 @@ export const metadata: Metadata = { title: 'Report Cards' };
  * with the group's goals, each card downloadable as a PDF.
  */
 export default async function ReportCardsPage({ searchParams }: { searchParams: Promise<{ q?: string; m?: string }> }) {
-  await requireAdmin();
+  const viewer = await requireAdmin();
+  const superAdmin = !!viewer.profile.is_owner;
   const sp = await searchParams;
   const options = quarterOptions();
   const range = (sp.q && options.find((o) => o.key === sp.q)) || quarterRange(quarterOf(new Date()))!;
@@ -63,7 +64,7 @@ export default async function ReportCardsPage({ searchParams }: { searchParams: 
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {members.map((m) => {
-                const lines = reportCardLines(m.card, goals);
+                const lines = reportCardLines(m.card, goals, { closed: superAdmin });
                 const sum = goalsSummary(lines);
                 const pct = attendancePct(m.card);
                 return (

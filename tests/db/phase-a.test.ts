@@ -134,6 +134,8 @@ describe('stats', () => {
 
   it('admin stats count one-on-ones (confirmed, for both), referrals and closed deals (giver), received deals and visitors', async () => {
     await tx(async (c) => {
+      // Per-member closed business figures are for Super Admins only (owner, 2026-12-04).
+      await c.query(`update profiles set is_owner = true where id = $1`, [ids.admin]);
       const from = (await c.query(`select ${today}::text as d`)).rows[0]?.d as string;
       const before = await statsFor(c, from);
       // confirmed + unconfirmed one-on-one today
@@ -200,6 +202,8 @@ describe('stats', () => {
 
   it('group totals count each confirmed one-on-one once', async () => {
     await tx(async (c) => {
+      // Per-member closed business figures are for Super Admins only (owner, 2026-12-04).
+      await c.query(`update profiles set is_owner = true where id = $1`, [ids.admin]);
       const from = (await c.query(`select ${today}::text as d`)).rows[0]?.d as string;
       const get = async () => {
         await actAs(c, ids.member);

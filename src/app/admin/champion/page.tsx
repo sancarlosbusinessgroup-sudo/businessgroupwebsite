@@ -27,7 +27,9 @@ export const metadata: Metadata = { title: 'BARP Champion' };
  * meeting up to the end of this one. Lifetime points are kept and shown too. Monthly champions before that stay listed.
  */
 export default async function AdminChampionPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
-  await requireAdmin();
+  const viewer = await requireAdmin();
+  // Closed business per member is for Super Admins only (owner, 2026-12-04).
+  const superAdmin = !!viewer.profile.is_owner;
   // Live (owner, 2026-11-25): read before the page data; the page reloads by itself when activity changes.
   const liveVersion = await getActivityVersion(ACTIVITY_KINDS);
   const sp = await searchParams;
@@ -158,7 +160,7 @@ export default async function AdminChampionPage({ searchParams }: { searchParams
                     <th scope="col">Points</th>
                     {!lifetimeView ? <th scope="col">Lifetime points</th> : null}
                     <th scope="col">Referrals</th>
-                    <th scope="col">Closed business</th>
+                    {superAdmin ? <th scope="col">Closed business</th> : null}
                     <th scope="col">One-on-ones</th>
                     <th scope="col">Visitors</th>
                     <th scope="col">Meetings</th>
@@ -174,10 +176,12 @@ export default async function AdminChampionPage({ searchParams }: { searchParams
                       <td className="font-bold tabular-nums">{r.points}</td>
                       {!lifetimeView ? <td className="tabular-nums">{lifetimePts.get(r.id) ?? 0}</td> : null}
                       <td className="tabular-nums">{r.referrals}</td>
-                      <td className="tabular-nums">
-                        {r.closed}
-                        {r.closedAmount ? ` (${formatMoney(r.closedAmount)})` : ''}
-                      </td>
+                      {superAdmin ? (
+                        <td className="tabular-nums">
+                          {r.closed}
+                          {r.closedAmount ? ` (${formatMoney(r.closedAmount)})` : ''}
+                        </td>
+                      ) : null}
                       <td className="tabular-nums">{r.oneOnOnes}</td>
                       <td className="tabular-nums">
                         {r.visitors}

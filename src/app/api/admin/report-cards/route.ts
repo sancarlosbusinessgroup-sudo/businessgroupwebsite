@@ -1,7 +1,7 @@
 // Member report cards as a PDF: one member (?m=) or everyone, for a quarter (?q=2026-Q4). Admins only (owner, 2026-11-24).
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getViewer, isAdmin } from '@/lib/auth';
+import { getViewer, isAdmin, isSuperAdmin } from '@/lib/auth';
 import { loadReportCards } from '@/lib/data/report-cards';
 import { formatMeetingDate } from '@/lib/dates';
 import { buildPdf, pdfResponse, type PdfBlock } from '@/lib/pdf';
@@ -10,7 +10,9 @@ import { goalsSummary, quarterOf, quarterRange, reportCardLines } from '@/lib/re
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
-  if (!isAdmin(await getViewer())) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const viewer = await getViewer();
+  if (!isAdmin(viewer)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const superAdmin = isSuperAdmin(viewer);
   const sp = new URL(request.url).searchParams;
   const range = quarterRange(sp.get('q') ?? quarterOf(new Date()));
   if (!range) return NextResponse.json({ error: 'bad request' }, { status: 400 });
@@ -24,7 +26,7 @@ export async function GET(request: Request) {
   const blocks: PdfBlock[] = [];
   chosen.forEach((m, n) => {
     if (n) blocks.push({ kind: 'pagebreak' });
-    const lines = reportCardLines(m.card, goals);
+    const lines = reportCardLines(m.card, goals, { closed: superAdmin });
     const sum = goalsSummary(lines);
     blocks.push(
       { kind: 'title', text: `Report card: ${m.name}` },

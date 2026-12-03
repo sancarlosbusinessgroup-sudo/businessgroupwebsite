@@ -133,6 +133,9 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
               <h2 id="ref-h" className="h3">
                 Referrals ({refRes.data?.length ?? 0})
               </h2>
+              {!viewer.profile.is_owner ? (
+                <p className="text-ink-muted m-0 text-sm">Closed business is confidential: only the Super Admins see closed business entries here.</p>
+              ) : null}
               {!refRes.data?.length ? (
                 <EmptyState title="No referrals yet" />
               ) : (

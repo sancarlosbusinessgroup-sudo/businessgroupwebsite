@@ -599,6 +599,14 @@ export const adminProfileSchema = profileSchema.extend({
   status: z.enum(memberStatuses, { error: 'Choose a status' }),
 });
 
+/** Admin → Members → Past members → "Add a past member" (owner, 2026-12-04). */
+export const pastMemberSchema = z.object({
+  firstName: text(60, 'First name'),
+  lastName: text(60, 'Last name'),
+  businessName: optionalText(120, 'Business name'),
+  phone,
+});
+
 /** A group meeting (Monday networking meeting) as an admin edits or adds it. */
 export const meetingSchema = z
   .object({

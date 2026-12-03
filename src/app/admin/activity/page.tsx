@@ -23,7 +23,9 @@ const nm = (p: Person) => (p ? `${p.first_name} ${p.last_name}` : 'Former member
 
 /** Everything members have filed, for admins to remove mistakes or duplicates (owner, 2026-10-23). */
 export default async function AdminActivityPage() {
-  await requireAdmin();
+  const viewer = await requireAdmin();
+  // Closed business entries are for Super Admins only (owner, 2026-12-04); the database leaves them out for other admins.
+  const superAdmin = !!viewer.profile.is_owner;
   // Live (owner, 2026-11-25): read before the page data; the page reloads by itself when activity changes.
   const liveVersion = await getActivityVersion(REPORT_KINDS);
   const supabase = await createClient();
@@ -79,6 +81,9 @@ export default async function AdminActivityPage() {
           <h2 id="refs-h" className="font-display m-0 text-xl font-extrabold">
             Referral slips ({refs.length})
           </h2>
+          {!superAdmin ? (
+            <p className="text-ink-muted m-0 text-sm">Closed business is confidential: only the Super Admins see closed business entries here.</p>
+          ) : null}
           {refs.length === 0 ? (
             <EmptyState title="No referral slips yet" />
           ) : (

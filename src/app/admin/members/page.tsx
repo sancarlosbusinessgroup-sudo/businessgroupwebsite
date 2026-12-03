@@ -5,6 +5,7 @@ import { HowThisWorks } from '@/components/HowThisWorks';
 import { EmptyState, Pill } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { AddPastMember } from './AddPastMember';
 
 export const metadata: Metadata = { title: 'Members' };
 
@@ -52,10 +53,13 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
           else&apos;s record is kept in the <Link href="/admin/history">change history</Link>.
         </HowThisWorks>
         {status === 'past' ? (
-          <p className="text-ink-muted m-0">
-            Past members left the group but are kept so business they gave members can be recorded. They are not in the members directory and can&apos;t sign
-            in.
-          </p>
+          <>
+            <p className="text-ink-muted m-0">
+              Past members left the group but are kept so business they gave members can be recorded. They are not in the members directory and can&apos;t sign
+              in.
+            </p>
+            <AddPastMember />
+          </>
         ) : null}
         <form action="/admin/members" method="get" role="search" className="flex flex-wrap items-end gap-3">
           <div className="min-w-[240px] flex-1">
