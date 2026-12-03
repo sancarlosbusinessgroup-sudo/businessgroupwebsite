@@ -1680,6 +1680,18 @@ export type Database = {
         };
         Returns: string;
       };
+      file_closed_business_received: {
+        Args: {
+          p_from: string;
+          p_contact_name: string;
+          p_phone: string | null;
+          p_email: string | null;
+          p_amount: number | null;
+          p_notes: string | null;
+          p_closed_on?: string | null;
+        };
+        Returns: string;
+      };
       set_speaker_topic: { Args: { p_meeting: string; p_slot: string; p_topic: string; p_description: string }; Returns: undefined };
       holds_presentation: { Args: { p_meeting: string; p_after: string }; Returns: boolean };
       can_upload_presenter_file: { Args: { p_name: string }; Returns: boolean };

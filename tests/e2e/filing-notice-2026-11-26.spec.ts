@@ -91,8 +91,9 @@ test('closed business: filing one, and marking a received referral as closed, bo
   await login(pr, users.member2, undefined, '/closed-business');
   await pr.goto('/closed-business');
   const form = pr.getByRole('form', { name: 'File a closed business' });
-  await form.getByLabel('Referred to member').selectOption({ label: 'Morgan Member · Test Member Studio' });
-  await form.getByLabel('Name of referral').fill(`Filed deal ${stamp}`);
+  await form.getByLabel('I gave this business').check();
+  await form.getByLabel('Member you referred it to').selectOption({ label: 'Morgan Member · Test Member Studio' });
+  await form.getByLabel("Client's name").fill(`Filed deal ${stamp}`);
   await form.getByLabel('Value of the business ($)').fill('900');
   await form.getByRole('button', { name: 'File closed business' }).click();
   await expectNotice(pr, 'Counted now', /^Your closed business is confirmed!$/);

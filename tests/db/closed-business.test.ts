@@ -30,7 +30,11 @@ describe('file a closed business', () => {
         ])
       ).rows[0].id;
       await c.query('reset role');
-      const row = (await c.query(`select from_id, to_id, contact_name, prospect_phone, prospect_email, amount, notes, status, closed_at from referrals where id = $1`, [id])).rows[0];
+      const row = (
+        await c.query(`select from_id, to_id, contact_name, prospect_phone, prospect_email, amount, notes, status, closed_at from referrals where id = $1`, [
+          id,
+        ])
+      ).rows[0];
       expect(row).toMatchObject({
         from_id: ids.member,
         to_id: ids.member3,
@@ -90,6 +94,58 @@ describe('file a closed business', () => {
       await c.query('reset role');
       await c.query(`set local role anon`);
       await expect(c.query(`select public.file_closed_business($1, 'Client', null, null, null, null)`, [ids.member3])).rejects.toThrow(/permission denied/);
+    });
+  });
+});
+
+// Migration 20261204000001_closed_business_received.sql (owner, 2026-12-04): the member who RECEIVED the
+// business files it, saved as the other member's referral to them (Bayside Chiropractic / Viv).
+describe('file a closed business you received', () => {
+  it('saves a closed referral from the chosen member to the caller, on the closed date', async () => {
+    await tx(async (c) => {
+      await actAs(c, ids.member3);
+      const id = (
+        await c.query(`select public.file_closed_business_received($1, 'Annual care plan', null, null, 5100, 'Family plan', date '2026-11-25') as id`, [
+          ids.member,
+        ])
+      ).rows[0].id;
+      await c.query('reset role');
+      const row = (await c.query(`select from_id, to_id, contact_name, amount, notes, status, closed_at from referrals where id = $1`, [id])).rows[0];
+      expect(row).toMatchObject({ from_id: ids.member, to_id: ids.member3, contact_name: 'Annual care plan', notes: 'Family plan', status: 'closed_deal' });
+      expect(Number(row.amount)).toBe(5100);
+      expect(new Date(row.closed_at).toISOString()).toBe('2026-11-25T20:00:00.000Z');
+    });
+  });
+
+  it('refuses yourself, a pending applicant, a missing name and a negative value; anon and pending cannot call it', async () => {
+    await tx(async (c) => {
+      await actAs(c, ids.member3);
+      for (const [args, msg] of [
+        [[ids.member3, 'Myself'], /another member/],
+        [[ids.pending, 'Someone'], /approved member/],
+        [[ids.member, ' a '], /name/],
+      ] as const) {
+        await c.query('savepoint s');
+        await expect(c.query(`select public.file_closed_business_received($1, $2, null, null, null, null)`, [...args])).rejects.toThrow(msg);
+        await c.query('rollback to savepoint s');
+      }
+      await c.query('savepoint v');
+      await expect(c.query(`select public.file_closed_business_received($1, 'Client', null, null, -5, null)`, [ids.member])).rejects.toThrow(/value/);
+      await c.query('rollback to savepoint v');
+
+      await c.query('reset role');
+      await actAs(c, ids.pending);
+      await c.query('savepoint p');
+      await expect(c.query(`select public.file_closed_business_received($1, 'Client', null, null, null, null)`, [ids.member])).rejects.toThrow(
+        /approved members/,
+      );
+      await c.query('rollback to savepoint p');
+
+      await c.query('reset role');
+      await c.query(`set local role anon`);
+      await expect(c.query(`select public.file_closed_business_received($1, 'Client', null, null, null, null)`, [ids.member])).rejects.toThrow(
+        /permission denied/,
+      );
     });
   });
 });

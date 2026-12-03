@@ -292,6 +292,15 @@ export const referralSchema = z.object({
   referredOn: pastDate(),
 });
 
+/**
+ * File a closed business (owner, 2026-12-04): the member says which side they were on, so a member who
+ * received the business can file it too. `toId` is the other member: who they referred it to, or who referred it to them.
+ */
+export const closedBusinessSchema = referralSchema.extend({
+  direction: z.enum(['gave', 'received'], { error: 'Choose whether you gave or received this business' }),
+  toId: uuid('Choose the other member'),
+});
+
 export const referralUpdateSchema = z.object({
   id: uuid('Missing referral'),
   status: z.enum(referralStatuses, { error: 'Choose a status' }),

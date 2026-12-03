@@ -29,6 +29,7 @@ import {
   oneOnOneRequestStatuses,
   oneOnOneSchema,
   birthdayErrors,
+  closedBusinessSchema,
   profileSchema,
   referralSchema,
   referralUpdateSchema,
@@ -203,28 +204,35 @@ export async function sendReferral(_prev: ActionState, formData: FormData): Prom
 
 /**
  * A referral the member forgot to file that has already become business (owner, 2026-10-25).
- * Saved as a referral from them, already "closed business", through a checked database function.
+ * Saved already "closed business", through a checked database function. Since 2026-12-04 the member says
+ * which side they were on: "gave" saves it as their referral to the chosen member; "received" saves it as
+ * the chosen member's referral to them (the receiver thanking the giver), and the giver gets the usual
+ * "Referral update: … is now Closed business" email.
  */
 export async function fileClosedBusiness(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formToObject(formData);
-  const parsed = referralSchema.safeParse(values);
+  const parsed = closedBusinessSchema.safeParse(values);
   if (!parsed.success) return { status: 'error', message: 'Please fix the highlighted fields.', errors: fieldErrors(parsed.error), values };
   const { supabase, user } = await session();
   if (!user) return { status: 'error', message: 'Please log in again.' };
   if (parsed.data.toId === user.id) return { status: 'error', errors: { toId: 'Choose another member' }, values };
   const d = parsed.data;
-  const { data: referralId, error } = await supabase.rpc('file_closed_business_on', {
-    p_to: d.toId,
+  const details = {
     p_contact_name: d.contactName,
     p_phone: d.prospectPhone ?? null,
     p_email: d.prospectEmail ?? null,
     p_amount: d.amount ?? null,
     p_notes: d.notes ?? null,
     p_closed_on: d.referredOn ?? null,
-  });
+  };
+  const received = d.direction === 'received';
+  const { data: referralId, error } = received
+    ? await supabase.rpc('file_closed_business_received', { p_from: d.toId, ...details })
+    : await supabase.rpc('file_closed_business_on', { p_to: d.toId, ...details });
   if (isDuplicate(error)) return { status: 'error', message: DUPLICATE_REFERRAL, values };
   if (error || !referralId) return { status: 'error', message: GENERIC, values };
-  after(() => safely('closed business filed', () => onReferralSent(referralId)));
+  if (received) after(() => safely('closed business received filed', () => onReferralUpdated(referralId)));
+  else after(() => safely('closed business filed', () => onReferralSent(referralId)));
   revalidateReferralPages();
   return { status: 'success', message: 'Closed business filed.', filing: 'closed_business_filed' };
 }

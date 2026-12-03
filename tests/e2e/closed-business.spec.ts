@@ -38,9 +38,11 @@ test.describe('closed businesses', () => {
     await login(page, users.member, undefined, '/closed-business');
     const form = page.getByRole('form', { name: 'File a closed business' });
     await form.getByRole('button', { name: 'File closed business' }).click();
-    await expect(form.getByText('Choose a member to refer to')).toBeVisible();
-    await form.getByLabel('Referred to member').selectOption({ label: 'Riley Second · Second Test Bakery' });
-    await form.getByLabel('Name of referral').fill('Corporate catering contract');
+    await expect(form.getByText('Choose whether you gave or received this business')).toBeVisible();
+    await expect(form.getByText('Choose the other member')).toBeVisible();
+    await form.getByLabel('I gave this business').check();
+    await form.getByLabel('Member you referred it to').selectOption({ label: 'Riley Second · Second Test Bakery' });
+    await form.getByLabel("Client's name").fill('Corporate catering contract');
     await form.getByLabel('Phone').fill('(650) 555-0142');
     await form.getByLabel('Email').fill('events@example.org');
     await form.getByLabel('Value of the business ($)').fill('4,200');
@@ -78,6 +80,37 @@ test.describe('closed businesses', () => {
     const got = page.getByRole('region', { name: 'Closed business I received' }).getByRole('listitem').filter({ hasText: 'Corporate catering contract' });
     await expect(got.getByText('$4,200')).toBeVisible();
     await expect(got.getByRole('form', { name: 'Update referral: Corporate catering contract' })).toBeVisible();
+    await expectAccessible(page);
+  });
+
+  // Owner, 2026-12-04: Bayside Chiropractic filed the business Viv gave them and it was saved backwards.
+  test('the member who received the business files it: saved as the other member’s referral to them, giver emailed', async ({ page }) => {
+    await login(page, users.member2, undefined, '/closed-business');
+    const form = page.getByRole('form', { name: 'File a closed business' });
+    await expect(form.getByRole('combobox', { name: /^Other member/ })).toBeVisible();
+    await form.getByLabel('I received this business').check();
+    await form.getByLabel('Member who referred it to you').selectOption({ label: 'Morgan Member · Test Member Studio' });
+    await form.getByLabel("Client's name").fill('Annual care plan for Morgan');
+    await form.getByLabel('Value of the business ($)').fill('5,100');
+    await form.getByRole('button', { name: 'File closed business' }).click();
+    await expect(page.getByText('Closed business filed.')).toBeVisible();
+    await closeFilingNotice(page);
+
+    const got = page.getByRole('region', { name: 'Closed business I received' }).getByRole('listitem').filter({ hasText: 'Annual care plan for Morgan' });
+    await expect(got.getByText('$5,100')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Closed business from my referrals' }).getByRole('listitem').filter({ hasText: 'Annual care plan for Morgan' }),
+    ).toHaveCount(0);
+    const [mail] = await emailsTo(users.member, /^Referral update: Annual care plan for Morgan is now “Closed business”$/);
+    expect(mail).toBeTruthy();
+
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await login(page, users.member, undefined, '/closed-business');
+    const mine = page
+      .getByRole('region', { name: 'Closed business from my referrals' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Annual care plan for Morgan' });
+    await expect(mine.getByText('$5,100')).toBeVisible();
     await expectAccessible(page);
   });
 

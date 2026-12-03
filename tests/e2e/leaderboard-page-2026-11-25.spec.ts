@@ -139,8 +139,9 @@ test('live: a closed business dated earlier this year counts in the year (page a
 
   const member = await session(browser, users.member, '/closed-business');
   const form = member.page.getByRole('form', { name: 'File a closed business' });
-  await form.getByLabel('Referred to member').selectOption({ label: 'Riley Second · Second Test Bakery' });
-  await form.getByLabel('Name of referral').fill(`January deal ${stamp}`);
+  await form.getByLabel('I gave this business').check();
+  await form.getByLabel('Member you referred it to').selectOption({ label: 'Riley Second · Second Test Bakery' });
+  await form.getByLabel("Client's name").fill(`January deal ${stamp}`);
   await form.getByLabel('Value of the business ($)').fill('1,234');
   await form.getByLabel('Date the business closed').fill(`${year}-01-15`);
   await form.getByRole('button', { name: 'File closed business' }).click();
