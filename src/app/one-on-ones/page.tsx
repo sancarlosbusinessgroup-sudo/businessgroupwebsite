@@ -95,14 +95,13 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
 
         <div className="flex flex-wrap items-start gap-5">
           <div className="flex min-w-0 flex-[3_1_560px] flex-col gap-5">
-            <section className="card flex flex-col gap-2.5 p-5" aria-labelledby="pc-h">
-              <h2 id="pc-h" className="font-display m-0 text-[15px] tracking-[0.06em] uppercase">
-                Pending confirmations
-              </h2>
-              <p className="text-ink-muted m-0 text-sm">Confirm activity someone else reported with you.</p>
-              {pending.length === 0 ? (
-                <p className="border-line-soft text-ink-muted m-0 border-t pt-2.5 text-[15px]">Nothing to confirm right now.</p>
-              ) : (
+            {/* One-on-ones count when reported (owner, 2026-12-03); this only shows if an older report still waits. */}
+            {pending.length ? (
+              <section className="card flex flex-col gap-2.5 p-5" aria-labelledby="pc-h">
+                <h2 id="pc-h" className="font-display m-0 text-[15px] tracking-[0.06em] uppercase">
+                  Pending confirmations
+                </h2>
+                <p className="text-ink-muted m-0 text-sm">Confirm activity someone else reported with you.</p>
                 <ul className="m-0 list-none p-0">
                   {pending.map((p) => (
                     <li key={p.id} className="border-line-soft flex items-center justify-between gap-2.5 border-t py-2.5">
@@ -121,8 +120,8 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
                     </li>
                   ))}
                 </ul>
-              )}
-            </section>
+              </section>
+            ) : null}
             {incoming.length ? (
               <section className="card border-teal flex flex-col gap-2.5 border-2 p-5" aria-labelledby="inc-h">
                 <h2 id="inc-h" className="font-display m-0 text-[15px] tracking-[0.06em] uppercase">

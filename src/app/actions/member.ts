@@ -11,7 +11,6 @@ import {
   onGalleryTagged,
   onOneOnOneAnswered,
   onOneOnOneMessage,
-  onOneOnOneReported,
   onOneOnOneRequested,
   onReferralSent,
   onReferralUpdated,
@@ -197,7 +196,7 @@ export async function sendReferral(_prev: ActionState, formData: FormData): Prom
   });
   if (isDuplicate(error)) return { status: 'error', message: DUPLICATE_REFERRAL, values };
   if (error) return { status: 'error', message: GENERIC, values };
-  after(() => safely('referral sent', () => onReferralSent(referralId)));
+  // No email to the receiver (owner, 2026-12-03): the slip shows up live on their Referrals page and dashboard.
   revalidateReferralPages();
   return { status: 'success', message: 'Referral slip sent.', filing: 'referral' };
 }
@@ -290,19 +289,19 @@ export async function reportOneOnOne(_prev: ActionState, formData: FormData): Pr
     .single();
   if (isDuplicate(error)) return sameDayOneOnOne(supabase, user.id, parsed.data.partnerId, parsed.data.metOn, values);
   if (error || !data) return { status: 'error', message: GENERIC, values };
-  const oneId = data.id;
-  after(() => safely('one-on-one reported', () => onOneOnOneReported(oneId)));
+  // Counts at once, no confirmation and no "please confirm" email (owner, 2026-12-03).
   if (parsed.data.note) {
     await supabase.from('one_on_one_feedback').insert({ one_on_one_id: data.id, author_id: user.id, note: parsed.data.note });
   }
   revalidatePath('/one-on-ones');
   revalidatePath('/dashboard');
-  return { status: 'success', message: 'One-on-one reported. Thanks for keeping your activity current!', filing: 'one_on_one_pending' };
+  return { status: 'success', message: 'One-on-one reported. Thanks for keeping your activity current!', filing: 'one_on_one_counted' };
 }
 
 /**
  * The same two members already have a one-on-one on that day (owner, 2026-11-25: no double counting). If the other
- * member reported it and it still waits for this member's confirmation, confirm theirs: it then counts once for each.
+ * member reported it, it already counts once for each of them (since 2026-12-03 one-on-ones count when reported);
+ * an older one still waiting for confirmation is confirmed now.
  */
 async function sameDayOneOnOne(
   supabase: Awaited<ReturnType<typeof session>>['supabase'],
@@ -317,15 +316,17 @@ async function sameDayOneOnOne(
     .eq('met_on', metOn)
     .or(`and(reporter_id.eq.${meId},partner_id.eq.${partnerId}),and(reporter_id.eq.${partnerId},partner_id.eq.${meId})`)
     .maybeSingle();
-  if (existing && existing.reporter_id === partnerId && !existing.confirmed_at) {
-    const { error } = await supabase.rpc('confirm_one_on_one', { p_id: existing.id });
-    if (error) return { status: 'error', message: GENERIC, values };
+  if (existing && existing.reporter_id === partnerId) {
+    if (!existing.confirmed_at) {
+      const { error } = await supabase.rpc('confirm_one_on_one', { p_id: existing.id });
+      if (error) return { status: 'error', message: GENERIC, values };
+    }
     revalidatePath('/one-on-ones');
     revalidatePath('/dashboard');
     return {
       status: 'success',
-      message: 'The other member had already reported this one-on-one, so we confirmed theirs. It counts once for each of you.',
-      filing: 'one_on_one_confirmed',
+      message: 'The other member had already reported this one-on-one, so it wasn’t saved twice. It counts once for each of you.',
+      filing: 'one_on_one_already_reported',
     };
   }
   return {

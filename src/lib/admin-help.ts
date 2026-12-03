@@ -126,7 +126,7 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
     steps: [
       'Per-member counts for the period you choose: one-on-ones, referrals given and received, closed business given and received with its dollar value, and visitors brought.',
       'Only admins see these numbers. Members see the leaderboard and group totals on their dashboard.',
-      'A confirmed one-on-one counts for both members. Referrals and closed business count for the member who gave the referral.',
+      'A one-on-one counts for both members as soon as one of them reports it. Referrals and closed business count for the member who gave the referral.',
       'Sort by any column, and download the table as a CSV file for a spreadsheet.',
     ],
   },

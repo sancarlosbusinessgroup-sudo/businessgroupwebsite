@@ -2,16 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { filingNotices, type FilingKind } from './filing-notices';
 
 // Pop-up after filing (owner, 2026-11-26). The "counted" flags must match the database's counting rules
-// (leaderboard_window / group_totals_window): only a reported one-on-one waits for the other member.
+// (leaderboard_window / group_totals_window). Since 2026-12-03 nothing waits for another member.
 describe('filing notices', () => {
   const kinds = Object.keys(filingNotices) as FilingKind[];
   it('covers referrals, one-on-ones (both cases), closed business (both ways) and visitors', () => {
-    expect(kinds.sort()).toEqual(['closed_business_filed', 'closed_business_marked', 'one_on_one_confirmed', 'one_on_one_pending', 'referral', 'visitor']);
+    expect(kinds.sort()).toEqual([
+      'closed_business_filed',
+      'closed_business_marked',
+      'one_on_one_already_reported',
+      'one_on_one_counted',
+      'referral',
+      'visitor',
+    ]);
   });
-  it('only a newly reported one-on-one waits for confirmation', () => {
-    expect(kinds.filter((k) => !filingNotices[k].counted)).toEqual(['one_on_one_pending']);
-    expect(filingNotices.one_on_one_pending.body).toMatch(/as soon as the other member confirms/);
-    expect(filingNotices.one_on_one_pending.title).toBe('Almost there: one more step');
+  it('nothing waits for confirmation (owner, 2026-12-03)', () => {
+    expect(kinds.filter((k) => !filingNotices[k].counted)).toEqual([]);
+    expect(filingNotices.one_on_one_counted.next).toMatch(/doesn’t need to do anything/);
+    expect(filingNotices.referral.next).not.toMatch(/email/);
   });
   it('every notice says plainly where it counts', () => {
     for (const k of kinds) {

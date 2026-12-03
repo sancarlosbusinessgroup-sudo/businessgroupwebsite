@@ -52,7 +52,7 @@ test('referral: "Counted now" pop-up, accessible, and it opens again for the nex
   expect(errors).toEqual([]);
 });
 
-test('one-on-one: "Waiting for confirmation"; the other member reporting it too gets "Counted now"', async ({ browser }) => {
+test('one-on-one: "Counted now" at once (no confirmation since 2026-12-03); the other member reporting it too also gets "Counted now"', async ({ browser }) => {
   // Use a past date nobody else in the tests uses for this pair.
   const day = new Date(Date.now() - 9 * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
   const a = await browser.newContext();
@@ -63,8 +63,8 @@ test('one-on-one: "Waiting for confirmation"; the other member reporting it too 
   await fa.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
   await fa.getByLabel('Activity date').fill(day);
   await fa.getByRole('button', { name: 'Report one-on-one' }).click();
-  await expectNotice(pa, 'Waiting for confirmation', /^Almost there: one more step$/);
-  await expect(notice(pa)).toContainText('as soon as the other member confirms it');
+  await expectNotice(pa, 'Counted now', /^Your one-on-one is confirmed!$/);
+  await expect(notice(pa)).toContainText('doesn’t need to do anything');
   await gotIt(pa);
 
   const b = await browser.newContext();

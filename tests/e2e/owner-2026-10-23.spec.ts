@@ -48,7 +48,8 @@ test('one-on-ones page lists every one-on-one I have had (history table)', async
       .filter({ hasText: label(d2) })
       .filter({ hasText: 'Daniel Cho' });
     await expect(r2).toContainText('Daniel Cho');
-    await expect(r2).toContainText('Awaiting confirmation');
+    // Saved by the other member without confirmed_at: confirmed on insert since 2026-12-03.
+    await expect(r2).toContainText('Confirmed');
     await expect(hist.getByText(/\d+ one-on-ones? with \d+ (member|different members)/)).toBeVisible();
     await expectAccessible(page);
   } finally {

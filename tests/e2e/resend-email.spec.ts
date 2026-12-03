@@ -31,12 +31,16 @@ test('a failed notice can be resent from Admin, once, to the original recipient 
   await fetch(`${BREVO}/reset`, { method: 'POST' });
   await fetch(`${BREVO}/fail`, { method: 'POST', body: JSON.stringify({ count: 1 }) });
 
-  await login(page, users.admin, undefined, '/referrals');
-  await page.getByLabel('Refer to member').selectOption({ label: 'Morgan Member · Test Member Studio' });
+  // A plain referral slip sends no email since 2026-12-03, so a filed closed business is the notice that fails here.
+  await login(page, users.admin, undefined, '/closed-business');
+  await page.goto('/closed-business');
+  const form = page.getByRole('form', { name: 'File a closed business' });
+  await form.getByLabel('I gave this business').check();
+  await form.getByLabel('Member you referred it to').selectOption({ label: 'Morgan Member · Test Member Studio' });
   const prospect = `Resend prospect ${Date.now()}`;
-  await page.getByLabel('Prospect name').fill(prospect);
-  await page.getByRole('button', { name: 'Send referral slip' }).click();
-  await expect(page.getByText('Referral slip sent.')).toBeVisible();
+  await form.getByLabel("Client's name").fill(prospect);
+  await form.getByLabel('Value of the business ($)').fill('100');
+  await form.getByRole('button', { name: 'File closed business' }).click();
   await closeFilingNotice(page);
 
   const [failed] = await logRow(prospect);

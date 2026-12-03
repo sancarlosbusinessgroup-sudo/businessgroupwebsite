@@ -91,7 +91,7 @@ test.describe('email notifications', () => {
     await expect(page.getByRole('link', { name: 'complete your onboarding' })).toHaveCount(0);
   });
 
-  test('a referral emails the receiver; a status change emails the giver once per status', async ({ page }) => {
+  test('a referral sends the receiver no email (owner, 2026-12-03); a status change emails the giver once per status', async ({ page }) => {
     await login(page, users.admin, undefined, '/referrals');
     await page.getByLabel('Refer to member').selectOption({ label: 'Morgan Member · Test Member Studio' });
     const prospect = `Email prospect ${Date.now()}`;
@@ -100,8 +100,7 @@ test.describe('email notifications', () => {
     await page.getByRole('button', { name: 'Send referral slip' }).click();
     await expect(page.getByText('Referral slip sent.')).toBeVisible();
     await closeFilingNotice(page);
-    const [got] = await emailsTo(users.member, new RegExp(`New referral from Ada Admin: ${prospect}`));
-    expect(got?.textContent).toContain('$1,200');
+    expect(await emailsTo(users.member, new RegExp(prospect), 2500)).toHaveLength(0);
 
     await page.getByRole('button', { name: 'Log out' }).click();
     await login(page, users.member, undefined, '/referrals');
@@ -141,7 +140,7 @@ test.describe('email notifications', () => {
     expect(await emailsTo(users.member2, new RegExp(prospect), 2500)).toHaveLength(0);
   });
 
-  test('one-on-ones: a request emails the invitee, the answer emails the requester, a report asks the partner to confirm', async ({ page }) => {
+  test('one-on-ones: a request emails the invitee, the answer emails the requester; a report sends no email (counts at once since 2026-12-03)', async ({ page }) => {
     const note = `Email test coffee ${Date.now()}`;
     await login(page, users.member2, undefined, '/one-on-ones');
     const form = page.getByRole('form', { name: 'Request a one-on-one' });
@@ -162,7 +161,7 @@ test.describe('email notifications', () => {
     await page.getByRole('button', { name: 'Report one-on-one' }).click();
     await expect(page.getByText(/One-on-one reported/)).toBeVisible();
     await closeFilingNotice(page);
-    expect(await emailsTo(users.member2, /^Please confirm your one-on-one with Ada Admin/)).not.toHaveLength(0);
+    expect(await emailsTo(users.member2, /^Please confirm your one-on-one with Ada Admin/, 2500)).toHaveLength(0);
   });
 
   test('one-on-one request: the invitee can Accept, Decline or Send a message; the message reaches the requester (owner, 2026-10-24)', async ({ page }) => {

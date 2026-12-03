@@ -4,7 +4,7 @@ export type PrefKey = (typeof prefKeys)[number];
 
 export const prefLabels: Record<PrefKey, string> = {
   referrals: 'Referrals: when someone sends me a referral or updates one I gave',
-  one_on_ones: 'One-on-ones: requests, answers and confirmations',
+  one_on_ones: 'One-on-ones: requests and answers',
   meeting_reminders: 'Meeting-day reminder with the Zoom link',
   meeting_recaps: 'Meeting recap after each meeting: slides, presenters, member events and who’s up next',
   visitors: 'My guests: when a guest asks to visit, and a follow-up nudge after they come',

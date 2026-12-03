@@ -9,7 +9,7 @@ import { InstallAppCard } from '@/components/InstallAppCard';
 import { InviteCard } from '@/components/InviteCard';
 import { Leaderboard } from '@/components/Leaderboard';
 import { NextMeetingCard } from '@/components/meetings';
-import { EmptyState, Notice } from '@/components/ui';
+import { Notice } from '@/components/ui';
 import { WeeklyAskForm } from '@/components/WeeklyAskForm';
 import { MyEventsCard } from '@/components/MyEventsCard';
 import { getMyUpcomingEvents } from '@/lib/data/events';
@@ -95,14 +95,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <div className="min-w-0 flex-[3_1_520px]">
               <NextMeetingCard meeting={next} member />
             </div>
-            <section className="card min-w-0 flex-[2_1_320px] p-5" aria-labelledby="pending-h">
-              <h2 id="pending-h" className="h3">
-                Pending confirmations
-              </h2>
-              <p className="text-ink-muted m-0 mb-2.5 text-sm">Confirm one-on-ones someone else reported with you.</p>
-              {pending.length === 0 ? (
-                <EmptyState title="You're all caught up" />
-              ) : (
+            {/* One-on-ones count when reported (owner, 2026-12-03); this only shows if an older report still waits. */}
+            {pending.length ? (
+              <section className="card min-w-0 flex-[2_1_320px] p-5" aria-labelledby="pending-h">
+                <h2 id="pending-h" className="h3">
+                  Pending confirmations
+                </h2>
+                <p className="text-ink-muted m-0 mb-2.5 text-sm">Confirm one-on-ones someone else reported with you.</p>
                 <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                   {pending.map((p) => (
                     <li key={p.id} className="border-line flex items-center justify-between gap-2.5 rounded-xl border p-3">
@@ -119,8 +118,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     </li>
                   ))}
                 </ul>
-              )}
-            </section>
+              </section>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-start gap-5">

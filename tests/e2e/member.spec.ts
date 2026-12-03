@@ -98,7 +98,7 @@ test.describe('member area', () => {
     await expect(page.getByText('An admin will review your attendance')).toBeVisible();
   });
 
-  test('report a one-on-one: invalid then valid, appears in my list and the partner can confirm', async ({ page }) => {
+  test('report a one-on-one: invalid then valid, appears in my list, counted at once for the partner too (no confirming)', async ({ page }) => {
     await page.goto('/one-on-ones');
     await page.getByRole('button', { name: 'Report one-on-one' }).click();
     await expect(page.getByText('Choose who you met with')).toBeVisible();
@@ -111,8 +111,8 @@ test.describe('member area', () => {
 
     await page.getByRole('button', { name: 'Log out' }).click();
     await login(page, users.member2, undefined, '/one-on-ones');
-    const pending = page.getByRole('listitem').filter({ hasText: 'Morgan Member had a one-on-one with Riley Second' }).first();
-    await pending.getByRole('button', { name: 'Confirm' }).click();
+    // Since 2026-12-03 there is nothing to confirm: no "Pending confirmations" box, and it already shows as confirmed.
+    await expect(page.getByRole('heading', { name: 'Pending confirmations' })).toHaveCount(0);
     await expect(page.getByText(/CONFIRMED/).first()).toBeVisible();
   });
 

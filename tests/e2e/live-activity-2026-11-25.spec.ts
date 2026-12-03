@@ -173,13 +173,13 @@ test('an edit (marked closed business with a value) updates the statistics slide
   for (const p of [activity, stats, deck]) await stillSamePage(p);
 });
 
-test('one-on-ones: reported, then confirmed, then a second report of the same day confirms instead of doubling', async () => {
+test('one-on-ones: counted as soon as reported; a second report of the same day doesn’t double it', async () => {
   await showSlide(deck, 'Statistics');
   const slideOoo = await num(statTile(deck, 'One-to-ones'));
   const statsOoo = await num(statsCell(stats, 'Morgan Member', 0));
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 
-  // Riley reports a one-on-one with Morgan: listed at once, awaiting confirmation (not counted yet).
+  // Riley reports a one-on-one with Morgan: listed and counted at once (no confirmation since 2026-12-03).
   await member2.page.goto('/one-on-ones');
   const form = member2.page.locator('form[aria-labelledby="report-h"]');
   await form.getByLabel('Who did you meet with?').selectOption({ label: 'Morgan Member · Test Member Studio' });
@@ -187,14 +187,16 @@ test('one-on-ones: reported, then confirmed, then a second report of the same da
   await expect(member2.page.getByText(/One-on-one reported/)).toBeVisible();
   await closeFilingNotice(member2.page);
   const row = activity.getByRole('listitem').filter({ hasText: 'Riley Second with Morgan Member' }).first();
-  await expect(row).toContainText('Awaiting confirmation');
+  await expect(row).toContainText('Confirmed');
+  await expect(statTile(deck, 'One-to-ones')).toHaveText(String(slideOoo + 1));
+  await expect(statsCell(stats, 'Morgan Member', 0)).toHaveText(String(statsOoo + 1));
 
-  // Morgan reports the same one-on-one (same day) instead of confirming: it confirms Riley's, counted once each.
+  // Morgan reports the same one-on-one (same day): not saved twice, still counted once each.
   await member.page.goto('/one-on-ones');
   const mine = member.page.locator('form[aria-labelledby="report-h"]');
   await mine.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
   await mine.getByRole('button', { name: 'Report one-on-one' }).click();
-  await expect(member.page.getByText(/had already reported this one-on-one, so we confirmed theirs/)).toBeVisible();
+  await expect(member.page.getByText(/had already reported this one-on-one, so it wasn’t saved twice/)).toBeVisible();
   await closeFilingNotice(member.page);
   await expect(row).toContainText('Confirmed');
   type Pair = { reporter: { first_name: string } | null; partner: { first_name: string } | null };
@@ -205,10 +207,11 @@ test('one-on-ones: reported, then confirmed, then a second report of the same da
   await expect(statTile(deck, 'One-to-ones')).toHaveText(String(slideOoo + 1));
   await expect(statsCell(stats, 'Morgan Member', 0)).toHaveText(String(statsOoo + 1));
 
-  // A third report of the same day is refused.
+  // A third report of the same day isn't saved either.
   await mine.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
   await mine.getByRole('button', { name: 'Report one-on-one' }).click();
-  await expect(member.page.getByText(/already reported for that day/)).toBeVisible();
+  await expect(member.page.getByText(/wasn’t saved twice/).first()).toBeVisible();
+  await closeFilingNotice(member.page);
   await expect(statTile(deck, 'One-to-ones')).toHaveText(String(slideOoo + 1));
   for (const p of [activity, stats, deck]) await stillSamePage(p);
 });

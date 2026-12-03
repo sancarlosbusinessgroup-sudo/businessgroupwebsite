@@ -1,8 +1,8 @@
-// Pop-up after filing activity (owner, 2026-11-26): tells the member whether what they just filed already counts in the
-// stats, leaderboards and meeting slides, or waits for another member's confirmation first. The counting rules are
-// those of the database (leaderboard_window, group_totals_window): only one-on-ones wait for the other member.
+// Pop-up after filing activity (owner, 2026-11-26): tells the member that what they just filed already counts in the
+// stats, leaderboards and meeting slides. Since 2026-12-03 nothing waits for another member: one-on-ones count when
+// reported, and the receiver of a referral gets no email (the slip shows up live on their pages).
 
-export type FilingKind = 'referral' | 'one_on_one_pending' | 'one_on_one_confirmed' | 'closed_business_filed' | 'closed_business_marked' | 'visitor';
+export type FilingKind = 'referral' | 'one_on_one_counted' | 'one_on_one_already_reported' | 'closed_business_filed' | 'closed_business_marked' | 'visitor';
 
 export type FilingNotice = {
   title: string;
@@ -21,18 +21,18 @@ export const filingNotices: Record<FilingKind, FilingNotice> = {
     title: 'Your referral is confirmed!',
     counted: true,
     body: 'It is already included in the group’s stats, the leaderboards and the meeting slides.',
-    next: 'The member you referred gets an email and will update the slip as they follow up.',
+    next: 'The member you referred sees it on their Referrals page and will update the slip as they follow up.',
   },
-  one_on_one_pending: {
-    title: 'Almost there: one more step',
-    counted: false,
-    body: 'Your one-on-one will count in the stats and leaderboards as soon as the other member confirms it. We’ve let them know.',
-    next: 'Once confirmed, it counts once for each of you. You can see its status in your one-on-one history.',
-  },
-  one_on_one_confirmed: {
+  one_on_one_counted: {
     title: 'Your one-on-one is confirmed!',
     counted: true,
-    body: 'It now counts in the stats and leaderboards, once for each of you.',
+    body: 'It is already included in the group’s stats, the leaderboards and the meeting slides, once for each of you.',
+    next: 'The other member doesn’t need to do anything. You can see it in your one-on-one history.',
+  },
+  one_on_one_already_reported: {
+    title: 'Your one-on-one is confirmed!',
+    counted: true,
+    body: 'The other member had already reported it. It counts in the stats and leaderboards, once for each of you.',
   },
   closed_business_filed: {
     title: 'Your closed business is confirmed!',
