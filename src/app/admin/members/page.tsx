@@ -11,17 +11,19 @@ export const metadata: Metadata = { title: 'Members' };
 const statusTone = { approved: 'green', pending: 'amber', declined: 'red', inactive: 'gray' } as const;
 const statusLabel = { approved: 'Approved', pending: 'Pending', declined: 'Declined', inactive: 'Inactive' } as const;
 
-/** Admin → Members: every member (pending, approved, declined, inactive); open one to edit anything (owner, 2026-10-27). */
+/** Admin → Members: every member (pending, approved, declined, inactive); open one to edit anything (owner, 2026-10-27).
+ *  Past members (owner, 2026-12-04) have their own filter; they are inactive but listed only under "Past members". */
 export default async function AdminMembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const { q = '', status = '' } = await searchParams;
   await requireAdmin();
   const supabase = await createClient();
   let query = supabase
     .from('profiles')
-    .select('id, first_name, last_name, business_name, status, role, is_owner, created_at, categories(name), member_contacts(email, phone)')
+    .select('id, first_name, last_name, business_name, status, role, is_owner, is_past_member, created_at, categories(name), member_contacts(email, phone)')
     .order('first_name')
     .order('last_name');
-  if (status && status in statusTone) query = query.eq('status', status as keyof typeof statusTone);
+  if (status === 'past') query = query.eq('is_past_member', true);
+  else if (status && status in statusTone) query = query.eq('status', status as keyof typeof statusTone).eq('is_past_member', false);
   const term = q.trim();
   if (term) {
     const like = `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
@@ -49,6 +51,12 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
           Open a member to edit their profile, contact phone, category, status, photo and logo, and to fix anything they filed. Every change you make to someone
           else&apos;s record is kept in the <Link href="/admin/history">change history</Link>.
         </HowThisWorks>
+        {status === 'past' ? (
+          <p className="text-ink-muted m-0">
+            Past members left the group but are kept so business they gave members can be recorded. They are not in the members directory and can&apos;t sign
+            in.
+          </p>
+        ) : null}
         <form action="/admin/members" method="get" role="search" className="flex flex-wrap items-end gap-3">
           <div className="min-w-[240px] flex-1">
             <label className="label" htmlFor="q">
@@ -67,6 +75,7 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
           {filterLink('pending', 'Pending')}
           {filterLink('inactive', 'Inactive')}
           {filterLink('declined', 'Declined')}
+          {filterLink('past', 'Past members')}
         </div>
         {members.length === 0 ? (
           <EmptyState title="No members match">Try another name, or clear the filters.</EmptyState>
@@ -110,7 +119,7 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
                         {c?.phone ? <span className="block">{c.phone}</span> : null}
                       </td>
                       <td className="px-4 py-3">
-                        <Pill tone={statusTone[m.status]}>{statusLabel[m.status]}</Pill>
+                        {m.is_past_member ? <Pill tone="gray">Past member</Pill> : <Pill tone={statusTone[m.status]}>{statusLabel[m.status]}</Pill>}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Link href={`/admin/members/${m.id}`} className="btn btn-outline btn-sm">

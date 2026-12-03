@@ -64,8 +64,15 @@ export async function adminUpdateProfile(_prev: ActionState, formData: FormData)
   if (bErr) return { status: 'error', message: 'Please fix the highlighted fields.', errors: bErr, values };
   const { supabase, isAdmin } = await admin();
   if (!isAdmin) return { status: 'error', message: 'Admins only.' };
-  const { data: before } = await supabase.from('profiles').select('status').eq('id', d.id).maybeSingle();
+  const { data: before } = await supabase.from('profiles').select('status, is_past_member').eq('id', d.id).maybeSingle();
   if (!before) return { status: 'error', message: 'That member no longer exists.' };
+  if (before.is_past_member && d.status !== 'inactive')
+    return {
+      status: 'error',
+      message: 'This is a past member’s profile, so its status stays Inactive.',
+      errors: { status: 'Past members stay Inactive.' },
+      values,
+    };
   const { data, error } = await supabase
     .from('profiles')
     .update({

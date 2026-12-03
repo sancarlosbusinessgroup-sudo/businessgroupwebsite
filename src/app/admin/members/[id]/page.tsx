@@ -85,6 +85,7 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
           <h1 className="font-display m-0 mt-3 flex flex-wrap items-center gap-3 text-[clamp(28px,3.4vw,40px)] font-extrabold">
             {name(p)}
             {p.role === 'admin' ? <Pill tone="teal">Admin</Pill> : null}
+            {p.is_past_member ? <Pill tone="gray">Past member</Pill> : null}
           </h1>
           <p className="text-ink-muted m-0 mt-1">
             {p.business_name} · {contact?.email ?? 'no email on file'} ·{' '}
@@ -93,6 +94,12 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
         </div>
         <AdminNav current="/admin/members" />
         <HowThisWorks tab="/admin/members" />
+        {p.is_past_member ? (
+          <Notice tone="info">
+            Past member: kept so business they gave members can be recorded. Not in the members directory, can&apos;t sign in, and gets no emails from the site.
+            Their status stays Inactive.
+          </Notice>
+        ) : null}
         {isSelf ? <Notice tone="info">This is your own profile. Changes you make here are not written to the change history.</Notice> : null}
 
         <div className="flex flex-wrap items-start gap-5">

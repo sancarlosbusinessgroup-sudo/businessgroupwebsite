@@ -16,13 +16,14 @@ export function siteUrl() {
   return env.siteUrl;
 }
 
-/** Load recipients (approved or not) with their private email. */
+/** Load recipients (approved or not) with their private email. Past members (owner, 2026-12-04) get no emails. */
 export async function loadRecipients(ids: string[]): Promise<Map<string, Recipient>> {
   const out = new Map<string, Recipient>();
   const db = createAdminClient();
   if (!db || ids.length === 0) return out;
-  const { data } = await db.from('profiles').select('id, first_name, last_name, role, status, member_contacts(email)').in('id', ids);
+  const { data } = await db.from('profiles').select('id, first_name, last_name, role, status, is_past_member, member_contacts(email)').in('id', ids);
   for (const p of data ?? []) {
+    if (p.is_past_member) continue;
     const c = p.member_contacts as unknown as { email: string } | { email: string }[] | null;
     const email = Array.isArray(c) ? c[0]?.email : c?.email;
     if (email) out.set(p.id, { id: p.id, email, firstName: p.first_name, lastName: p.last_name, role: p.role, status: p.status });

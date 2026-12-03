@@ -1356,6 +1356,7 @@ export type Database = {
           guest_meetings_attended: number;
           id: string;
           is_owner: boolean;
+          is_past_member: boolean;
           ideal_client: string | null;
           last_name: string;
           listen_for: string | null;
@@ -1391,6 +1392,7 @@ export type Database = {
           guest_meetings_attended?: number;
           id: string;
           is_owner?: boolean;
+          is_past_member?: boolean;
           ideal_client?: string | null;
           last_name: string;
           listen_for?: string | null;
@@ -1426,6 +1428,7 @@ export type Database = {
           guest_meetings_attended?: number;
           id?: string;
           is_owner?: boolean;
+          is_past_member?: boolean;
           ideal_client?: string | null;
           last_name?: string;
           listen_for?: string | null;
