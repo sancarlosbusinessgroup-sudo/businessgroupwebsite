@@ -27,6 +27,14 @@ describe('email templates', () => {
     const e = t.referralReceivedEmail({ siteUrl, toFirstName: 'Ana', fromName: 'Bo', prospect: 'Kitchen <remodel>', amount: '$12,500', closed: true });
     expect(e.subject).toBe('Closed business recorded from Bo: Kitchen <remodel>');
     expect(e.text).toContain('already closed business');
+    // Viv, 2026-12-04: say plainly that the receiver has nothing to do.
+    expect(e.text).toContain('No action needed');
+    expect(e.text).toContain('Update value');
+    const s2 = t.referralStatusEmail({ siteUrl, toFirstName: 'Bo', receiverName: 'Ana', prospect: 'P', status: 'Closed business' });
+    expect(s2.text).toContain('No action needed');
+    expect(t.referralStatusEmail({ siteUrl, toFirstName: 'Bo', receiverName: 'Ana', prospect: 'P', status: 'Contacted' }).text).not.toContain(
+      'No action needed',
+    );
     expect(e.text).toContain('Value: $12,500');
     expect(e.text).toContain('/closed-business');
     expect(e.text).not.toContain('Reach out soon');

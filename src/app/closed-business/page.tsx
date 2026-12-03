@@ -73,6 +73,11 @@ export default async function ClosedBusinessPage() {
                   </span>
                 ) : null}
               </div>
+              {closedReceived.length ? (
+                <p className="text-ink-soft m-0 text-sm">
+                  These already count. Nothing to do here unless a value is wrong: then change it and press <strong>Update value</strong>.
+                </p>
+              ) : null}
               {closedReceived.length === 0 ? (
                 <EmptyState title="No closed business received yet" />
               ) : (

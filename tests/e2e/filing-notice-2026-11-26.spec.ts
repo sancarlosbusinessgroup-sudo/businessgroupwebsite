@@ -122,7 +122,8 @@ test('changing the value of a slip that is already closed business does not open
   await page.goto('/referrals');
   const upd = page.locator(`form[aria-label="Update referral: Notice ${stamp} 1"]`);
   await upd.getByLabel('Value ($)').fill('1300');
-  await upd.getByRole('button', { name: 'Save' }).click();
+  // An already-closed slip's button says "Update value", not "Save" (Viv, 2026-12-04).
+  await upd.getByRole('button', { name: 'Update value' }).click();
   await expect(upd.getByText('Saved')).toBeVisible();
   await expect(notice(page)).toBeHidden();
 });

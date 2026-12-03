@@ -150,13 +150,16 @@ export function referralReceivedEmail(o: {
       subject: `Closed business recorded from ${o.fromName}: ${o.prospect}`,
       ...layout({
         siteUrl: o.siteUrl,
-        preheader: `${o.fromName} recorded a referral that became business for you.`,
+        // "No action needed" (Viv, 2026-12-04): members pressed Save on every slip, thinking they had to confirm it.
+        preheader: `No action needed: ${o.fromName} recorded a referral that became business for you.`,
         heading: `Closed business recorded, ${o.toFirstName}`,
         blocks: [
-          { p: `${o.fromName} filed a referral they passed you earlier. It is already closed business.` },
+          {
+            p: `No action needed. ${o.fromName} filed a referral they passed you earlier. It is already closed business and already counts in the group’s totals.`,
+          },
           { list },
           ...(o.notes ? [{ quote: o.notes }] : []),
-          { p: 'If the value is not right, or this was not closed business, you can change it on the Closed Businesses page.' },
+          { p: 'Only if the value is not right, or this was not closed business: change it on the Closed Businesses page and press Update value.' },
         ],
         cta: { label: 'Open Closed Businesses', href: `${o.siteUrl}/closed-business` },
         footer: prefsFooter(o.siteUrl),
@@ -198,7 +201,9 @@ export function referralStatusEmail(o: {
       blocks: [
         { p: `${o.receiverName} updated the referral you gave them.` },
         { list: [['Prospect', o.prospect], ['Status', o.status], ...(o.amount ? ([['Value', o.amount]] as [string, string][]) : [])] },
-        ...(o.status === 'Closed business' ? [{ p: 'Congratulations: your referral turned into business!' }] : []),
+        ...(o.status === 'Closed business'
+          ? [{ p: 'Congratulations: your referral turned into business! No action needed: it already counts in the group’s totals.' }]
+          : []),
       ],
       cta: { label: 'See my referrals', href: `${o.siteUrl}/referrals` },
       footer: prefsFooter(o.siteUrl),

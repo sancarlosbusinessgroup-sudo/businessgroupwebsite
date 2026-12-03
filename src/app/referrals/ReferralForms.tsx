@@ -90,6 +90,7 @@ export function UpdateReferralForm({
   const [state, action] = useActionState(updateReferralWithNotice, idle);
   const { clientErrors, onSubmit } = useClientValidation(referralUpdateSchema);
   const errors = clientErrors ?? state.errors ?? {};
+  const isClosed = status === 'closed_deal';
   return (
     <form action={action} onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-2" aria-label={`Update referral: ${label}`}>
       <input type="hidden" name="id" value={id} />
@@ -131,8 +132,9 @@ export function UpdateReferralForm({
           error={errors.closedOn}
         />
       </div>
-      <SubmitButton pendingText="Saving…" className="btn btn-outline btn-sm">
-        Save
+      {/* Already closed business: nothing to confirm, the button only corrects the slip (Viv, 2026-12-04). */}
+      <SubmitButton pendingText={isClosed ? 'Updating…' : 'Saving…'} className="btn btn-outline btn-sm">
+        {isClosed ? 'Update value' : 'Save'}
       </SubmitButton>
       {state.status === 'success' ? (
         <span role="status" className="text-green-ink text-sm font-semibold">
