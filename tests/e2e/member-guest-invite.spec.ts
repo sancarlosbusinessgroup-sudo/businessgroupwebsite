@@ -117,6 +117,8 @@ test.describe('members invite a guest', () => {
       'Attendance',
       'Member Recap',
       'Management Recap',
+      // Added 2026-12-05 (owner): Email Blast, and Admin Video Guides at the end.
+      'Email Blast',
       'Guest Invites & Applications',
       'Members',
       'Member Activity',
@@ -126,6 +128,7 @@ test.describe('members invite a guest', () => {
       'Management',
       'Gallery',
       'Change History',
+      'Admin Video Guides',
     ]);
     await expectAccessible(page);
     await page.keyboard.press('Escape');

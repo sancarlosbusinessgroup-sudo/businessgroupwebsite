@@ -90,6 +90,38 @@ export const memberGuideVideos = {
 } as const;
 
 /**
+ * Admin Guide video chapters on /admin/video-guides (owner, 2026-12-05), one per admin tab in the tab order. Recorded
+ * like the Member's Guide on a private copy of the site with made-up sample members; files in
+ * public/videos/admins-guide/ with .webp posters. Captions on screen; the voice-over (Piper "lessac", same words as the captions) is added when `narrated` is true.
+ * The Gallery chapter is shown only to Super Admins and is left out of the full video. `narrated`: whether the files
+ * have the voice-over yet (the page text says so).
+ */
+export const adminGuideVideos = {
+  narrated: false,
+  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '21:48' },
+  chapters: [
+    { file: '01-admin-area', title: 'Getting to the Admin area', duration: '1:26', text: 'The Admin menu, the tabs and How This Works.' },
+    { file: '02-overview', title: 'Overview', duration: '1:26', text: 'Items that need action now, the Zoom host button and every tab.' },
+    { file: '03-meetings', title: 'Meetings', duration: '2:01', text: 'Dates, Zoom links, cancelling and the presentation slots.' },
+    { file: '04-meeting-slides', title: 'Meeting Slides', duration: '2:02', text: 'Present the next meeting and customize its slides.' },
+    { file: '05-presentation-materials', title: 'Presentation Materials', duration: '1:10', text: 'Presenters’ files and links, uploads for presenters and storage used.' },
+    { file: '06-attendance', title: 'Attendance', duration: '1:33', text: 'Zoom attendance, by-hand changes and the absence limit.' },
+    { file: '07-member-recap', title: 'Member Recap', duration: '0:59', text: 'Check the after-meeting email and send it.' },
+    { file: '08-management-recap', title: 'Management Recap', duration: '0:43', text: 'The Management Team’s attendance email and its switch.' },
+    { file: '09-email-blast', title: 'Email Blast', duration: '2:03', text: 'Write your own email and send it to members.' },
+    { file: '10-guests', title: 'Guest Invites & Applications', duration: '2:19', text: 'The guest board, applications and onboarding.' },
+    { file: '11-members', title: 'Members', duration: '1:09', text: 'Edit any member’s profile, status and role.' },
+    { file: '12-member-activity', title: 'Member Activity', duration: '0:50', text: 'Every report members filed; fix or delete mistakes.' },
+    { file: '13-member-stats', title: 'Member Stats', duration: '0:53', text: 'Each member’s numbers for any period, and the CSV.' },
+    { file: '14-report-cards', title: 'Report Cards', duration: '0:51', text: 'A quarterly check-in sheet per member.' },
+    { file: '15-barp-champion', title: 'BARP Champion', duration: '0:54', text: 'The points ranking and confirming the champion.' },
+    { file: '16-management', title: 'Management', duration: '0:42', text: 'Who is listed on the About page and the slide.' },
+    { file: '17-gallery', title: 'Gallery', duration: '0:44', text: 'Reorder, recaption or remove photos.', superAdmin: true },
+    { file: '18-change-history', title: 'Change History', duration: '0:49', text: 'Who changed what, and every email the site sent.' },
+  ],
+} as const;
+
+/**
  * Admin sections: the tabs on every admin page and the header's Admin dropdown (owner, 2026-10-30: Meeting slides
  * right after Overview).
  */
@@ -123,6 +155,11 @@ export const adminLinks = [
     blurb: 'Preview the attendance email the Management Team gets after each meeting, and switch it on or off.',
   },
   {
+    href: '/admin/email',
+    label: 'Email Blast',
+    blurb: 'Write your own email in the site’s email design and send it to all members, the Management Team or members you pick.',
+  },
+  {
     href: '/admin/guests',
     label: 'Guest Invites & Applications',
     blurb: 'Applications, the visitor sign-in link, every guest from Zoom link to approval, onboarding and category seats.',
@@ -143,6 +180,11 @@ export const adminLinks = [
   { href: '/admin/leadership', label: 'Management', blurb: 'Who is listed in the Management section of the About page and on the Management Team slide.' },
   { href: '/admin/gallery', label: 'Gallery', blurb: 'Reorder, recaption or remove the photos members upload.', superAdmin: true },
   { href: '/admin/history', label: 'Change History', blurb: 'Every change an admin made to someone else’s data, and the log of every email the site sent.' },
+  {
+    href: '/admin/video-guides',
+    label: 'Admin Video Guides',
+    blurb: 'Short videos showing how to use every admin tab, step by step. Only admins and the Management Team see them.',
+  },
 ] as const satisfies readonly { href: string; label: string; blurb: string; superAdmin?: boolean }[];
 
 export type AdminLink = (typeof adminLinks)[number];

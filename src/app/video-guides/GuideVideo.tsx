@@ -1,8 +1,19 @@
 'use client';
 
 /** One guide video. Starting it pauses any other video on the page, so only one plays at a time. */
-export function GuideVideo({ file, title, preload = 'none' }: { file: string; title: string; preload?: 'none' | 'metadata' }) {
-  const base = `/videos/members-guide/${file}`;
+export function GuideVideo({
+  file,
+  title,
+  preload = 'none',
+  folder = 'members-guide',
+}: {
+  file: string;
+  title: string;
+  preload?: 'none' | 'metadata';
+  /** `members-guide` (Support → Video Guides) or `admins-guide` (Admin → Admin Video Guides). */
+  folder?: 'members-guide' | 'admins-guide';
+}) {
+  const base = `/videos/${folder}/${file}`;
   return (
     <video
       className="bg-band block aspect-video w-full rounded-xl"

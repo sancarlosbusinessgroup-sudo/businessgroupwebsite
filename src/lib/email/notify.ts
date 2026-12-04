@@ -72,6 +72,8 @@ export async function deliver(o: {
   dedupeKey: string;
   to: { email: string; name?: string; profileId?: string | null };
   email: Email;
+  /** Where replies go (Email Blast: the admin who sent it). */
+  replyTo?: { email: string; name?: string };
 }): Promise<'sent' | 'skipped' | 'failed' | 'duplicate'> {
   try {
     const db = createAdminClient();
@@ -103,7 +105,14 @@ export async function deliver(o: {
           .select('id')
           .single();
     if (error || !claim) return 'duplicate';
-    const r = await sendEmail({ to: { email: o.to.email, name: o.to.name }, subject: o.email.subject, html: o.email.html, text: o.email.text, tag: o.kind });
+    const r = await sendEmail({
+      to: { email: o.to.email, name: o.to.name },
+      subject: o.email.subject,
+      html: o.email.html,
+      text: o.email.text,
+      tag: o.kind,
+      ...(o.replyTo ? { replyTo: o.replyTo } : {}),
+    });
     await db
       .from('email_log')
       .update({ status: r.status, error: r.error?.slice(0, 500) ?? null })

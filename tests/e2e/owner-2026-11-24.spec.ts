@@ -23,6 +23,8 @@ const tabOrder = [
   'Attendance',
   'Member Recap',
   'Management Recap',
+  // Added 2026-12-05 (owner): Email Blast after the recaps, Admin Video Guides last.
+  'Email Blast',
   'Guest Invites & Applications',
   'Members',
   'Member Activity',
@@ -32,6 +34,7 @@ const tabOrder = [
   'Management',
   'Gallery',
   'Change History',
+  'Admin Video Guides',
 ];
 
 test.describe.configure({ mode: 'serial' });

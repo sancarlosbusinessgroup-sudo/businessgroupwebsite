@@ -10,7 +10,17 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 type Link = [label: string, href: string];
 type Item = { eyebrow?: string; title: string; lines: (string | Link)[]; links?: Link[] };
-type Block = { p: string } | { list: [string, string][] } | { quote: string } | { h: string } | { links: Link[] } | { item: Item } | { button: Link };
+type Block =
+  | { p: string }
+  | { list: [string, string][] }
+  | { quote: string }
+  | { h: string }
+  | { links: Link[] }
+  | { item: Item }
+  | { button: Link }
+  /** Admin-written text (Email Blast): **bold**, web and email addresses become links, line breaks kept. */
+  | { rich: string }
+  | { bullets: string[] };
 
 const linkHtml = ([label, href]: Link) => `<a href="${esc(href)}" style="color:#0c7b74;font-weight:700">${esc(label)}</a>`;
 const linksHtml = (ls: Link[]) => ls.map(linkHtml).join(' &nbsp;·&nbsp; ');
@@ -18,6 +28,20 @@ const linksText = (ls: Link[]) => ls.map(([l, h]) => `${l}: ${h}`).join('\n');
 /** A line inside an item: plain text, or a link (an address or website shows as itself in the plain-text email). */
 const lineHtml = (l: string | Link) => (typeof l === 'string' ? esc(l) : linkHtml(l));
 const lineText = (l: string | Link) => (typeof l === 'string' ? l : /^(mailto|tel):/.test(l[1]) || l[0] === l[1] ? l[0] : `${l[0]}: ${l[1]}`);
+
+const URL_OR_EMAIL = /\b(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]|www\.[^\s<]+[^\s<.,;:!?)\]'"]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+
+/** Admin-written text as safe HTML: escaped first, then **bold**, links for addresses, and line breaks. */
+export function richHtml(s: string): string {
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(URL_OR_EMAIL, (m) => {
+      const href = m.includes('@') && !m.includes('/') ? `mailto:${m}` : m.startsWith('www.') ? `https://${m}` : m;
+      return `<a href="${href}" style="color:#0c7b74;font-weight:700">${m}</a>`;
+    })
+    .replace(/\n/g, '<br>');
+}
+const richText = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '$1');
 
 /** Shared layout: logo header, white card, one call-to-action button, footer with the "why you got this" line. */
 export function layout(o: { siteUrl: string; preheader: string; heading: string; blocks: Block[]; cta?: { label: string; href: string }; footer: string }): {
@@ -27,6 +51,11 @@ export function layout(o: { siteUrl: string; preheader: string; heading: string;
   const body = o.blocks
     .map((b) => {
       if ('p' in b) return `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#1c2e2e">${esc(b.p)}</p>`;
+      if ('rich' in b) return `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#1c2e2e">${richHtml(b.rich)}</p>`;
+      if ('bullets' in b)
+        return `<ul style="margin:0 0 14px;padding:0 0 0 22px;font-size:16px;line-height:1.55;color:#1c2e2e">${b.bullets
+          .map((x) => `<li style="margin:0 0 6px">${richHtml(x)}</li>`)
+          .join('')}</ul>`;
       if ('quote' in b)
         return `<p style="margin:0 0 14px;padding:12px 14px;border-left:4px solid #12a89d;background:#effbfc;font-size:15px;line-height:1.5;color:#1c2e2e">${esc(b.quote)}</p>`;
       if ('h' in b) return `<h2 style="margin:24px 0 10px;font-size:19px;line-height:1.3;color:#0c7b74">${esc(b.h)}</h2>`;
@@ -67,7 +96,11 @@ export function layout(o: { siteUrl: string; preheader: string; heading: string;
     ...o.blocks.map((b) =>
       'p' in b
         ? b.p
-        : 'quote' in b
+        : 'rich' in b
+          ? richText(b.rich)
+          : 'bullets' in b
+            ? b.bullets.map((x) => `• ${richText(x)}`).join('\n')
+            : 'quote' in b
           ? `"${b.quote}"`
           : 'h' in b
             ? `\n${b.h.toUpperCase()}`

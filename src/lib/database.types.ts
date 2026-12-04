@@ -359,6 +359,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      email_blasts: {
+        Row: {
+          id: string;
+          subject: string;
+          heading: string | null;
+          body: string;
+          button_label: string | null;
+          button_url: string | null;
+          greeting: boolean;
+          audience: 'members' | 'management' | 'selected';
+          selected_ids: string[];
+          extra_emails: string[];
+          recipient_count: number;
+          sent_by: string | null;
+          sent_by_name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          subject: string;
+          heading?: string | null;
+          body: string;
+          button_label?: string | null;
+          button_url?: string | null;
+          greeting?: boolean;
+          audience: 'members' | 'management' | 'selected';
+          selected_ids?: string[];
+          extra_emails?: string[];
+          recipient_count?: number;
+          sent_by?: string | null;
+          sent_by_name: string;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
       email_change_requests: {
         Row: { profile_id: string; new_email: string; code_hash: string; attempts: number; created_at: string; expires_at: string };
         Insert: { profile_id: string; new_email: string; code_hash: string; attempts?: number; created_at?: string; expires_at: string };

@@ -15,6 +15,8 @@ export type AdminTab =
   | '/admin/leadership'
   | '/admin/recap'
   | '/admin/management-recap'
+  | '/admin/email'
+  | '/admin/video-guides'
   | '/admin/materials'
   | '/admin/gallery'
   | '/admin/history';
@@ -159,6 +161,30 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
       'It is sent around noon Pacific after the Zoom attendance is read. If attendance hasn’t been taken by the next morning, it goes out then with a note to take it.',
       'The preview below is built from the most recent meeting’s live data. Nothing is sent from this page.',
       'Use the switch to turn the automatic Management recap off or on.',
+    ],
+  },
+  '/admin/email': {
+    summary:
+      'Write your own email and send it to all members, the Management Team or only the members you pick. It looks like every other email from the site: logo, white card and teal button.',
+    steps: [
+      'Choose who gets it: All members, the Management Team (admins), or Only the members I pick (tick their names). You can also add extra email addresses, one per line.',
+      'Write the subject, an optional title (the big heading inside the email; the subject is used when it is empty) and your message.',
+      'In the message: leave an empty line between paragraphs. Start a line with “- ” for a bullet, “## ” for a small heading, and put **two stars** around words to make them bold. Web and email addresses become links by themselves.',
+      'Optional button: its text and the web address it opens, for example the Events page or a sign-up form.',
+      '“Hi {first name},” is added at the top for each person unless you untick it.',
+      'The preview on the right updates as you type. Press Send me a test to get it in your own inbox first.',
+      'Press Send email, check the number of people, then Yes, send. Replies go to you. Nothing is sent until you confirm.',
+      'Sent emails lists everything sent from this tab, by whom and to how many. If some could not be delivered, press Try again; Use again copies an old email into the form.',
+      'Your unsent draft is kept on this computer until you send it or press Clear.',
+    ],
+  },
+  '/admin/video-guides': {
+    summary: 'Short videos that walk through every admin tab, step by step. Only admins and the Management Team can open this page.',
+    steps: [
+      'Watch the full Admin Guide, or pick the chapter for the tab you need. Each chapter is one to two minutes long.',
+      'Captions at the bottom of the screen explain each step.',
+      'The videos were recorded on a private copy of the site with made-up sample members, so the names you see are not real.',
+      'Members have their own videos under Support → Video Guides.',
     ],
   },
   '/admin/materials': {

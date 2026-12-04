@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 /** Support → Video Guides (owner, 2026-11-24): the Member's Guide, as one full video and one short clip per chapter. */
 export default async function VideoGuidesPage() {
   // Members only, like Support → Contact Us.
-  await requireMember('/video-guides');
+  const viewer = await requireMember('/video-guides');
   const { full, chapters } = memberGuideVideos;
   return (
     <>
@@ -63,6 +63,11 @@ export default async function VideoGuidesPage() {
             </li>
           ))}
         </ol>
+        {viewer.profile.role === 'admin' ? (
+          <p className="text-ink-soft m-0">
+            Admins and the Management Team: the videos for the admin tabs are in <Link href="/admin/video-guides">Admin → Admin Video Guides</Link>.
+          </p>
+        ) : null}
         <p className="text-ink-soft m-0">
           Still stuck? <Link href="/support">Contact us</Link> and the support team will help.
         </p>
