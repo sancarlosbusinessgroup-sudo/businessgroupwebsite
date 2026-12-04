@@ -179,10 +179,10 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
     ],
   },
   '/admin/video-guides': {
-    summary: 'Short videos that walk through every admin tab, step by step. Only admins and the Management Team can open this page.',
+    summary: 'Short videos with a voice-over that walk through every admin tab. Only admins and the Management Team can open this page.',
     steps: [
       'Watch the full Admin Guide, or pick the chapter for the tab you need. Each chapter is one to two minutes long.',
-      'Captions at the bottom of the screen explain each step.',
+      'A voice reads each step aloud, and the captions at the bottom say the same thing.',
       'The videos were recorded on a private copy of the site with made-up sample members, so the names you see are not real.',
       'Members have their own videos under Support → Video Guides.',
     ],

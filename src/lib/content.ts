@@ -97,7 +97,7 @@ export const memberGuideVideos = {
  * have the voice-over yet (the page text says so).
  */
 export const adminGuideVideos = {
-  narrated: false,
+  narrated: true,
   full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '21:48' },
   chapters: [
     { file: '01-admin-area', title: 'Getting to the Admin area', duration: '1:26', text: 'The Admin menu, the tabs and How This Works.' },
@@ -183,7 +183,7 @@ export const adminLinks = [
   {
     href: '/admin/video-guides',
     label: 'Admin Video Guides',
-    blurb: 'Short videos showing how to use every admin tab, step by step. Only admins and the Management Team see them.',
+    blurb: 'Short videos with a voice-over showing how to use every admin tab. Only admins and the Management Team see them.',
   },
 ] as const satisfies readonly { href: string; label: string; blurb: string; superAdmin?: boolean }[];
 
