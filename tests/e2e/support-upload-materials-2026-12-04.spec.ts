@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/test';
+import { STACK, db, expectAccessible, login, serviceKey, users } from './support';
+
+// Admin → Presentation Materials (owner, 2026-12-04): the support team (Super Admins) uploads a presentation for a
+// member. It goes to the member's 5- or 10-minute presentation, and the member sees it as "added by an admin".
+
+test.describe.configure({ mode: 'serial' });
+
+async function rest(path: string, method = 'GET', body?: unknown) {
+  const key = await serviceKey();
+  const res = await fetch(`${STACK}/rest/v1/${path}`, {
+    method,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
+  return res.status === 204 ? [] : ((await res.json()) as Record<string, unknown>[]);
+}
+const idOf = async (email: string) =>
+  (await db<{ profile_id: string }>(`member_contacts?select=profile_id&email=eq.${encodeURIComponent(email)}`))[0]!.profile_id;
+
+test('a Super Admin uploads a member’s presentation from Presentation Materials; other admins don’t get the upload list', async ({ page }) => {
+  const stamp = Date.now();
+  const start = new Date(stamp + 20 * 86400000);
+  const [m] = await rest('meetings', 'POST', {
+    slug: `support-upload-${stamp}`,
+    title: 'Support upload test meeting',
+    category: 'Networking',
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 90 * 60_000).toISOString(),
+  });
+  const meetingId = m!.id as string;
+  const [admin, member] = await Promise.all([idOf(users.admin), idOf(users.member)]);
+  await rest('meeting_speakers', 'POST', { meeting_id: meetingId, slot: 'presentation', profile_id: member, display_name: 'Morgan Member' });
+  const deck = `Morgan support deck ${stamp.toString(36)}`;
+
+  try {
+    await login(page, users.admin, undefined, '/admin/materials');
+    const section = page.getByRole('region', { name: 'Upload for a presenter' });
+    await expect(section).toBeVisible();
+    const row = section.getByRole('listitem').filter({ hasText: 'Morgan Member' }).filter({ hasText: '10-minute' }).last();
+    await row.getByRole('button', { name: /Upload presentation/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Upload presentation' });
+    await expect(dialog).toContainText('Morgan Member');
+    const form = dialog.getByRole('form', { name: 'Upload for the 10-minute presentation' });
+    await form.getByLabel('File').setInputFiles('tests/e2e/fixtures/two-pages.pdf');
+    await form.getByLabel('Title (optional)').fill(deck);
+    await form.getByRole('button', { name: 'Add to slides' }).click();
+    await expect(dialog.getByText('PDF added (2 pages).')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: `Remove ${deck}` })).toBeVisible();
+    await expectAccessible(page);
+    await dialog.getByRole('button', { name: 'Close' }).click();
+
+    // Stored on that meeting's 10-minute presentation, and listed in the materials table.
+    const rows = await db<{ after_slide: string; kind: string }>(`meeting_slide_media?select=after_slide,kind&meeting_id=eq.${meetingId}`);
+    expect(rows).toEqual([{ after_slide: 'ten_minute', kind: 'pdf' }]);
+    await page.reload();
+    const table = page.getByRole('region', { name: 'Presentation materials table' });
+    await expect(table.getByRole('row').filter({ hasText: deck })).toContainText('PDF · 2 pages');
+    await expect(section.getByRole('button', { name: /Upload presentation.*\(1 added\)/ }).first()).toBeVisible();
+
+    // The member sees it on their Meetings page as added by an admin.
+    await page.context().clearCookies();
+    await login(page, users.member, undefined, '/meetings');
+    await page.getByRole('button', { name: /Upload presentation/ }).first().click();
+    await expect(page.getByRole('dialog', { name: 'Upload presentation' }).getByText('added by an admin')).toBeVisible();
+
+    // A regular admin keeps the read-only page.
+    await rest(`profiles?id=eq.${admin}`, 'PATCH', { is_owner: false });
+    try {
+      await page.context().clearCookies();
+      await login(page, users.admin, undefined, '/admin/materials');
+      await expect(page.getByRole('heading', { name: 'Presentation Materials', level: 1 })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Upload for a presenter' })).toHaveCount(0);
+    } finally {
+      await rest(`profiles?id=eq.${admin}`, 'PATCH', { is_owner: true });
+    }
+  } finally {
+    await rest(`meeting_slide_media?meeting_id=eq.${meetingId}`, 'DELETE');
+    await rest(`meetings?id=eq.${meetingId}`, 'DELETE');
+  }
+});

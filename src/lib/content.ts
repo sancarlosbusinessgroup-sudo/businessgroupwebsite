@@ -106,7 +106,11 @@ export const adminLinks = [
     blurb: 'Change dates, times and Zoom links, cancel or hide meetings, and manage the 5- and 10-minute presentation slots.',
   },
   { href: '/present/next', label: 'Meeting Slides', blurb: 'Open the next meeting’s slides, or customize them: order, timers and the presenters’ files.' },
-  { href: '/admin/materials', label: 'Presentation Materials', blurb: 'Every file, video and website link presenters added, and how much storage they use.' },
+  {
+    href: '/admin/materials',
+    label: 'Presentation Materials',
+    blurb: 'Every file, video and website link presenters added, how much storage they use, and uploads for presenters by the support team.',
+  },
   {
     href: '/admin/attendance',
     label: 'Attendance',

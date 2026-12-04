@@ -12,6 +12,7 @@ function refreshMaterials() {
   revalidatePath('/admin/meetings', 'layout');
   revalidatePath('/meetings');
   revalidatePath('/profile');
+  revalidatePath('/admin/materials');
 }
 
 // Per-meeting slide order and extra slide text. Admins only (RLS).

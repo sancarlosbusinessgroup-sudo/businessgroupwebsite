@@ -36,6 +36,7 @@ function refresh() {
   revalidatePath('/profile');
   revalidatePath('/admin/meetings', 'layout');
   revalidatePath('/present', 'layout');
+  revalidatePath('/admin/materials');
 }
 
 const fileInput = z.object({

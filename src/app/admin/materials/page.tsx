@@ -3,9 +3,13 @@ import Link from 'next/link';
 import { AdminNav } from '@/components/AdminNav';
 import { HowThisWorks } from '@/components/HowThisWorks';
 import { EmptyState } from '@/components/ui';
-import { requireAdmin } from '@/lib/auth';
-import { formatShortDate } from '@/lib/dates';
-import { loadMaterials, type Material } from '@/lib/data/materials';
+import { UploadPresentationDialog } from '@/app/meetings/UploadPresentationDialog';
+import { isSuperAdmin, requireAdmin } from '@/lib/auth';
+import { slotShort } from '@/lib/content';
+import { formatMeetingDate, formatShortDate } from '@/lib/dates';
+import { loadMaterials, loadUploadMeetings, type Material } from '@/lib/data/materials';
+import { getPresentationMaterials } from '@/lib/data/presentation-materials';
+import { createClient } from '@/lib/supabase/server';
 import { STORAGE_PLAN_BYTES, formatBytes, slideLabel, toSlideKey } from '@/lib/slides';
 
 export const metadata: Metadata = { title: 'Presentation Materials' };
@@ -26,8 +30,17 @@ const afterLabel = (k: string) => {
 
 /** Every file, video and website added to past and upcoming meeting slides, with the storage each file uses (owner, 2026-10-27). */
 export default async function AdminMaterialsPage() {
-  await requireAdmin();
-  const { materials, fileBytes, fileCount, linkCount } = await loadMaterials();
+  const viewer = await requireAdmin();
+  // The support team (Super Admins) uploads presentations for members here (owner, 2026-12-04).
+  const support = isSuperAdmin(viewer);
+  const [{ materials, fileBytes, fileCount, linkCount }, uploadMeetings] = await Promise.all([loadMaterials(), support ? loadUploadMeetings() : []]);
+  const slotMaterials = support
+    ? await getPresentationMaterials(
+        await createClient(),
+        uploadMeetings.map((m) => m.id),
+      )
+    : [];
+  const afterOf = { education: 'five_minute', presentation: 'ten_minute' } as const;
   const share = (fileBytes / STORAGE_PLAN_BYTES) * 100;
 
   return (
@@ -36,6 +49,54 @@ export default async function AdminMaterialsPage() {
         <h1 className="font-display m-0 text-[clamp(28px,3.4vw,40px)] font-extrabold">Presentation Materials</h1>
         <AdminNav current="/admin/materials" />
         <HowThisWorks tab="/admin/materials" />
+
+        {support ? (
+          <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="upload-h">
+            <div>
+              <h2 id="upload-h" className="font-display m-0 text-[22px] font-extrabold">
+                Upload for a presenter
+              </h2>
+              <p className="text-ink-muted m-0 mt-1 text-sm">
+                Add a member’s PDF, PowerPoint, image, YouTube video or website to their 5- or 10-minute presentation. It shows in the meeting slides right
+                after their presentation slide, and members can open it after the meeting. Meetings from the last 30 days and the next 10 weeks.
+              </p>
+            </div>
+            {uploadMeetings.length ? (
+              <ul className="m-0 flex list-none flex-col p-0" aria-label="Meetings to upload presentations for">
+                {uploadMeetings.map((m) => {
+                  const when = formatMeetingDate(new Date(m.startsAt));
+                  return (
+                    <li key={m.id} className="border-line-soft flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t py-3">
+                      <p className="m-0 min-w-[200px] font-semibold">
+                        <Link href={`/present/${m.slug}`}>{when}</Link>
+                        {m.upcoming ? null : <span className="text-ink-muted font-normal"> · past</span>}
+                      </p>
+                      <ul className="m-0 flex flex-1 list-none flex-col gap-1 p-0 text-sm">
+                        {m.slots.map((s) => {
+                          const items = slotMaterials.filter((x) => x.meetingId === m.id && x.afterSlide === afterOf[s.slot]);
+                          return (
+                            <li key={s.slot}>
+                              {slotShort[s.slot]}: {s.presenter ?? <span className="text-ink-muted">open</span>}
+                              {s.topic ? <em> · “{s.topic}”</em> : null}
+                              {s.presenter ? (
+                                <>
+                                  {' · '}
+                                  <UploadPresentationDialog mode="admin" meetingId={m.id} slot={s.slot} when={when} presenter={s.presenter} items={items} />
+                                </>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState title="No meetings to upload for">Regular meetings from the last 30 days and the next 10 weeks appear here.</EmptyState>
+            )}
+          </section>
+        ) : null}
 
         <section className="card flex flex-col gap-3 p-[22px]" aria-labelledby="space-h">
           <h2 id="space-h" className="font-display m-0 text-[22px] font-extrabold">

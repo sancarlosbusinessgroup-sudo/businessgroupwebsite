@@ -1,5 +1,6 @@
 // Admin → Presentation materials (owner, 2026-10-27): every file, video and website added to a meeting's slides,
-// newest meeting first, with the space each file takes in storage. Read-only.
+// newest meeting first, with the space each file takes in storage. Super Admins (the support team) can also upload a
+// presentation for a member there (owner, 2026-12-04).
 import 'server-only';
 
 import { createAdminClient } from '../supabase/admin';
@@ -80,4 +81,39 @@ export async function loadMaterials(): Promise<MaterialsReport> {
     fileCount: files.length,
     linkCount: materials.length - files.length,
   };
+}
+
+export type UploadSlot = { slot: 'education' | 'presentation'; presenter: string | null; topic: string | null };
+export type UploadMeeting = { id: string; slug: string; startsAt: string; upcoming: boolean; slots: UploadSlot[] };
+
+/** How far back and ahead the Super Admins' "Upload for a presenter" list reaches (owner, 2026-12-04). */
+export const UPLOAD_DAYS_BACK = 30;
+export const UPLOAD_DAYS_AHEAD = 70;
+
+/**
+ * Regular meetings from the last 30 days and the next 10 weeks, with their 5- and 10-minute presenters, so the
+ * support team can upload a presentation for a member (owner, 2026-12-04). Cancelled and hidden meetings are left out.
+ */
+export async function loadUploadMeetings(now = Date.now()): Promise<UploadMeeting[]> {
+  const db = createAdminClient();
+  if (!db) return [];
+  const { data } = await db
+    .from('meetings')
+    .select('id, slug, starts_at, ends_at, meeting_speakers(slot, display_name, topic)')
+    .eq('category', 'Networking')
+    .is('cancelled_reason', null)
+    .eq('hidden', false)
+    .gte('starts_at', new Date(now - UPLOAD_DAYS_BACK * 86400000).toISOString())
+    .lte('starts_at', new Date(now + UPLOAD_DAYS_AHEAD * 86400000).toISOString())
+    .order('starts_at');
+  return (data ?? []).map((m) => ({
+    id: m.id,
+    slug: m.slug,
+    startsAt: m.starts_at,
+    upcoming: Date.parse(m.ends_at) > now,
+    slots: (['education', 'presentation'] as const).map((slot) => {
+      const s = (m.meeting_speakers ?? []).find((x) => x.slot === slot);
+      return { slot, presenter: s?.display_name ?? null, topic: s?.topic ?? null };
+    }),
+  }));
 }

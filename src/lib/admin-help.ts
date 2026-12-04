@@ -162,11 +162,13 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
     ],
   },
   '/admin/materials': {
-    summary: 'Every file, video and website link presenters added to their presentations, newest meeting first, with how much storage they use.',
+    summary:
+      'Every file, video and website link presenters added to their presentations, newest meeting first, with how much storage they use. The support team can upload a presentation for a member here.',
     steps: [
       'Every file, video and website link presenters added to their 5- and 10-minute presentations, newest meeting first.',
       'Space used shows how much of the free 1 GB file storage the uploaded files take. Videos and website links take no file storage.',
       'Delete old files here to free up space. Materials are added on each meeting’s Customize slides page.',
+      'Upload for a presenter (Viv, Ced, Rachanee and Shermaine only): “Upload presentation” beside a member’s name adds their PDF, PowerPoint, image, YouTube video or website to their 5- or 10-minute presentation, for meetings from the last 30 days and the next 10 weeks. Remove something in the same pop-up.',
     ],
   },
   '/admin/gallery': {
