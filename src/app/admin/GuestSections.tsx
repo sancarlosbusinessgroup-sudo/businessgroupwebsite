@@ -4,7 +4,7 @@ import { env } from '@/lib/env';
 import { formatShortDate, formatSlot, nowMs } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { setMemberStatus } from '../actions/admin';
-import { GUEST_STEPS, guestStepHints, guestStepLabels, isGuestStage, rankSlots, stepState, type PanelSummary } from '@/lib/guest-pipeline';
+import { GUEST_STEPS, guestStepHints, guestStepLabels, isGuestStage, rankSlots, stepState, zoomLinkSender, type PanelSummary } from '@/lib/guest-pipeline';
 import { ApproveApplicantButton, GuestProgress, GuestStepsProvider, StepCell, UndoStep, type GuestRow, type PanelistOption } from './GuestSteps';
 import { AddGuestForm } from './AddGuestForm';
 import { OpenApplicationOnHash } from './OpenApplicationOnHash';
@@ -22,7 +22,7 @@ const firstOf = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(
 export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const supabase = await createClient();
   const now = nowMs();
-  const [pendingRes, guestsRes, invitesRes, zoomSentRes, welcomeRes, leadersRes, membersRes, nextRes] = await Promise.all([
+  const [pendingRes, guestsRes, invitesRes, zoomSentRes, welcomeRes, leadersRes, membersRes, nextRes, zoomSendersRes] = await Promise.all([
     supabase
       .from('profiles')
       .select(
@@ -54,6 +54,13 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       .order('starts_at')
       .limit(1)
       .maybeSingle(),
+    // Who pressed "Send Zoom link" (owner, 2026-12-04): the guest's history, in the admin's name.
+    supabase
+      .from('guest_events')
+      .select('guest_id, created_at, actor:profiles(first_name, last_name)')
+      .eq('kind', 'zoom_link')
+      .order('created_at', { ascending: false })
+      .limit(1000),
   ]);
   if (pendingRes.error || guestsRes.error) throw new Error('Could not load applications and guest requests');
   const lastSent = (rows: { dedupe_key: string; created_at: string }[] | null) =>
@@ -61,6 +68,15 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const invitedOn = lastSent(invitesRes.data);
   const zoomSentOn = lastSent(zoomSentRes.data);
   const welcomeOn = lastSent(welcomeRes.data);
+  // The time of each guest's latest Zoom link email, and their "Zoom link sent" history lines.
+  const zoomSentAt = new Map((zoomSentRes.data ?? []).map((r) => [r.dedupe_key.split(':')[0], r.created_at]));
+  const zoomSends = new Map<string, { at: string; by: string | null }[]>();
+  for (const e of zoomSendersRes.data ?? []) {
+    const a = firstOf(e.actor);
+    const list = zoomSends.get(e.guest_id) ?? [];
+    list.push({ at: e.created_at, by: a ? `${a.first_name} ${a.last_name}` : null });
+    zoomSends.set(e.guest_id, list);
+  }
   // Guests who have applied: their pending membership application, matched by email.
   const pendingByEmail = new Map(
     pendingRes.data.flatMap((p) => {
@@ -136,6 +152,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       accepted: !!g.accepted_at || !!zoomSentOn.get(g.id),
       declined: g.declined_at ? { called: !!g.decline_called_at } : null,
       zoomSentOn: zoomSentOn.get(g.id) ?? null,
+      zoomSentBy: zoomLinkSender(zoomSentAt.get(g.id) ?? null, zoomSends.get(g.id) ?? []),
       zoomDismissed: !!g.zoom_email_dismissed_at,
       formSentOn: invitedOn.get(g.id) ?? null,
       interviewDone: !!g.one_on_ones_done_at,

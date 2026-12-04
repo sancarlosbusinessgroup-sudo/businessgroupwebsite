@@ -46,6 +46,8 @@ import { idle, type ActionState } from '@/lib/validation';
 export type GuestCardData = GuestFlow & {
   id: string;
   email: string;
+  /** The admin who sent the latest Zoom link email ("Link sent Dec 3, 2026 by Laura Biche"); null when not recorded. */
+  zoomSentBy: string | null;
   /** Their pending membership application, for "See application". */
   applicantId: string | null;
 };
@@ -606,7 +608,13 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           </Pill>
         ),
       );
-      if (g.zoomSentOn) body.push(<Muted key="s">Link sent {g.zoomSentOn}</Muted>);
+      if (g.zoomSentOn)
+        body.push(
+          <Muted key="s">
+            Link sent {g.zoomSentOn}
+            {g.zoomSentBy ? ` by ${g.zoomSentBy}` : ''}
+          </Muted>,
+        );
       else if (g.zoomDismissed)
         body.push(
           <Muted key="s">Link email not needed</Muted>,

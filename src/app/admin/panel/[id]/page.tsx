@@ -81,6 +81,7 @@ export default async function PanelInterviewPage({ params }: { params: Promise<{
     accepted: true,
     declined: null,
     zoomSentOn: null,
+    zoomSentBy: null,
     zoomDismissed: true,
     formSentOn: null,
     interviewDone: !!guest.one_on_ones_done_at,

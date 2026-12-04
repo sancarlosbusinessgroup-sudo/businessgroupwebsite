@@ -73,7 +73,8 @@ test('guest row: five steps, details under the name, each email confirmed in a p
     const [zoom] = await emailsTo(email, /^Your Zoom link for Bay Area Referral Partners/);
     expect(zoom?.htmlContent).toContain('href="https://zoom.example.test/j/777?pwd=guest"');
     await page.reload();
-    await expect(row.getByText(/^Link sent /)).toBeVisible();
+    // The sender's name follows the date (owner, 2026-12-04).
+    await expect(row.getByText(/^Link sent .+ by Ada Admin$/)).toBeVisible();
 
     // First Zoom Done, then Send Form (confirmed in a pop-up).
     await row.getByRole('button', { name: 'First Zoom Done for Paula Pipeline' }).click();

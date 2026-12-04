@@ -176,6 +176,24 @@ export type GuestFlow = {
   welcomeDismissed: boolean;
 };
 
+/**
+ * Who sent a guest's latest Zoom link email (owner, 2026-12-04): the admin whose "Zoom link sent" history line was
+ * written right after that email. Null when the latest email has no such line (sent before the history existed, or
+ * sent again from the email log) or the admin's account is gone.
+ */
+export function zoomLinkSender(lastEmailAt: string | null, events: { at: string; by: string | null }[]): string | null {
+  if (!lastEmailAt) return null;
+  const emailMs = new Date(lastEmailAt).getTime();
+  let latest: { ms: number; by: string | null } | null = null;
+  for (const e of events) {
+    const ms = new Date(e.at).getTime();
+    if (!Number.isNaN(ms) && (!latest || ms >= latest.ms)) latest = { ms, by: e.by };
+  }
+  // The history line is written a moment after the email is logged; 5 seconds covers clock differences.
+  if (!latest || Number.isNaN(emailMs) || latest.ms < emailMs - 5000) return null;
+  return latest.by?.trim() || null;
+}
+
 export type GuestReminder = { step: GuestStep; text: string; tone: 'red' | 'amber' | 'teal' };
 
 /** Things left to do for a guest: emails not sent, calls to make, answers to wait for. */

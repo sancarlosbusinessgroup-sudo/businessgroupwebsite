@@ -14,6 +14,7 @@ import {
   previousStage,
   rankSlots,
   stepState,
+  zoomLinkSender,
   type GuestFlow,
 } from './guest-pipeline';
 
@@ -172,5 +173,33 @@ describe('guest steps (owner, 2026-11-25)', () => {
     expect(r.map((t) => t.id)).toEqual(['s2', 's3', 's1']);
     expect(r[0]).toMatchObject({ allYes: true, waiting: 0 });
     expect(r[1]).toMatchObject({ yes: 0, maybe: 1, waiting: 2, allYes: false });
+  });
+});
+
+describe('who sent the Zoom link (owner, 2026-12-04)', () => {
+  const email = '2026-12-03T22:58:30.889Z';
+
+  it('names the admin whose history line follows the latest email', () => {
+    expect(zoomLinkSender(email, [{ at: '2026-12-03T22:58:31.554Z', by: 'Laura Biche' }])).toBe('Laura Biche');
+  });
+
+  it('uses the latest send when the link was sent again', () => {
+    const events = [
+      { at: '2026-12-05T17:00:01.000Z', by: 'Ada Admin' },
+      { at: '2026-12-03T22:58:31.554Z', by: 'Laura Biche' },
+    ];
+    expect(zoomLinkSender('2026-12-05T17:00:00.500Z', events)).toBe('Ada Admin');
+  });
+
+  it('shows no name when the latest email has no history line of its own', () => {
+    // Sent before the history existed.
+    expect(zoomLinkSender('2026-11-17T18:00:00.000Z', [])).toBeNull();
+    // Sent again later from the email log: the older line belongs to the earlier email.
+    expect(zoomLinkSender('2026-12-06T09:00:00.000Z', [{ at: '2026-12-03T22:58:31.554Z', by: 'Laura Biche' }])).toBeNull();
+  });
+
+  it('shows no name without an email, or when the admin account is gone', () => {
+    expect(zoomLinkSender(null, [{ at: '2026-12-03T22:58:31.554Z', by: 'Laura Biche' }])).toBeNull();
+    expect(zoomLinkSender(email, [{ at: '2026-12-03T22:58:31.554Z', by: null }])).toBeNull();
   });
 });
