@@ -6,7 +6,7 @@ import { addMyMaterialFile, addMyMaterialLink } from '@/app/actions/presenter';
 import { addSlideFile, addVideoOrLink, moveSlideMedia, removeSlideMedia } from '@/app/actions/slides';
 import { SelectField, SubmitButton, TextField } from '@/components/forms';
 import { Notice } from '@/components/ui';
-import { MEDIA_MAX_BYTES, MEDIA_TYPES, PDF_MAX_PAGES, POWERPOINT_MAX_BYTES, PPTX_TYPE, PPT_TYPE, UPLOAD_ACCEPT, powerPointExt } from '@/lib/slides';
+import { MEDIA_MAX_BYTES, MEDIA_TYPES, PDF_MAX_PAGES, POWERPOINT_MAX_BYTES, PPTX_TYPE, PPT_TYPE, UPLOAD_ACCEPT, isCanvaUrl, powerPointExt } from '@/lib/slides';
 import { createClient } from '@/lib/supabase/browser';
 import { idle } from '@/lib/validation';
 import { countPdfPages } from '../../SlideWidgets';
@@ -24,6 +24,9 @@ export type MediaRow = {
 };
 
 export const kindLabel = { image: 'Image', pdf: 'PDF', youtube: 'YouTube video', powerpoint: 'PowerPoint', link: 'Website' } as const;
+/** "Canva presentation" for Canva links (owner, 2026-12-04), otherwise the kind. */
+export const labelOf = (m: { kind: keyof typeof kindLabel; url?: string | null }) =>
+  m.kind === 'link' && isCanvaUrl(m.url) ? 'Canva presentation' : kindLabel[m.kind];
 
 function AfterSelect({ name, options, defaultValue, id, error }: { name: string; options: Option[]; defaultValue: string; id?: string; error?: string }) {
   return (
@@ -163,7 +166,7 @@ export function LinkForm({
   const errors = state.errors ?? {};
   return (
     <form action={action} noValidate className="flex flex-col gap-3" aria-label={name} key={state.status === 'success' ? state.message : 'yt'}>
-      <h3 className="h3 m-0">{fixedAfter ? 'Add a YouTube video or website' : name}</h3>
+      <h3 className="h3 m-0">{fixedAfter ? 'Add a YouTube video, Canva presentation or website' : name}</h3>
       {state.status === 'success' ? <Notice tone="success">{state.message}</Notice> : null}
       {state.status === 'error' && state.message ? <Notice tone="error">{state.message}</Notice> : null}
       <input type="hidden" name="meetingId" value={meetingId} />
@@ -171,11 +174,11 @@ export function LinkForm({
       <TextField
         name="link"
         id={`${uid}-url`}
-        label="YouTube or website link"
+        label="YouTube, Canva or website link"
         placeholder="https://…"
         defaultValue={state.status === 'error' ? state.values?.link : ''}
         error={errors.link}
-        help="YouTube videos play in the slide (a link with ?t=90 starts there). Other websites show in the slide too, with an “Open in a new window” button for sites that don’t allow it."
+        help="YouTube videos play in the slide (a link with ?t=90 starts there). Canva: in Canva choose Share, set access to “Anyone with the link can view”, copy the link and paste it here; the whole presentation shows full size in the slide. Other websites show in the slide too, with an “Open in a new window” button for sites that don’t allow it."
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField
@@ -217,9 +220,9 @@ function MediaList({ media, label, name }: { media: MediaRow[]; label: (k: strin
       {media.map((m) => (
         <li key={m.id} className="border-line-soft flex flex-wrap items-center gap-3 border-t py-3">
           <div className="min-w-0 flex-1">
-            <p className="m-0 font-semibold">{m.title || kindLabel[m.kind]}</p>
+            <p className="m-0 font-semibold">{m.title || labelOf(m)}</p>
             <p className="text-ink-muted m-0 text-sm">
-              {kindLabel[m.kind]}
+              {labelOf(m)}
               {m.kind === 'pdf' && m.pageCount ? ` · ${m.pageCount} page${m.pageCount === 1 ? '' : 's'}` : ''} · after “{label(m.afterSlide)}”
               {m.by ? ` · added by ${m.by}` : ''}
             </p>
@@ -228,7 +231,7 @@ function MediaList({ media, label, name }: { media: MediaRow[]; label: (k: strin
             <input type="hidden" name="id" value={m.id} />
             <input type="hidden" name="kind" value={m.kind} />
             <SubmitButton pendingText="Removing…" className="btn btn-outline btn-sm">
-              Remove<span className="sr-only"> {m.title || kindLabel[m.kind]}</span>
+              Remove<span className="sr-only"> {m.title || labelOf(m)}</span>
             </SubmitButton>
           </form>
         </li>
@@ -313,13 +316,13 @@ export function SlideMediaManager({ meetingId, options, media }: { meetingId: st
           {media.map((m) => (
             <li key={m.id} className="border-line-soft flex flex-wrap items-end gap-3 border-t py-3">
               <div className="min-w-0 flex-1">
-                <p className="m-0 font-semibold">{m.title || kindLabel[m.kind]}</p>
+                <p className="m-0 font-semibold">{m.title || labelOf(m)}</p>
                 <p className="text-ink-muted m-0 text-sm">
-                  {kindLabel[m.kind]}
+                  {labelOf(m)}
                   {m.kind === 'pdf' && m.pageCount ? ` · ${m.pageCount} page${m.pageCount === 1 ? '' : 's'}` : ''} · after “{label(m.afterSlide)}”
                 </p>
               </div>
-              <form action={moveSlideMedia} className="flex items-end gap-2" aria-label={`Move ${m.title || kindLabel[m.kind]}`}>
+              <form action={moveSlideMedia} className="flex items-end gap-2" aria-label={`Move ${m.title || labelOf(m)}`}>
                 <input type="hidden" name="id" value={m.id} />
                 <input type="hidden" name="kind" value={m.kind} />
                 <input type="hidden" name="kind" value={m.kind} />
@@ -333,7 +336,7 @@ export function SlideMediaManager({ meetingId, options, media }: { meetingId: st
                 <input type="hidden" name="kind" value={m.kind} />
                 <input type="hidden" name="kind" value={m.kind} />
                 <SubmitButton pendingText="Removing…" className="btn btn-outline btn-sm">
-                  Remove<span className="sr-only"> {m.title || kindLabel[m.kind]}</span>
+                  Remove<span className="sr-only"> {m.title || labelOf(m)}</span>
                 </SubmitButton>
               </form>
             </li>

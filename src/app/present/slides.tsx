@@ -6,11 +6,11 @@ import type { DeckData, SlideMedia, SpeakerCard } from '@/lib/data/slides';
 import { formatMeetingDate, formatMeetingTime, formatMoney } from '@/lib/dates';
 import { env, mediaUrl } from '@/lib/env';
 import { groupLeadership } from '@/lib/leadership';
-import { chunk, slideLabel, slideTime, type SlideKey } from '@/lib/slides';
+import { chunk, isCanvaUrl, slideLabel, slideTime, type SlideKey } from '@/lib/slides';
 import { LiveNumber } from '@/components/LiveNumber';
 import type { DeckSlide } from './Deck';
 import { Icon, SilencePhone, type IconName } from './icons';
-import { Fireworks, PdfPageSlide, PowerPointSlide, SlideTimer, WebsiteSlide, YouTubeSlide } from './SlideWidgets';
+import { CanvaSlide, Fireworks, PdfPageSlide, PowerPointSlide, SlideTimer, WebsiteSlide, YouTubeSlide } from './SlideWidgets';
 
 // Meeting slides. Design (owner's references, 2026-10-22): clean white pages in the logo's blues, a cyan-to-blue
 // gradient band, soft raised cards, round icon badges, big numbers and a numbered flow for the path to membership.
@@ -331,7 +331,16 @@ const Chip = ({ children }: { children: ReactNode }) => (
 
 function MediaPage({ ctx, m, page, timers }: { ctx: Ctx; m: SlideMedia; page?: number; timers: DeckData['timers'] }) {
   const title =
-    m.title || (m.kind === 'youtube' ? 'Video' : m.kind === 'pdf' || m.kind === 'powerpoint' ? 'Presentation' : m.kind === 'link' ? 'Website' : 'Slide');
+    m.title ||
+    (m.kind === 'youtube'
+      ? 'Video'
+      : m.kind === 'pdf' || m.kind === 'powerpoint'
+        ? 'Presentation'
+        : m.kind === 'link'
+          ? isCanvaUrl(m.url)
+            ? 'Presentation'
+            : 'Website'
+          : 'Slide');
   // A presenter's own slides keep that presentation's timer on top (same countdown as the presentation slide).
   const timer =
     m.afterSlide === 'five_minute' && timers.five_materials ? (
@@ -360,7 +369,9 @@ function MediaPage({ ctx, m, page, timers }: { ctx: Ctx; m: SlideMedia; page?: n
         </span>
       </header>
       <div className="relative min-h-0 flex-1 px-[3cqw] pb-[2.4cqw]">
-        {m.kind === 'link' && m.url ? (
+        {m.kind === 'link' && m.url && isCanvaUrl(m.url) ? (
+          <CanvaSlide url={m.url} title={title} />
+        ) : m.kind === 'link' && m.url ? (
           <WebsiteSlide url={m.url} title={title} />
         ) : m.kind === 'youtube' && m.youtubeId ? (
           <YouTubeSlide id={m.youtubeId} start={m.start} title={title} />
@@ -395,7 +406,15 @@ export function buildSlides(d: DeckData): DeckSlide[] {
     for (const m of d.media.filter((x) => x.afterSlide === after)) {
       const label =
         m.title ||
-        (m.kind === 'youtube' ? 'Video' : m.kind === 'pdf' || m.kind === 'powerpoint' ? 'Presentation' : m.kind === 'link' ? 'Website' : 'Added slide');
+        (m.kind === 'youtube'
+          ? 'Video'
+          : m.kind === 'pdf' || m.kind === 'powerpoint'
+            ? 'Presentation'
+            : m.kind === 'link'
+              ? isCanvaUrl(m.url)
+                ? 'Presentation'
+                : 'Website'
+              : 'Added slide');
       if (m.kind === 'pdf')
         for (let p = 1; p <= m.pageCount; p++)
           specs.push({ id: `media-${m.id}-${p}`, label: `${label}, page ${p}`, render: (ctx) => <MediaPage ctx={ctx} m={m} page={p} timers={d.timers} /> });

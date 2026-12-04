@@ -170,6 +170,51 @@ export function parseYouTube(input: string): { id: string; start: number } | nul
   return { id, start: Number.isFinite(start) && start > 0 ? Math.min(start, 86_400) : 0 };
 }
 
+// --- Canva presentations (owner, 2026-12-04) -------------------------------------------------------
+// Any Canva design link (edit, view, present or embed) becomes Canva's embed link, which shows the whole presentation
+// inside the slide with Canva's own page arrows. The design must be shared as "Anyone with the link can view".
+
+const CANVA_ID = /^[A-Za-z0-9_-]{6,40}$/;
+
+/** Canva's embed link for a Canva design link, or null when it isn't one. Short canva.link links are resolved on the server first. */
+export function canvaEmbedUrl(input: string): string | null {
+  let url: URL;
+  try {
+    const v = input.trim();
+    url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (host !== 'canva.com') return null;
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (parts[0] !== 'design' || !parts[1] || !CANVA_ID.test(parts[1])) return null;
+  // /design/<id>/<share token>/<edit|view|watch|…> or /design/<id>/<edit|view|watch>
+  const token = parts[2] && !['edit', 'view', 'watch', 'present'].includes(parts[2]) && CANVA_ID.test(parts[2]) ? parts[2] : null;
+  return `https://www.canva.com/design/${parts[1]}${token ? `/${token}` : ''}/view?embed`;
+}
+
+/** True for a link stored as a Canva presentation (shown full size in the slide straight away). */
+export function isCanvaUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.hostname === 'www.canva.com' && u.pathname.startsWith('/design/') && u.searchParams.has('embed');
+  } catch {
+    return false;
+  }
+}
+
+/** Canva's short share links (canva.link/…), which the server follows to the design link. */
+export function isCanvaShortLink(input: string): boolean {
+  try {
+    const v = input.trim();
+    return new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).hostname.toLowerCase() === 'canva.link';
+  } catch {
+    return false;
+  }
+}
+
 /** A website link that can be shown inside a slide: https only, no spaces, at most 2000 characters. */
 export function parseWebsite(input: string): string | null {
   const v = input.trim();

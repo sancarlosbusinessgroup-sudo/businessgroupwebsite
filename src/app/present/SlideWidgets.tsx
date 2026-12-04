@@ -164,6 +164,69 @@ export function SlideTimer({ seconds, label, id, compact = false }: { seconds: n
   );
 }
 
+/**
+ * A Canva presentation (owner, 2026-12-04): shown full size in the slide straight away, with Canva's own page arrows.
+ * Click the presentation and use the arrow keys to change pages; while it has the keyboard, a button returns the arrow
+ * keys (and the clicker) to the meeting slides. The design must be shared as "Anyone with the link can view".
+ */
+export function CanvaSlide({ url, title }: { url: string; title: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [inside, setInside] = useState(false);
+  // Loads the first time the slide is on screen (Canva lays out at the real size), then stays loaded.
+  const { ref, visible } = useVisible<HTMLDivElement>();
+  const [seen, setSeen] = useState(false);
+  if (visible && !seen) setSeen(true);
+  useEffect(() => {
+    // Clicking into the presentation moves the keyboard into it: the page loses focus to the iframe.
+    const onBlur = () => setTimeout(() => setInside(document.activeElement === frame.current), 0);
+    const onFocus = () => setInside(false);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+  const open = () => window.open(url.replace(/\?embed$/, ''), '_blank', 'noopener,noreferrer');
+  const back = () => {
+    frame.current?.blur();
+    window.focus();
+    setInside(false);
+  };
+  return (
+    <div ref={ref} className="relative h-full w-full overflow-hidden rounded-[1cqw] border border-[#c9eef0] bg-[#f7fdfd]">
+      <p className="absolute inset-0 m-0 flex items-center justify-center p-[3cqw] text-center text-[1.6cqw] text-[#4f6464]">
+        Loading the Canva presentation… If it doesn’t appear, the design may not be shared as “Anyone with the link can view”. Use “Open in Canva”.
+      </p>
+      {seen ? (
+        <iframe
+          ref={frame}
+          src={url}
+          title={title}
+          className="absolute inset-0 h-full w-full border-0"
+          allow="fullscreen"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      ) : null}
+      <div className="absolute right-[1cqw] bottom-[1cqw] flex gap-[0.8cqw]">
+        {inside ? (
+          <button type="button" onClick={back} className="btn btn-primary min-h-0 px-[1.2cqw] py-[0.5cqw] text-[1.2cqw] shadow">
+            Back to the meeting slides
+          </button>
+        ) : (
+          <span className="rounded-full bg-white/90 px-[1.2cqw] py-[0.5cqw] text-[1.1cqw] font-semibold text-[#355856] shadow">
+            Click the presentation, then use the arrow keys
+          </span>
+        )}
+        <button type="button" onClick={open} className="btn btn-light min-h-0 px-[1.2cqw] py-[0.5cqw] text-[1.2cqw] shadow">
+          Open in Canva<span className="sr-only"> ({title})</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** A website shown inside the slide. Many sites refuse to be shown inside another page, so it loads only
  *  when asked, and "Open in a new window" is always there as the fallback. */
 export function WebsiteSlide({ url, title }: { url: string; title: string }) {

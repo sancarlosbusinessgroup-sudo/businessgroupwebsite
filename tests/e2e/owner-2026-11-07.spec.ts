@@ -35,7 +35,7 @@ test.describe('owner requests 2026-11-07', () => {
     await upload.getByRole('button', { name: 'Add to slides' }).click();
     await expect(upload.getByText('PDF added (2 pages).')).toBeVisible();
     const link = mine.getByRole('form', { name: /^Video or website for my 5-minute presentation/ });
-    await link.getByLabel('YouTube or website link').fill('https://example.com/my-quote');
+    await link.getByLabel('YouTube, Canva or website link').fill('https://example.com/my-quote');
     await link.getByLabel('Title (optional)').fill('Quote page');
     await link.getByRole('button', { name: 'Add link' }).click();
     await expect(page.getByText('Website added.')).toBeVisible();
@@ -77,7 +77,7 @@ test.describe('owner requests 2026-11-07', () => {
     const mine = page.getByRole('region', { name: /^Slides for my 10-minute presentation/ }).first();
     await mine.getByRole('button', { name: 'Add my slides' }).click();
     const link = mine.getByRole('form', { name: /^Video or website for my 10-minute presentation/ });
-    await link.getByLabel('YouTube or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await link.getByLabel('YouTube, Canva or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     await link.getByLabel('Title (optional)').fill('Client story video');
     await link.getByRole('button', { name: 'Add link' }).click();
     await expect(page.getByText('Video added.')).toBeVisible();

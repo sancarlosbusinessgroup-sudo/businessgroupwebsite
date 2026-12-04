@@ -194,16 +194,16 @@ test.describe('meeting slides follow the new agenda', () => {
     await five.getByRole('button', { name: 'Add to slides' }).click();
     await expect(five.getByText('PDF added (2 pages).')).toBeVisible();
     const fiveLink = page.getByRole('form', { name: 'Video or website for the 5-minute presentation' });
-    await fiveLink.getByLabel('YouTube or website link').fill('http://insecure.example.com');
+    await fiveLink.getByLabel('YouTube, Canva or website link').fill('http://insecure.example.com');
     await fiveLink.getByRole('button', { name: 'Add link' }).click();
-    await expect(fiveLink.getByText(/Paste a YouTube or website link/)).toBeVisible();
+    await expect(fiveLink.getByText(/Paste a YouTube, Canva or website link/)).toBeVisible();
     const site = 'https://example.com/bbext/?p=video_land&id=a09a5bf9-a634-4eea-ad4c-2c1d7bf630e0&beid=gm%3A2046e282';
-    await fiveLink.getByLabel('YouTube or website link').fill(site);
+    await fiveLink.getByLabel('YouTube, Canva or website link').fill(site);
     await fiveLink.getByLabel('Title (optional)').fill('Client video page');
     await fiveLink.getByRole('button', { name: 'Add link' }).click();
     await expect(page.getByText('Website added.')).toBeVisible();
     const ten = page.getByRole('form', { name: 'Video or website for the 10-minute presentation' });
-    await ten.getByLabel('YouTube or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await ten.getByLabel('YouTube, Canva or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     await ten.getByLabel('Title (optional)').fill('Client story');
     await ten.getByRole('button', { name: 'Add link' }).click();
     await expect(page.getByText('Video added.')).toBeVisible();
@@ -267,7 +267,7 @@ test.describe('meeting slides follow the new agenda', () => {
     const deck = page.getByRole('region', { name: 'Meeting slides' });
     await deck.getByRole('link', { name: 'Customize slides' }).click();
     const five = page.getByRole('form', { name: 'Video or website for the 5-minute presentation' });
-    await five.getByLabel('YouTube or website link').fill('https://example.com/demo');
+    await five.getByLabel('YouTube, Canva or website link').fill('https://example.com/demo');
     await five.getByLabel('Title (optional)').fill('Demo page');
     await five.getByRole('button', { name: 'Add link' }).click();
     await expect(page.getByText('Website added.')).toBeVisible();
@@ -333,10 +333,10 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(upload.getByText('PDF added (2 pages).')).toBeVisible();
 
     const yt = page.getByRole('form', { name: 'Add a YouTube video or website' });
-    await yt.getByLabel('YouTube or website link').fill('not a link');
+    await yt.getByLabel('YouTube, Canva or website link').fill('not a link');
     await yt.getByRole('button', { name: 'Add link' }).click();
-    await expect(yt.getByText(/Paste a YouTube or website link/)).toBeVisible();
-    await yt.getByLabel('YouTube or website link').fill('https://youtu.be/dQw4w9WgXcQ?t=30');
+    await expect(yt.getByText(/Paste a YouTube, Canva or website link/)).toBeVisible();
+    await yt.getByLabel('YouTube, Canva or website link').fill('https://youtu.be/dQw4w9WgXcQ?t=30');
     await yt.getByLabel('Title (optional)').fill('Member testimonial');
     await page.getByRole('form', { name: 'Add a YouTube video or website' }).getByRole('button', { name: 'Add link' }).click();
     await expect(page.getByText('Video added.')).toBeVisible();

@@ -38,8 +38,8 @@ test('a Super Admin uploads a member’s presentation from Presentation Material
     await login(page, users.admin, undefined, '/admin/materials');
     const section = page.getByRole('region', { name: 'Upload for a presenter' });
     await expect(section).toBeVisible();
-    const row = section.getByRole('listitem').filter({ hasText: 'Morgan Member' }).filter({ hasText: '10-minute' }).last();
-    await row.getByRole('button', { name: /Upload presentation/ }).click();
+    const row = section.getByRole('listitem').filter({ has: page.locator(`a[href="/present/${m!.slug as string}"]`) });
+    await row.getByRole('button', { name: /Upload presentation for the 10-Minute/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Upload presentation' });
     await expect(dialog).toContainText('Morgan Member');
     const form = dialog.getByRole('form', { name: 'Upload for the 10-minute presentation' });
@@ -57,13 +57,20 @@ test('a Super Admin uploads a member’s presentation from Presentation Material
     await page.reload();
     const table = page.getByRole('region', { name: 'Presentation materials table' });
     await expect(table.getByRole('row').filter({ hasText: deck })).toContainText('PDF · 2 pages');
-    await expect(section.getByRole('button', { name: /Upload presentation.*\(1 added\)/ }).first()).toBeVisible();
+    await expect(
+      section
+        .getByRole('listitem')
+        .filter({ has: page.locator(`a[href="/present/${m!.slug as string}"]`) })
+        .getByRole('button', { name: /\(1 added\)/ }),
+    ).toBeVisible();
 
     // The member sees it on their Meetings page as added by an admin.
     await page.context().clearCookies();
     await login(page, users.member, undefined, '/meetings');
-    await page.getByRole('button', { name: /Upload presentation/ }).first().click();
-    await expect(page.getByRole('dialog', { name: 'Upload presentation' }).getByText('added by an admin')).toBeVisible();
+    await page.getByRole('button', { name: /Upload presentation for the 10-Minute Presentation on .*\(1 added\)/ }).click();
+    const mine = page.getByRole('dialog', { name: 'Upload presentation' }).filter({ visible: true });
+    await expect(mine.getByText(deck, { exact: true })).toBeVisible();
+    await expect(mine.getByText(/added by an admin/)).toBeVisible();
 
     // A regular admin keeps the read-only page.
     await rest(`profiles?id=eq.${admin}`, 'PATCH', { is_owner: false });
@@ -77,6 +84,55 @@ test('a Super Admin uploads a member’s presentation from Presentation Material
     }
   } finally {
     await rest(`meeting_slide_media?meeting_id=eq.${meetingId}`, 'DELETE');
+    await rest(`meetings?id=eq.${meetingId}`, 'DELETE');
+  }
+});
+
+test('a pasted Canva link is stored as Canva’s embed link and shows full size in the slide straight away', async ({ page }) => {
+  const stamp = Date.now();
+  const start = new Date(stamp + 21 * 86400000);
+  const [m] = await rest('meetings', 'POST', {
+    slug: `canva-${stamp}`,
+    title: 'Canva test meeting',
+    category: 'Networking',
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 90 * 60_000).toISOString(),
+  });
+  const meetingId = m!.id as string;
+  const member = await idOf(users.member);
+  await rest('meeting_speakers', 'POST', { meeting_id: meetingId, slot: 'presentation', profile_id: member, display_name: 'Morgan Member' });
+  const title = `Morgan Canva ${stamp.toString(36)}`;
+  const embed = 'https://www.canva.com/design/DAGtest1234/AbcToken_99/view?embed';
+
+  try {
+    await login(page, users.admin, undefined, '/admin/materials');
+    const section = page.getByRole('region', { name: 'Upload for a presenter' });
+    const row = section.getByRole('listitem').filter({ has: page.locator(`a[href="/present/${m!.slug as string}"]`) });
+    await row.getByRole('button', { name: /Upload presentation for the 10-Minute/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Upload presentation' });
+    const form = dialog.getByRole('form', { name: 'Video or website for the 10-minute presentation' });
+    await form
+      .getByLabel('YouTube, Canva or website link')
+      .fill('https://www.canva.com/design/DAGtest1234/AbcToken_99/edit?utm_content=DAG&utm_source=sharebutton');
+    await form.getByLabel('Title (optional)').fill(title);
+    await form.getByRole('button', { name: 'Add link' }).click();
+    await expect(dialog.getByText('Canva presentation added.')).toBeVisible();
+    await expect(dialog.getByText(/^Canva presentation ·/)).toBeVisible();
+    const rows = await db<{ url: string }>(`meeting_slide_links?select=url&meeting_id=eq.${meetingId}`);
+    expect(rows).toEqual([{ url: embed }]);
+
+    // In the deck: no "Show the website here" step, the presentation frame loads by itself.
+    await page.goto(`/present/canva-${stamp}`);
+    const deck = page.getByRole('region', { name: 'Meeting slides' });
+    await page.keyboard.press('Home');
+    for (let i = 0; i < 40 && !(await deck.getByRole('heading', { name: title }).isVisible()); i++) await page.keyboard.press('ArrowRight');
+    await expect(deck.getByRole('heading', { name: title })).toBeVisible();
+    await expect(deck.locator(`iframe[src="${embed}"]`)).toBeAttached();
+    await expect(deck.getByRole('button', { name: /Show the website here/ })).toHaveCount(0);
+    await expect(deck.getByRole('button', { name: /Open in Canva/ }).first()).toBeVisible();
+    await expect(deck.getByText('Click the presentation, then use the arrow keys').first()).toBeVisible();
+  } finally {
+    await rest(`meeting_slide_links?meeting_id=eq.${meetingId}`, 'DELETE');
     await rest(`meetings?id=eq.${meetingId}`, 'DELETE');
   }
 });

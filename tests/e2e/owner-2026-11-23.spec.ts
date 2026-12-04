@@ -82,7 +82,7 @@ test('My Presentations: a presenter names their talk and adds a PDF and a websit
     await upload.getByRole('button', { name: 'Add to slides' }).click();
     await expect(upload.getByText('PDF added (2 pages).')).toBeVisible();
     const link = card.getByRole('form', { name: /^Video or website for my 10-minute presentation/ });
-    await link.getByLabel('YouTube or website link').fill('https://example.com/bookkeeper');
+    await link.getByLabel('YouTube, Canva or website link').fill('https://example.com/bookkeeper');
     await link.getByLabel('Title (optional)').fill('Bookkeeper site');
     await link.getByRole('button', { name: 'Add link' }).click();
     await expect(page.getByText('Website added.')).toBeVisible();
@@ -101,7 +101,7 @@ test('My Presentations: a presenter names their talk and adds a PDF and a websit
     await expect(items).toContainText('Bookkeeper deck');
     await expect(items).toContainText('added by Morgan Member');
     const adminLink = panel.getByRole('form', { name: 'Video or website for the 10-minute presentation' });
-    await adminLink.getByLabel('YouTube or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await adminLink.getByLabel('YouTube, Canva or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     await adminLink.getByLabel('Title (optional)').fill('Intro video');
     await adminLink.getByRole('button', { name: 'Add link' }).click();
     await expect(items).toContainText('Intro video');
@@ -136,7 +136,7 @@ test('Meetings page: "Upload presentation" pop-up for the presenter and for admi
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(`10-Minute Presentation · ${when} · Morgan Member`)).toBeVisible();
     const form = dialog.getByRole('form', { name: /^Video or website for my 10-minute presentation/ });
-    await form.getByLabel('YouTube or website link').fill('https://example.com/popup-test');
+    await form.getByLabel('YouTube, Canva or website link').fill('https://example.com/popup-test');
     await form.getByLabel('Title (optional)').fill('Pop-up site');
     await form.getByRole('button', { name: 'Add link' }).click();
     await expect(dialog.getByText('Website added.')).toBeVisible();
@@ -161,7 +161,7 @@ test('Meetings page: "Upload presentation" pop-up for the presenter and for admi
     await expect(list).toContainText('Pop-up site');
     await expect(list).toContainText('added by Morgan Member');
     const adminForm = adminDialog.getByRole('form', { name: 'Video or website for the 10-minute presentation' });
-    await adminForm.getByLabel('YouTube or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await adminForm.getByLabel('YouTube, Canva or website link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     await adminForm.getByLabel('Title (optional)').fill('Admin video');
     await adminForm.getByRole('button', { name: 'Add link' }).click();
     await expect(list).toContainText('Admin video');

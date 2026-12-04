@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { PDF_MAX_PAGES, TIMER_KEYS, isSlideKey, parseWebsite, parseYouTube } from '@/lib/slides';
+import { PDF_MAX_PAGES, TIMER_KEYS, isSlideKey, isCanvaShortLink, parseWebsite, parseYouTube } from '@/lib/slides';
+import { resolveCanvaLink } from '@/lib/canva';
 import { type ActionState, fieldErrors, formToObject, slideNotesSchema, slideSettingsSchema } from '@/lib/validation';
 
 /** The slides, and the pages that show presentation materials (Admin → Meetings, Meetings, My Presentations). */
@@ -94,11 +95,16 @@ export async function addVideoOrLink(_prev: ActionState, formData: FormData): Pr
   const meeting = z.uuid().safeParse(values.meetingId);
   const raw = (values.link ?? '').trim();
   const video = parseYouTube(raw);
-  const site = video ? null : parseWebsite(raw);
+  // Any Canva link becomes Canva's embed link, shown full size in the slide (owner, 2026-12-04).
+  const canva = video ? null : await resolveCanvaLink(raw);
+  const site = video ? null : (canva ?? (isCanvaShortLink(raw) ? null : parseWebsite(raw)));
   const title = mediaTitle.safeParse(values.title ?? '');
   const after = afterSlide.safeParse(values.afterSlide);
   const errors: Record<string, string> = {};
-  if (!video && !site) errors.link = 'Paste a YouTube or website link that starts with https://';
+  if (!video && !site)
+    errors.link = isCanvaShortLink(raw)
+      ? 'That Canva link could not be opened. In Canva, use Share → Copy link, and paste that link.'
+      : 'Paste a YouTube, Canva or website link that starts with https://';
   if (!title.success) errors.title = title.error.issues[0]?.message ?? 'Check the title';
   if (!after.success) errors.afterSlide = 'Choose where the slide goes';
   if (!meeting.success) return { status: 'error', message: 'Something went wrong. Please try again.' };
@@ -118,7 +124,7 @@ export async function addVideoOrLink(_prev: ActionState, formData: FormData): Pr
     : await supabase.from('meeting_slide_links').insert({ meeting_id: meeting.data, url: site!, title: title.data, after_slide: after.data, sort });
   if (error) return { status: 'error', message: 'Only admins can change the slides.', values };
   refreshMaterials();
-  return { status: 'success', message: video ? 'Video added.' : 'Website added.' };
+  return { status: 'success', message: video ? 'Video added.' : canva ? 'Canva presentation added.' : 'Website added.' };
 }
 
 const table = (kind: FormDataEntryValue | null) => (kind === 'link' ? 'meeting_slide_links' : 'meeting_slide_media');

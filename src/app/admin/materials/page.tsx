@@ -10,7 +10,7 @@ import { formatMeetingDate, formatShortDate } from '@/lib/dates';
 import { loadMaterials, loadUploadMeetings, type Material } from '@/lib/data/materials';
 import { getPresentationMaterials } from '@/lib/data/presentation-materials';
 import { createClient } from '@/lib/supabase/server';
-import { STORAGE_PLAN_BYTES, formatBytes, slideLabel, toSlideKey } from '@/lib/slides';
+import { STORAGE_PLAN_BYTES, formatBytes, isCanvaUrl, slideLabel, toSlideKey } from '@/lib/slides';
 
 export const metadata: Metadata = { title: 'Presentation Materials' };
 export const dynamic = 'force-dynamic';
@@ -151,7 +151,8 @@ export default async function AdminMaterialsPage() {
                 </thead>
                 <tbody>
                   {materials.map((m) => {
-                    const name = m.title || kindLabel[m.kind];
+                    const type = m.kind === 'link' && isCanvaUrl(m.url) ? 'Canva presentation' : kindLabel[m.kind];
+                    const name = m.title || type;
                     const href = m.kind === 'link' || m.kind === 'youtube' ? m.url : `/present/${m.meetingSlug}/material/${m.id}`;
                     return (
                       <tr key={m.id} className="border-line-soft border-b align-top">
@@ -162,7 +163,7 @@ export default async function AdminMaterialsPage() {
                         </td>
                         <td className="py-2.5 pr-4">{afterLabel(m.afterSlide)}</td>
                         <td className="py-2.5 pr-4">
-                          {kindLabel[m.kind]}
+                          {type}
                           {m.kind === 'pdf' && m.pageCount ? ` · ${m.pageCount} page${m.pageCount === 1 ? '' : 's'}` : ''}
                         </td>
                         <td className="py-2.5 pr-4">{name}</td>

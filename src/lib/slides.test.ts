@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SLIDES,
+  canvaEmbedUrl,
+  isCanvaShortLink,
+  isCanvaUrl,
   PPTX_TYPE,
   PPT_TYPE,
   SLIDE_KEYS,
@@ -164,5 +167,33 @@ describe('formatBytes (Admin → Presentation materials)', () => {
     expect(formatBytes(508_594)).toBe('497 KB');
     expect(formatBytes(3.4 * 1024 * 1024)).toBe('3.4 MB');
     expect(formatBytes(1.5 * 1024 * 1024 * 1024)).toBe('1.50 GB');
+  });
+});
+
+describe('Canva links (owner, 2026-12-04)', () => {
+  it('turns any Canva design link into the embed link', () => {
+    expect(canvaEmbedUrl('https://www.canva.com/design/DAGabc123XY/Tok3n_abc-9/edit?utm_content=x&utm_source=sharebutton')).toBe(
+      'https://www.canva.com/design/DAGabc123XY/Tok3n_abc-9/view?embed',
+    );
+    expect(canvaEmbedUrl('https://www.canva.com/design/DAGabc123XY/Tok3n_abc-9/view?utm_campaign=designshare')).toBe(
+      'https://www.canva.com/design/DAGabc123XY/Tok3n_abc-9/view?embed',
+    );
+    expect(canvaEmbedUrl('canva.com/design/DAGabc123XY/watch')).toBe('https://www.canva.com/design/DAGabc123XY/view?embed');
+    expect(canvaEmbedUrl('https://www.canva.com/design/DAGabc123XY/view?embed')).toBe('https://www.canva.com/design/DAGabc123XY/view?embed');
+  });
+  it('leaves other links alone', () => {
+    expect(canvaEmbedUrl('https://www.canva.com/templates/')).toBeNull();
+    expect(canvaEmbedUrl('https://example.org/design/DAGabc123XY/view')).toBeNull();
+    expect(canvaEmbedUrl('https://mysite.my.canva.site/')).toBeNull();
+    expect(canvaEmbedUrl('not a link')).toBeNull();
+  });
+  it('recognises stored Canva links and short links', () => {
+    expect(isCanvaUrl('https://www.canva.com/design/DAGabc123XY/view?embed')).toBe(true);
+    expect(isCanvaUrl('https://www.canva.com/design/DAGabc123XY/view')).toBe(false);
+    expect(isCanvaUrl('https://example.org')).toBe(false);
+    expect(isCanvaUrl(null)).toBe(false);
+    expect(isCanvaShortLink('https://canva.link/abc123')).toBe(true);
+    expect(isCanvaShortLink('canva.link/abc123')).toBe(true);
+    expect(isCanvaShortLink('https://www.canva.com/design/x')).toBe(false);
   });
 });

@@ -10,7 +10,8 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { onPresenterMaterial } from '@/lib/email/events';
 import { safely } from '@/lib/email/notify';
-import { PDF_MAX_PAGES, parseWebsite, parseYouTube } from '@/lib/slides';
+import { PDF_MAX_PAGES, isCanvaShortLink, parseWebsite, parseYouTube } from '@/lib/slides';
+import { resolveCanvaLink } from '@/lib/canva';
 import { type ActionState, formToObject } from '@/lib/validation';
 
 const GENERIC = 'Something went wrong. Please try again.';
@@ -98,10 +99,15 @@ export async function addMyMaterialLink(_prev: ActionState, formData: FormData):
   if (!meeting.success || !slot.success) return { status: 'error', message: GENERIC };
   const raw = (values.link ?? '').trim();
   const video = parseYouTube(raw);
-  const site = video ? null : parseWebsite(raw);
+  // Any Canva link becomes Canva's embed link, shown full size in the slide (owner, 2026-12-04).
+  const canva = video ? null : await resolveCanvaLink(raw);
+  const site = video ? null : (canva ?? (isCanvaShortLink(raw) ? null : parseWebsite(raw)));
   const title = mediaTitle.safeParse(values.title ?? '');
   const errors: Record<string, string> = {};
-  if (!video && !site) errors.link = 'Paste a YouTube or website link that starts with https://';
+  if (!video && !site)
+    errors.link = isCanvaShortLink(raw)
+      ? 'That Canva link could not be opened. In Canva, use Share → Copy link, and paste that link.'
+      : 'Paste a YouTube, Canva or website link that starts with https://';
   if (!title.success) errors.title = title.error.issues[0]?.message ?? 'Check the title';
   if (Object.keys(errors).length || !title.success) return { status: 'error', message: 'Please fix the highlighted fields.', errors, values };
   const { supabase, user } = await session();
@@ -122,11 +128,18 @@ export async function addMyMaterialLink(_prev: ActionState, formData: FormData):
   const t = title.data;
   after(() =>
     safely('presenter material', () =>
-      onPresenterMaterial({ materialId, meetingId, slot: slotValue, profileId: user.id, what: video ? what.youtube : what.link, title: t }),
+      onPresenterMaterial({
+        materialId,
+        meetingId,
+        slot: slotValue,
+        profileId: user.id,
+        what: video ? what.youtube : canva ? 'Canva presentation' : what.link,
+        title: t,
+      }),
     ),
   );
   refresh();
-  return { status: 'success', message: video ? 'Video added.' : 'Website added.' };
+  return { status: 'success', message: video ? 'Video added.' : canva ? 'Canva presentation added.' : 'Website added.' };
 }
 
 /** Remove something the member added themselves (until the meeting starts). */

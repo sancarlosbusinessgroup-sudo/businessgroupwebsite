@@ -17,7 +17,7 @@ test('admins see every added material with its size and an Open link; members ar
   await five.getByRole('button', { name: 'Add to slides' }).click();
   await expect(five.getByText('PDF added (2 pages).')).toBeVisible();
   const ten = page.getByRole('form', { name: 'Video or website for the 10-minute presentation' });
-  await ten.getByLabel('YouTube or website link').fill('https://example.org/materials-page');
+  await ten.getByLabel('YouTube, Canva or website link').fill('https://example.org/materials-page');
   await ten.getByLabel('Title (optional)').fill('Materials list website');
   await ten.getByRole('button', { name: 'Add link' }).click();
   await expect(page.getByText('Website added.')).toBeVisible();

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { removeMyMaterial } from '@/app/actions/presenter';
-import { LinkForm, UploadForm, kindLabel, type MediaRow } from '@/app/present/[slug]/setup/SlideMediaManager';
+import { LinkForm, UploadForm, labelOf, type MediaRow } from '@/app/present/[slug]/setup/SlideMediaManager';
 import { SubmitButton } from '@/components/forms';
 import { slotShort } from '@/lib/content';
 
@@ -55,9 +55,9 @@ export function PresenterMaterials({
           {items.map((m) => (
             <li key={m.id} className="border-line-soft flex flex-wrap items-center gap-3 border-t py-2">
               <div className="min-w-0 flex-1">
-                <p className="m-0 font-semibold">{m.title || kindLabel[m.kind]}</p>
+                <p className="m-0 font-semibold">{m.title || labelOf(m)}</p>
                 <p className="text-ink-muted m-0 text-sm">
-                  {kindLabel[m.kind]}
+                  {labelOf(m)}
                   {m.kind === 'pdf' && m.pageCount ? ` · ${m.pageCount} page${m.pageCount === 1 ? '' : 's'}` : ''}
                   {m.mine ? '' : ' · added by an admin'}
                 </p>
@@ -67,7 +67,7 @@ export function PresenterMaterials({
                   <input type="hidden" name="id" value={m.id} />
                   <input type="hidden" name="kind" value={m.kind} />
                   <SubmitButton pendingText="Removing…" className="btn btn-outline btn-sm">
-                    Remove<span className="sr-only"> {m.title || kindLabel[m.kind]}</span>
+                    Remove<span className="sr-only"> {m.title || labelOf(m)}</span>
                   </SubmitButton>
                 </form>
               ) : null}
