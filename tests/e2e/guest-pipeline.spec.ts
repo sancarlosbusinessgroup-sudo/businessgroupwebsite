@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import { PASSWORD, STACK, expectAccessible, login, serviceKey, users } from './support';
 
 // Guest invite requests on Admin (owner, 2026-10-24; reworked 2026-11-25): the five guest steps as columns, every email
-// confirmed in a pop-up, the panel interview scheduler, membership approval and its undo, and adding a guest by hand.
+// confirmed in a pop-up, the three interviews, membership approval and its undo, and adding a guest by hand.
 // Owner, 2026-12-05: the fourth column is "Interviews", with three interviewers (dropdown, Interview Done, Approve or
-// Disapprove + Confirm).
+// Disapprove + Confirm). The interviews are separate: there is no panel interview to schedule any more.
 
 const BREVO = 'http://127.0.0.1:54327';
 type Sent = { subject: string; htmlContent: string; textContent: string };
@@ -32,7 +32,7 @@ async function rest(path: string, method = 'GET', body?: unknown) {
 
 // Owner, 2026-11-25: the guest list has the board's five steps as columns, contact details under the name, a progress
 // bar, and every email waits for a confirm in a pop-up.
-test('guest row: five steps, details under the name, each email confirmed in a pop-up, panel interview, approve, undo', async ({ page }) => {
+test('guest row: five steps, details under the name, each email confirmed in a pop-up, three interviews, approve, undo', async ({ page }) => {
   test.setTimeout(120_000);
   const stamp = Date.now();
   const email = `pipeline.${stamp}@example.org`;
@@ -109,57 +109,25 @@ test('guest row: five steps, details under the name, each email confirmed in a p
     await row.getByRole('link', { name: 'See application of Paula Pipeline' }).click();
     await expect(page).toHaveURL(new RegExp(`#application-${userId}$`));
 
-    // Schedule the panel interview: the test admin plus two others from Management.
+    // Three interviewers from the Management list: the test admin plus two others. Nothing to schedule: the panel
+    // interview scheduler is gone (owner, 2026-12-05).
     const leaders = await rest('leadership?select=profile_id&profile_id=not.is.null');
     const adminId = (await rest(`member_contacts?email=eq.${users.admin}&select=profile_id`))[0]!.profile_id as string;
     const others = leaders.map((l) => l.profile_id as string).filter((x) => x !== adminId);
-    const promoted = others.slice(0, 2);
-    for (const id of promoted) await rest(`profiles?id=eq.${id}`, 'PATCH', { role: 'admin' });
-    const addedLeader = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test panelist', sort_order: 99, profile_id: adminId });
+    const addedLeader = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test interviewer', sort_order: 99, profile_id: adminId });
     try {
       await page.reload();
-      await row.getByRole('button', { name: 'Schedule Panel Interview for Paula Pipeline' }).click();
-      const sched = page.getByRole('dialog', { name: 'Schedule Paula’s panel interview' });
-      await sched.getByLabel('Panelist 1').selectOption(adminId);
-      await sched.getByLabel('Panelist 2').selectOption(promoted[0]!);
-      await sched.getByLabel('Panelist 3').selectOption(promoted[1]!);
-      await sched.getByLabel('Time option 1').fill('2027-03-02T10:00');
-      await sched.getByLabel('Time option 2').fill('2027-03-03T11:30');
-      await sched.getByRole('button', { name: 'Remove time option 3' }).click();
-      await sched.getByRole('button', { name: 'Start scheduling' }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Panel interview started.' })).toBeVisible();
-      await page.reload();
-      await expect(row).toContainText('Choosing a time · 0 of 3 answered');
+      await expect(row.getByRole('button', { name: /Schedule Panel Interview/ })).toHaveCount(0);
+      await expect(row.getByRole('link', { name: /scheduler|Interview details/ })).toHaveCount(0);
+      for (const [n, id] of [adminId, others[0]!, others[1]!].entries()) {
+        await row.getByLabel(`Interviewer ${n + 1} for Paula Pipeline`).selectOption(id);
+        await expect(page.getByRole('status').filter({ hasText: `Interviewer ${n + 1}: ` })).toBeVisible();
+      }
       await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 4 of 5: Interviews');
-      // The three panelists are the three interviewers.
-      await expect(row.getByLabel('Interviewer 1 for Paula Pipeline')).toHaveValue(adminId);
-      await expect(row.getByLabel('Interviewer 2 for Paula Pipeline')).toHaveValue(promoted[0]!);
-      await expect(row.getByLabel('Interviewer 3 for Paula Pipeline')).toHaveValue(promoted[1]!);
-
-      // The interview page: answer as a panelist, confirm, then confirm the email.
-      await row.getByRole('link', { name: /Open the scheduler for Paula Pipeline/ }).click();
-      await expect(page.getByRole('heading', { name: 'Panel interview: Paula Pipeline' })).toBeVisible();
-      await page.getByRole('group', { name: 'Can you make Tue, Mar 2, 10:00 AM?' }).getByRole('button', { name: 'Yes' }).click();
-      await expect(page.getByRole('group', { name: 'Can you make Tue, Mar 2, 10:00 AM?' }).getByRole('button', { name: 'Yes' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      await expectAccessible(page);
-      await page.getByRole('button', { name: 'Confirm this time (Tue, Mar 2, 10:00 AM)' }).click();
-      const mailAsk = page.getByRole('dialog', { name: 'Email Paula the interview time?' });
-      await expect(mailAsk.getByRole('checkbox', { name: 'Also email the three panelists the confirmed time' })).toBeChecked();
-      await mailAsk.getByRole('button', { name: 'Not now' }).click();
-      await page.reload();
-      await expect(page.getByRole('heading', { name: 'Set for Tue, Mar 2, 10:00 AM' })).toBeVisible();
-      expect(await emailsTo(email, /^Your membership interview/, 1500)).toHaveLength(0);
-      await page.getByRole('button', { name: 'Email Paula the time' }).click();
-      await page.getByRole('dialog', { name: 'Email Paula the interview time?' }).getByRole('button', { name: 'Send email' }).click();
-      const [iv] = await emailsTo(email, /^Your membership interview with Bay Area Referral Partners/);
-      expect(iv?.textContent).toContain('Tue, Mar 2, 10:00 AM');
+      expect(await emailsTo(email, /interview/i, 1500)).toHaveLength(0);
 
       // Back on the list: each interviewer's interview is marked done, then the membership is approved; the welcome
       // email waits for its pop-up.
-      await page.goto('/admin/guests#guests');
       await expect(row.getByText('Interviews done: 0 of 3')).toBeVisible();
       for (const n of [1, 2, 3]) {
         await row.getByRole('button', { name: `Interview Done (interviewer ${n} of Paula Pipeline)` }).click();
@@ -187,7 +155,6 @@ test('guest row: five steps, details under the name, each email confirmed in a p
       await page.reload();
       await expect(row.getByText(/^Welcome email sent /)).toBeVisible();
     } finally {
-      for (const id of promoted) await rest(`profiles?id=eq.${id}`, 'PATCH', { role: 'member' });
       await rest(`leadership?id=eq.${addedLeader[0]!.id}`, 'DELETE');
     }
   } finally {

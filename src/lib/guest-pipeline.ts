@@ -96,7 +96,7 @@ export const guestStepHints: Record<GuestStep, string> = {
   zoom: 'Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   form: 'Send the application form when the Membership Committee agrees. It shows when the form comes back.',
   panel:
-    'Choose the three interviewers from Management. For each one, press Interview Done after their interview, then choose Approve or Disapprove and press Confirm. Schedule Panel Interview is there if the three want to meet the guest together.',
+    'Choose the three interviewers from Management. For each one, press Interview Done after their interview, then choose Approve or Disapprove and press Confirm.',
   membership: 'Approve or reject. Approving then offers the welcome email; rejecting sends no email (call them).',
 };
 

@@ -95,7 +95,7 @@ export default async function PanelInterviewPage({ params }: { params: Promise<{
   };
 
   return (
-    <GuestStepsProvider panelists={[]} nextMeeting={null}>
+    <GuestStepsProvider nextMeeting={null}>
       <div className="bg-canvas">
         <div className="container-site flex flex-col gap-5 pt-8 pb-16">
           <nav aria-label="Breadcrumb" className="text-ink-muted text-sm">

@@ -1,20 +1,10 @@
 import { EmptyState, Pill } from '@/components/ui';
 import { visitorSignInPath } from '@/lib/content';
 import { env } from '@/lib/env';
-import { formatShortDate, formatSlot, nowMs } from '@/lib/dates';
+import { formatShortDate, nowMs } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { setMemberStatus } from '../actions/admin';
-import {
-  GUEST_STEPS,
-  guestStepHints,
-  guestStepLabels,
-  interviewSeats,
-  isGuestStage,
-  rankSlots,
-  stepState,
-  zoomLinkSender,
-  type PanelSummary,
-} from '@/lib/guest-pipeline';
+import { GUEST_STEPS, guestStepHints, guestStepLabels, interviewSeats, isGuestStage, stepState, zoomLinkSender } from '@/lib/guest-pipeline';
 import { ApproveApplicantButton, GuestProgress, GuestStepsProvider, StepCell, UndoStep, type GuestRow, type PanelistOption } from './GuestSteps';
 import { AddGuestForm } from './AddGuestForm';
 import { OpenApplicationOnHash } from './OpenApplicationOnHash';
@@ -52,8 +42,8 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'apply_invite').eq('status', 'sent').order('created_at').limit(1000),
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'guest_zoom_link').eq('status', 'sent').order('created_at').limit(1000),
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'welcome').eq('status', 'sent').order('created_at').limit(1000),
-    // Panelists: the Management list (owner, 2026-11-25), people with an admin login.
-    supabase.from('leadership').select('role, sort_order, profile:profiles(id, first_name, last_name, role)').not('profile_id', 'is', null).order('sort_order'),
+    // Interviewers: everyone on the Management list (owner, 2026-12-05).
+    supabase.from('leadership').select('role, sort_order, profile:profiles(id, first_name, last_name)').not('profile_id', 'is', null).order('sort_order'),
     supabase.from('profiles').select('id, first_name, last_name').eq('status', 'approved').order('first_name').order('last_name'),
     supabase
       .from('meetings')
@@ -106,18 +96,6 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     : { data: [] };
   const memberByEmail = new Map((joinedContacts ?? []).map((c) => [c.email.toLowerCase(), c.profile_id]));
 
-  // Panel interviews: panelists, proposed times and who can make them.
-  const { data: panels } = guests.length
-    ? await supabase
-        .from('panel_interviews')
-        .select(
-          'id, guest_id, panelist_ids, status, scheduled_at, guest_emailed_at, guest_email_dismissed_at, panel_interview_slots(id, starts_at, panel_interview_answers(profile_id, answer))',
-        )
-        .in(
-          'guest_id',
-          guests.map((g) => g.id),
-        )
-    : { data: [] };
   // Interviews (owner, 2026-12-05): each guest's three interviewers, whether each interview is done, and the decision.
   const { data: interviewRows } = guests.length
     ? await supabase
@@ -130,30 +108,11 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     : { data: [] };
   const interviewsByGuest = new Map<string, NonNullable<typeof interviewRows>>();
   for (const r of interviewRows ?? []) interviewsByGuest.set(r.guest_id, [...(interviewsByGuest.get(r.guest_id) ?? []), r]);
-  const panelistIds = [
-    ...new Set([...(panels ?? []).flatMap((p) => p.panelist_ids), ...(interviewRows ?? []).flatMap((r) => (r.interviewer_id ? [r.interviewer_id] : []))]),
-  ];
-  const { data: panelPeople } = panelistIds.length ? await supabase.from('profiles').select('id, first_name, last_name').in('id', panelistIds) : { data: [] };
-  const personName = new Map((panelPeople ?? []).map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
-  const panelByGuest = new Map<string, PanelSummary>();
-  for (const p of panels ?? []) {
-    const slots = p.panel_interview_slots ?? [];
-    const answers = slots.flatMap((s) => (s.panel_interview_answers ?? []).map((a) => ({ slotId: s.id, profileId: a.profile_id, answer: a.answer })));
-    const best = rankSlots(
-      slots.map((s) => ({ id: s.id, startsAt: s.starts_at })),
-      p.panelist_ids,
-      answers,
-    )[0];
-    panelByGuest.set(p.guest_id, {
-      id: p.id,
-      status: p.status,
-      when: p.scheduled_at ? formatSlot(new Date(p.scheduled_at)) : null,
-      panelists: p.panelist_ids.map((id) => ({ id, name: personName.get(id) ?? 'Former member', answered: answers.some((a) => a.profileId === id) })),
-      best: best ? { label: formatSlot(new Date(best.startsAt)), allYes: best.allYes, slotId: best.id } : null,
-      guestEmailed: !!p.guest_emailed_at,
-      guestEmailDismissed: !!p.guest_email_dismissed_at,
-    });
-  }
+  const interviewerIds = [...new Set((interviewRows ?? []).flatMap((r) => (r.interviewer_id ? [r.interviewer_id] : [])))];
+  const { data: interviewPeople } = interviewerIds.length
+    ? await supabase.from('profiles').select('id, first_name, last_name').in('id', interviewerIds)
+    : { data: [] };
+  const personName = new Map((interviewPeople ?? []).map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
 
   const cards: (GuestRow & { survey: (typeof guests)[number]['guest_surveys']; createdAt: string })[] = guests.map((g) => {
     const memberId = memberByEmail.get(g.email.toLowerCase()) ?? null;
@@ -181,7 +140,8 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       formSentOn: invitedOn.get(g.id) ?? null,
       interviewDone: !!g.one_on_ones_done_at,
       interviews: interviewSeats(interviewsByGuest.get(g.id) ?? [], (id) => personName.get(id)),
-      panel: panelByGuest.get(g.id) ?? null,
+      // No more panel interviews (owner, 2026-12-05): the three interviews are separate.
+      panel: null,
       membershipDeclined: g.membership_declined_at ? { called: !!g.membership_called_at } : null,
       welcomeSentOn: memberId ? (welcomeOn.get(memberId) ?? null) : null,
       welcomeDismissed: !!g.welcome_email_dismissed_at,
@@ -191,21 +151,17 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   });
   const list = cards.slice(0, 60);
 
-  const panelists: PanelistOption[] = [];
   // Interviewer dropdowns (owner, 2026-12-05): everyone on the Management list, in the list's order.
   const interviewers: PanelistOption[] = [];
   for (const l of leadersRes.data ?? []) {
-    const p = firstOf(l.profile) as { id: string; first_name: string; last_name: string; role: string } | null;
-    if (!p) continue;
-    const option = { id: p.id, name: `${p.first_name} ${p.last_name}`, role: l.role };
-    if (!interviewers.some((x) => x.id === p.id)) interviewers.push(option);
-    if (p.role === 'admin' && !panelists.some((x) => x.id === p.id)) panelists.push(option);
+    const p = firstOf(l.profile) as { id: string; first_name: string; last_name: string } | null;
+    if (p && !interviewers.some((x) => x.id === p.id)) interviewers.push({ id: p.id, name: `${p.first_name} ${p.last_name}`, role: l.role });
   }
   const nextMeeting = nextRes.data ? formatShortDate(new Date(nextRes.data.starts_at)) : null;
   const members = (membersRes.data ?? []).map((m) => ({ id: m.id, name: `${m.first_name} ${m.last_name}` }));
 
   return (
-    <GuestStepsProvider panelists={panelists} interviewers={interviewers} nextMeeting={nextMeeting}>
+    <GuestStepsProvider interviewers={interviewers} nextMeeting={nextMeeting}>
       <section id="guests" className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="gr-h">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="gr-h" className="font-display m-0 text-[22px] font-extrabold">

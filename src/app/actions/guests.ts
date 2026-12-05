@@ -361,6 +361,8 @@ async function emailPanelists(interviewId: string, askedBy: string) {
 }
 
 /**
+ * Not offered on the guest list any more (owner, 2026-12-05: the three interviews are separate, there are no panel
+ * interviews); the scheduler is kept here unused.
  * Schedule Panel Interview: three people from Management and a few times that might work. Each panelist marks which
  * times they can make on the interview's page; the time that works for all three is then confirmed. Asking the panelists
  * by email is ticked in the pop-up (it goes to Management, never to the guest).
@@ -399,13 +401,6 @@ export async function schedulePanel(_prev: ActionState, formData: FormData): Pro
     return { status: 'error', message: GENERIC };
   }
   await advanceGuest(db, d.guestId, 'interview');
-  // The three panelists become the three interviewers, unless interviewers were already chosen (owner, 2026-12-05).
-  const { data: seats } = await db.from('guest_interviews').select('seat, interviewer_id, done_at').eq('guest_id', d.guestId);
-  if (!(seats ?? []).some((x) => x.interviewer_id || x.done_at))
-    await db.from('guest_interviews').upsert(
-      d.panelists.map((pid, i) => ({ guest_id: d.guestId, seat: INTERVIEW_SEATS[i]!, interviewer_id: pid })),
-      { onConflict: 'guest_id,seat' },
-    );
   const names = await panelNames(d.panelists);
   await log(db, d.guestId, viewer.userId, 'interview', `Panel: ${names.join(', ')}; ${isoTimes.length} time${isoTimes.length === 1 ? '' : 's'} proposed`);
   const askedBy = `${viewer.profile.first_name} ${viewer.profile.last_name}`;

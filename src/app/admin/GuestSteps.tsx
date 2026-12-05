@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { inviteToApply, sendZoomLink } from '@/app/actions/admin';
@@ -11,14 +10,12 @@ import {
   confirmPanelSlot,
   declineGuest,
   declineMembership,
-  dismissPanelEmail,
   dismissWelcomeEmail,
   dismissZoomEmail,
   markDeclineCalled,
   markFirstZoomDone,
   markMembershipCalled,
   reopenGuest,
-  schedulePanel,
   sendPanelEmails,
   sendMemberWelcome,
   sendWelcomeEmail,
@@ -77,7 +74,7 @@ type Ask =
   /** `profileId`: approved from Pending applications (no guest card). */
   | { kind: 'welcome'; g: { id: string; name: string }; profileId?: string }
   | { kind: 'panel_email'; g: { id: string; name: string }; interviewId: string }
-  | { kind: 'reject' | 'membership_reject' | 'schedule' | 'undo'; g: GuestCardData };
+  | { kind: 'reject' | 'membership_reject' | 'undo'; g: GuestCardData };
 
 type Ctx = {
   ask: (a: Ask) => void;
@@ -104,12 +101,10 @@ const form = (entries: Record<string, string>) => {
 
 /** One pop-up for the whole page, so it survives a card moving to another column. */
 export function GuestStepsProvider({
-  panelists,
   interviewers = [],
   nextMeeting,
   children,
 }: {
-  panelists: PanelistOption[];
   interviewers?: PanelistOption[];
   nextMeeting: string | null;
   children: ReactNode;
@@ -139,13 +134,7 @@ export function GuestStepsProvider({
     <GuestStepsContext.Provider value={{ ask: setAsking, run, pending, interviewers }}>
       {children}
       {/* Keyed so each question starts with an empty note and the panelists box ticked. */}
-      <AskDialog
-        key={asking ? `${asking.kind}:${asking.g.id}` : 'none'}
-        asking={asking}
-        close={() => setAsking(null)}
-        panelists={panelists}
-        nextMeeting={nextMeeting}
-      />
+      <AskDialog key={asking ? `${asking.kind}:${asking.g.id}` : 'none'} asking={asking} close={() => setAsking(null)} nextMeeting={nextMeeting} />
       {notice.status !== 'idle' && notice.message ? (
         <div
           role={notice.status === 'error' ? 'alert' : 'status'}
@@ -196,17 +185,7 @@ function Modal({ open, close, title, children }: { open: boolean; close: () => v
   );
 }
 
-function AskDialog({
-  asking,
-  close,
-  panelists,
-  nextMeeting,
-}: {
-  asking: Ask | null;
-  close: () => void;
-  panelists: PanelistOption[];
-  nextMeeting: string | null;
-}) {
+function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: () => void; nextMeeting: string | null }) {
   const { run, pending } = useSteps();
   const [note, setNote] = useState('');
   const [alsoPanel, setAlsoPanel] = useState(true);
@@ -368,151 +347,7 @@ function AskDialog({
         </Modal>
       );
     }
-    case 'schedule':
-      return (
-        <Modal open close={close} title={`Schedule ${first}’s panel interview`}>
-          <ScheduleForm g={asking.g} panelists={panelists} close={close} />
-        </Modal>
-      );
   }
-}
-
-/** Default times: the next three weekdays at 10 AM (Pacific wall clock, as datetime-local wants). */
-function defaultTimes(): string[] {
-  const out: string[] = [];
-  const d = new Date();
-  while (out.length < 3) {
-    d.setDate(d.getDate() + 1);
-    const dow = d.getDay();
-    if (dow === 0 || dow === 6) continue;
-    const day = d.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-    out.push(`${day}T10:00`);
-  }
-  return out;
-}
-
-function ScheduleForm({ g, panelists, close }: { g: GuestCardData; panelists: PanelistOption[]; close: () => void }) {
-  const { run, pending } = useSteps();
-  const [times, setTimes] = useState<string[]>(defaultTimes);
-  const [chosen, setChosen] = useState<string[]>(['', '', '']);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async (fd: FormData) => {
-    setError(null);
-    fd.set('guestId', g.id);
-    const r = await run(g, schedulePanel, fd);
-    if (r.status === 'success') close();
-    else setError(r.message ?? 'Something went wrong.');
-  };
-  return (
-    <form action={submit} className="flex flex-col gap-4">
-      <p className="text-ink-soft m-0 text-sm">
-        1. Choose three people from Management. 2. Offer a few times. 3. Each of them marks the times they can make on the interview page. As soon as one time
-        works for all three, confirm it, and you’ll be asked whether to email {g.name.split(' ')[0]}.
-      </p>
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 font-bold">Panel</legend>
-        {[0, 1, 2].map((i) => (
-          <div key={i}>
-            <label className="label m-0 text-[13px]" htmlFor={`panelist-${i}`}>
-              Panelist {i + 1}
-            </label>
-            <select
-              id={`panelist-${i}`}
-              name="panelist"
-              className="field"
-              required
-              value={chosen[i]}
-              onChange={(e) => setChosen((c) => c.map((x, n) => (n === i ? e.target.value : x)))}
-            >
-              <option value="">Choose…</option>
-              {panelists.map((p) => (
-                <option key={p.id} value={p.id} disabled={chosen.includes(p.id) && chosen[i] !== p.id}>
-                  {p.name}
-                  {p.role ? ` · ${p.role}` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
-      </fieldset>
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 font-bold">Times that might work (Pacific time)</legend>
-        {times.map((t, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <label className="sr-only" htmlFor={`time-${i}`}>
-              Time option {i + 1}
-            </label>
-            <input
-              id={`time-${i}`}
-              name="time"
-              type="datetime-local"
-              step={900}
-              className="field"
-              value={t}
-              onChange={(e) => setTimes((ts) => ts.map((x, n) => (n === i ? e.target.value : x)))}
-            />
-            {times.length > 1 ? (
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setTimes((ts) => ts.filter((_, n) => n !== i))}>
-                Remove<span className="sr-only"> time option {i + 1}</span>
-              </button>
-            ) : null}
-          </div>
-        ))}
-        {times.length < 8 ? (
-          <button type="button" className="btn btn-outline btn-sm self-start" onClick={() => setTimes((ts) => [...ts, ''])}>
-            Add another time
-          </button>
-        ) : null}
-      </fieldset>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="panel-minutes">
-            How long
-          </label>
-          <select id="panel-minutes" name="minutes" className="field" defaultValue="30">
-            <option value="20">20 minutes</option>
-            <option value="30">30 minutes</option>
-            <option value="45">45 minutes</option>
-            <option value="60">1 hour</option>
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="panel-format">
-            How
-          </label>
-          <select id="panel-format" name="format" className="field" defaultValue="zoom">
-            <option value="zoom">On Zoom</option>
-            <option value="phone">By phone</option>
-            <option value="in_person">In person</option>
-          </select>
-        </div>
-      </div>
-      <div>
-        <label className="label" htmlFor="panel-location">
-          Zoom link, phone number or address (optional)
-        </label>
-        <input id="panel-location" name="location" className="field" maxLength={300} />
-      </div>
-      <label className="flex min-h-11 items-center gap-2">
-        <input type="checkbox" name="notify" defaultChecked className="h-5 w-5" />
-        Email the three panelists to ask which times they can make
-      </label>
-      <p className="text-ink-muted m-0 text-sm">Nothing is sent to {g.name.split(' ')[0]} now.</p>
-      {error ? (
-        <p role="alert" className="text-red m-0 text-sm font-semibold">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={pending}>
-          {pending ? 'Saving…' : 'Start scheduling'}
-        </button>
-        <button type="button" className="btn btn-outline" onClick={close}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
 }
 
 // --- Step cells ------------------------------------------------------------------------------------------------------
@@ -807,58 +642,8 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
 
     case 'panel': {
       if (g.declined || !reached('application_done')) break;
-      const p = g.panel;
-      if (!p) {
-        body.push(
-          <Btn key="b" primary onClick={() => ask({ kind: 'schedule', g })} sr={`for ${g.name}`}>
-            Schedule Panel Interview
-          </Btn>,
-        );
-      } else if (p.status === 'scheduling') {
-        const answered = p.panelists.filter((x) => x.answered).length;
-        body.push(
-          <Muted key="s">
-            Choosing a time · {answered} of {p.panelists.length} answered
-          </Muted>,
-        );
-        if (p.best)
-          body.push(
-            <Muted key="best">
-              Best so far: {p.best.label}
-              {p.best.allYes ? ' (all three ✓)' : ''}
-            </Muted>,
-          );
-        body.push(
-          <Link key="o" href={`/admin/panel/${p.id}`} className="btn btn-outline btn-sm self-start">
-            {p.best?.allYes ? 'Confirm the time' : 'Open the scheduler'}
-            <span className="sr-only"> for {g.name}</span>
-          </Link>,
-        );
-      } else {
-        body.push(
-          <strong key="w" className="text-heading text-sm">
-            {p.when}
-          </strong>,
-        );
-        if (p.guestEmailed) body.push(<Muted key="e">Time emailed to {g.name.split(' ')[0]}</Muted>);
-        else if (!p.guestEmailDismissed)
-          body.push(
-            <div key="e" className="flex flex-wrap items-center gap-2">
-              <Btn onClick={() => ask({ kind: 'panel_email', g, interviewId: p.id })} sr={`(interview time to ${g.name})`}>
-                Email the time
-              </Btn>
-              <LinkForm action={dismissPanelEmail} fields={{ interviewId: p.id }}>
-                Not needed
-              </LinkForm>
-            </div>,
-          );
-        body.push(
-          <Link key="o" href={`/admin/panel/${p.id}`} className="text-sm font-bold">
-            Interview details<span className="sr-only"> for {g.name}</span>
-          </Link>,
-        );
-      }
-      // Owner, 2026-12-05: three interviewers, each with their own Interview Done and Approve / Disapprove.
+      // Owner, 2026-12-05: three interviewers, each with their own Interview Done and Approve / Disapprove. The
+      // interviews are separate, so there is no panel interview to schedule here any more.
       const tally = interviewTally(g.interviews);
       for (const s of g.interviews) body.push(<InterviewerBlock key={`iv-${s.seat}`} g={g} s={s} />);
       body.push(
