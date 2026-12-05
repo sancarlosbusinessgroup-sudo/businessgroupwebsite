@@ -94,30 +94,32 @@ export const memberGuideVideos = {
  * like the Member's Guide on a private copy of the site with made-up sample members; files in
  * public/videos/admins-guide/ with .webp posters. Captions on screen; the voice-over (Piper "lessac", same words as the captions) is added when `narrated` is true.
  * The Gallery chapter is shown only to Super Admins and is left out of the full video. `narrated`: whether the files
- * have the voice-over yet (the page text says so).
+ * have the voice-over yet (the page text says so). Owner, 2026-12-05 (evening): the chapters click through the buttons and
+ * pop-ups and show each email the site sends (from the local Brevo stand-in, fictional addresses), and Guest Invites &
+ * Applications follows the six-step board with Interviews and the Final Vote.
  */
 export const adminGuideVideos = {
   narrated: true,
-  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '21:48' },
+  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '27:01' },
   chapters: [
     { file: '01-admin-area', title: 'Getting to the Admin area', duration: '1:26', text: 'The Admin menu, the tabs and How This Works.' },
-    { file: '02-overview', title: 'Overview', duration: '1:26', text: 'Items that need action now, the Zoom host button and every tab.' },
-    { file: '03-meetings', title: 'Meetings', duration: '2:01', text: 'Dates, Zoom links, cancelling and the presentation slots.' },
-    { file: '04-meeting-slides', title: 'Meeting Slides', duration: '2:02', text: 'Present the next meeting and customize its slides.' },
+    { file: '02-overview', title: 'Overview', duration: '1:34', text: 'Items that need action now, opening one, the Zoom host button and every tab.' },
+    { file: '03-meetings', title: 'Meetings', duration: '2:33', text: 'Dates and Zoom links; revoking and assigning a presentation slot, with the emails the presenters get.' },
+    { file: '04-meeting-slides', title: 'Meeting Slides', duration: '2:01', text: 'Present the next meeting and customize its slides.' },
     { file: '05-presentation-materials', title: 'Presentation Materials', duration: '1:10', text: 'Presenters’ files and links, uploads for presenters and storage used.' },
     { file: '06-attendance', title: 'Attendance', duration: '1:33', text: 'Zoom attendance, by-hand changes and the absence limit.' },
-    { file: '07-member-recap', title: 'Member Recap', duration: '0:59', text: 'Check the after-meeting email and send it.' },
+    { file: '07-member-recap', title: 'Member Recap', duration: '1:23', text: 'Check the after-meeting email, send it, and see it as a member receives it.' },
     { file: '08-management-recap', title: 'Management Recap', duration: '0:43', text: 'The Management Team’s attendance email and its switch.' },
-    { file: '09-email-blast', title: 'Email Blast', duration: '2:03', text: 'Write your own email and send it to members.' },
-    { file: '10-guests', title: 'Guest Invites & Applications', duration: '2:19', text: 'The guest board, applications and onboarding.' },
-    { file: '11-members', title: 'Members', duration: '1:09', text: 'Edit any member’s profile, status and role.' },
+    { file: '09-email-blast', title: 'Email Blast', duration: '2:28', text: 'Write your own email, send a test, send it, and see it in a member’s inbox.' },
+    { file: '10-guests', title: 'Guest Invites & Applications', duration: '5:26', text: 'Every step from invite request to the Final Vote: each button, pop-up and email the guest and the committee get.' },
+    { file: '11-members', title: 'Members', duration: '1:08', text: 'Edit any member’s profile, status and role.' },
     { file: '12-member-activity', title: 'Member Activity', duration: '0:50', text: 'Every report members filed; fix or delete mistakes.' },
-    { file: '13-member-stats', title: 'Member Stats', duration: '0:53', text: 'Each member’s numbers for any period, and the CSV.' },
-    { file: '14-report-cards', title: 'Report Cards', duration: '0:51', text: 'A quarterly check-in sheet per member.' },
-    { file: '15-barp-champion', title: 'BARP Champion', duration: '0:54', text: 'The points ranking and confirming the champion.' },
-    { file: '16-management', title: 'Management', duration: '0:42', text: 'Who is listed on the About page and the slide.' },
-    { file: '17-gallery', title: 'Gallery', duration: '0:44', text: 'Reorder, recaption or remove photos.', superAdmin: true },
-    { file: '18-change-history', title: 'Change History', duration: '0:49', text: 'Who changed what, and every email the site sent.' },
+    { file: '13-member-stats', title: 'Member Stats', duration: '0:52', text: 'Each member’s numbers for any period, and the CSV.' },
+    { file: '14-report-cards', title: 'Report Cards', duration: '0:50', text: 'A quarterly check-in sheet per member.' },
+    { file: '15-barp-champion', title: 'BARP Champion', duration: '1:07', text: 'How points add up, and saving the champion.' },
+    { file: '16-management', title: 'Management', duration: '1:00', text: 'Who is listed on the About page and the slide; adding a person.' },
+    { file: '17-gallery', title: 'Gallery', duration: '0:43', text: 'Reorder, recaption or remove photos.', superAdmin: true },
+    { file: '18-change-history', title: 'Change History', duration: '0:57', text: 'Who changed what, and every email the site sent.' },
   ],
 } as const;
 
