@@ -6,7 +6,7 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth';
-import { withoutClosed } from '@/lib/champion';
+import { withoutClosedAmount } from '@/lib/champion';
 import { getChampionPeriods, getMeetingChampionRanking } from '@/lib/data/champion';
 import { createClient } from '@/lib/supabase/server';
 import type { ActionState } from '@/lib/validation';
@@ -43,7 +43,7 @@ export async function saveChampion(_prev: ActionState, formData: FormData): Prom
     profile_id: profileId,
     auto_profile_id: auto?.id ?? null,
     reason,
-    points: row ? withoutClosed(row) : {},
+    points: row ? withoutClosedAmount(row) : {},
     period_from: period.from,
     period_to: period.to,
     chosen_by: viewer.userId,

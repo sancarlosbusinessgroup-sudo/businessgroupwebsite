@@ -103,8 +103,8 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
       'A BARP Champion at every meeting: the ranking of points earned since the previous meeting, the automatic pick, and where you confirm it or choose someone else with a reason. Lifetime points are shown too.',
     steps: [
       'Each meeting has its own champion (owner, 2026-11-23): points earned from the end of the previous meeting to the end of this one. Points reported during the meeting count.',
-      'Points: 1 for each referral given, 1 for each one-on-one done (once per pair of members), 1 for attending the meeting and 1 for each visitor brought who attended. From January 2027 also 1 for a 5-minute presentation and 2 for a 10-minute presentation.',
-      'To qualify, a member must attend the meeting (a substitute counts) once its attendance is taken. Ties go to more closed business, then more referrals.',
+      'Points: 1 for each referral given, 1 for each one-on-one done (once per pair of members), 1 for attending the meeting, 1 for each visitor brought who attended and 1 for each closed business (to the member who gave the referral; the dollar value earns nothing extra). From January 2027 also 1 for a 5-minute presentation and 2 for a 10-minute presentation.',
+      'To qualify, a member must attend the meeting (a substitute counts) once its attendance is taken. Ties go to more closed business (by value), then more referrals.',
       'The slide shows the leader live: press Refresh (or R) on the slides to include points reported during the meeting.',
       'After the meeting the top qualifying member is recorded automatically, once the attendance is in (or a day later). You can confirm the pick earlier or choose someone else with a reason.',
       'The champion gets a badge on their profile and directory card until the next meeting’s champion is recorded.',

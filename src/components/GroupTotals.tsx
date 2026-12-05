@@ -2,8 +2,8 @@ import type { GroupTotals } from '@/lib/data/member';
 import { LiveNumber } from './LiveNumber';
 
 /**
- * Group totals tiles (dashboard and Leaderboard page). Closed business is a group total only: no member's own closed
- * business is ever shown here (owner meeting 2026-10-30). Inside LiveRefresh, changed numbers are highlighted.
+ * Group totals tiles (dashboard and Leaderboard page). Closed business dollars are a group total only (owner,
+ * 2026-12-05): a member's own amounts are seen only by the giver, the receiver and the Super Admins. Inside LiveRefresh, changed numbers are highlighted.
  */
 export function GroupTotalsTiles({ totals, label }: { totals: GroupTotals; label: string }) {
   const tiles = [

@@ -61,9 +61,11 @@ test('Report Activity has "Leaderboard"; the page shows this month by default an
   await expect(page.getByLabel('Show numbers for').locator('option:checked')).toHaveText(`${thisMonth} (this month)`);
   await expect(page.getByRole('heading', { name: `Group totals: ${thisMonth}` })).toBeVisible();
   await expect(page.getByRole('heading', { name: `Top members: ${thisMonth}` })).toBeVisible();
-  // Closed business: a group total only, never a per-member list (owner meeting 2026-10-30).
+  // Owner, 2026-12-05: members are ranked by how many closed business (a list may be empty this month), never by
+  // dollars; dollars show only as the group total.
   await expect(tile(page, 'Closed business')).toBeVisible();
-  await expect(page.getByRole('list', { name: /Closed business leaders/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Closed business', exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: /leaders$/ }).filter({ hasText: '$' })).toHaveCount(0);
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });

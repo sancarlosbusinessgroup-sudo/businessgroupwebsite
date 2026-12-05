@@ -48,8 +48,7 @@ export async function getLeaderboard(range: DateRange, limit = 5): Promise<Leade
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('leaderboard', { p_from: range.from, p_to: range.to, p_limit: limit });
   if (error) fail('the leaderboard', error);
-  // Closed business is never ranked per member (owner, 2026-12-05); the database no longer returns it either.
-  return data.filter((r) => r.metric !== 'closed_deals');
+  return data;
 }
 
 export type AdminStatRow = MemberPeriodStats & { closed_amount_given: number; closed_amount_received: number };

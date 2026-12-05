@@ -38,13 +38,13 @@ export const filingNotices: Record<FilingKind, FilingNotice> = {
     title: 'Your closed business is confirmed!',
     counted: true,
     body: 'It is now included in the group’s closed business totals and on the meeting slides.',
-    next: 'Closed business is shown as a group total only, never as a ranking of members.',
+    next: 'It counts as a point toward BARP Champion and on the Closed business leaderboard. The dollar value is only seen by the two of you and the Super Admins; everyone else sees the group’s total.',
   },
   closed_business_marked: {
     title: 'Thank you! This closed business is confirmed',
     counted: true,
     body: 'It is now included in the group’s closed business totals and on the meeting slides, credited to the member who referred it.',
-    next: 'Closed business is shown as a group total only, never as a ranking of members.',
+    next: 'It counts as a point toward BARP Champion and on the Closed business leaderboard for the member who referred it. The dollar value is only seen by the two of you and the Super Admins; everyone else sees the group’s total.',
   },
   visitor: {
     title: 'Your visitor is confirmed',

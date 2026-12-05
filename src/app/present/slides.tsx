@@ -916,7 +916,8 @@ export function buildSlides(d: DeckData): DeckSlide[] {
           const facts = (
             [
               ['share', pts.referrals, 'referrals'],
-              // No closed business here: it is reported as a group total only (owner meeting 2026-10-30).
+              // Closed business by count, never dollars (owner, 2026-12-05).
+              ['badgeCheck', pts.closed, 'closed business'],
               ['chat', pts.oneOnOnes, 'one-on-ones'],
               ['userPlus', pts.visitors, 'visitors'],
               ['calendar', pts.meetings, 'meetings'],

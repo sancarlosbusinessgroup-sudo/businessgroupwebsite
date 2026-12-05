@@ -9,7 +9,7 @@ import { getViewer, isApproved } from '@/lib/auth';
 import { howItWorks, site } from '@/lib/content';
 import { getUpcomingCalendar } from '@/lib/data/events';
 import { getGallery, getMemberCount, getNextMeeting, getYearActivity, guestMeetingOptions } from '@/lib/data/public';
-import { formatShortDate } from '@/lib/dates';
+import { formatMoney, formatShortDate } from '@/lib/dates';
 import { mediaUrl } from '@/lib/env';
 
 export const metadata: Metadata = {
@@ -86,16 +86,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             { v: String(count), l: 'Member businesses in the directory' },
             { v: site.meetingCadence, l: '8:15am–9:45am' },
             { v: '$0', l: 'No membership fees. We just ask for full participation.' },
-            // Owner meeting 2026-10-30: rolling 12 months (never "since January"), counts only; dollar amounts stay members-only.
+            // Owner meeting 2026-10-30: rolling 12 months (never "since January").
             ...(year
               ? [
                   { v: String(year.referrals), l: 'Referrals passed in the past 12 months' },
                   { v: String(year.oneOnOnes), l: 'One-to-ones in the past 12 months' },
+                  // Owner, 2026-12-05: the group's total closed business in dollars is public; no member's amounts are.
+                  { v: formatMoney(year.closedAmount), l: 'Closed business between members in the past 12 months', wide: true },
                 ]
               : []),
           ].map((s) => (
             // Label after the value visually (column-reverse keeps dt before dd for screen readers); justify-end = top in reverse
-            <div key={s.l} className="card flex flex-col-reverse justify-end gap-1.5 p-6">
+            <div key={s.l} className={`card flex flex-col-reverse justify-end gap-1.5 p-6${'wide' in s && s.wide ? ' sm:col-span-2 lg:col-span-3' : ''}`}>
               <dt className="text-ink-muted">{s.l}</dt>
               <dd className="font-display text-teal-text m-0 text-[34px] leading-tight font-extrabold">{s.v}</dd>
             </div>

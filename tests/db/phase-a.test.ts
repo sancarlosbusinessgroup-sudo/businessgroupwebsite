@@ -183,9 +183,7 @@ describe('stats', () => {
       const rows = await q(`select * from leaderboard(null, null, 5)`);
       expect(rows.length).toBeGreaterThan(0);
       expect(Object.keys(rows[0] ?? {}).sort()).toEqual(['first_name', 'last_name', 'metric', 'profile_id', 'rank', 'value']);
-      // Closed business is never ranked per member (owner, 2026-12-05): only giver, receiver and Super Admins see it.
-      expect(rows.some((r) => r.metric === 'closed_deals')).toBe(false);
-      for (const metric of ['one_on_ones', 'referrals']) {
+      for (const metric of ['one_on_ones', 'referrals', 'closed_deals']) {
         const m = rows.filter((r) => r.metric === metric);
         expect(m.length, metric).toBeGreaterThan(0);
         expect(m.length, metric).toBeLessThanOrEqual(5);

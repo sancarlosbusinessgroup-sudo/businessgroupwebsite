@@ -39,7 +39,8 @@ test('home: new meeting line, stats in rounded cards aligned to the top, new fou
   await expect(stats.getByText('No membership fees. We just ask for full participation.')).toBeVisible();
   const cards = stats.locator('dl > div');
   // Owner meeting 2026-10-30: + referrals passed and one-to-ones in the past 12 months.
-  await expect(cards).toHaveCount(6);
+  // Owner, 2026-12-05: + the group's closed business total in dollars (a full-width box under the six).
+  await expect(cards).toHaveCount(7);
   const tops = await cards.evaluateAll((els) =>
     els.map((el) => {
       const dd = el.querySelector('dd')!.getBoundingClientRect().top - el.getBoundingClientRect().top;

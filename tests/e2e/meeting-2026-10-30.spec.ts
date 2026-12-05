@@ -15,7 +15,11 @@ test.describe('public site', () => {
     const glance = page.getByRole('region', { name: 'At a glance' });
     await expect(glance.getByText('Referrals passed in the past 12 months')).toBeVisible();
     await expect(glance.getByText('One-to-ones in the past 12 months')).toBeVisible();
-    await expect(glance.getByText('$', { exact: false }).filter({ hasText: /\$\d{2,}/ })).toHaveCount(0);
+    // Owner, 2026-12-05: the only dollar figure the public sees is the group's closed business total.
+    await expect(glance.getByText('Closed business between members in the past 12 months')).toBeVisible();
+    await expect(glance.locator('div').filter({ hasText: 'Closed business between members' }).locator('dd')).toHaveText(/^\$[\d,]+$/);
+    // The other dollar figure is the "$0 No membership fees" box.
+    await expect(glance.locator('dd').filter({ hasText: /\$/ })).toHaveCount(2);
     // The countdown card and meeting cards send visitors to the invite request, not the login page.
     await expect(page.getByRole('link', { name: /log in to join|Join · members/i })).toHaveCount(0);
     await expect(page.locator('main a[href^="/login?next=/meetings"]')).toHaveCount(0);

@@ -290,6 +290,8 @@ export const referralStatusLabels = {
 export const leaderboardMetrics = [
   { key: 'one_on_ones', label: 'One-on-ones' },
   { key: 'referrals', label: 'Referrals' },
+  // Owner, 2026-12-05: closed business is ranked by how many (never by dollars; dollars are a group total only).
+  { key: 'closed_deals', label: 'Closed business' },
   { key: 'visitors', label: 'Visitors brought' },
 ] as const;
 

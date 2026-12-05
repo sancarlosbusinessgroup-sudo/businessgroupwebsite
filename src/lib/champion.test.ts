@@ -28,7 +28,7 @@ const base: ChampionInput = {
 };
 
 describe('BARP Champion scoring', () => {
-  it('gives one point per referral, one-on-one, meeting attended and visitor brought', () => {
+  it('gives one point per referral, one-on-one, meeting attended, visitor brought and closed business', () => {
     const rows = scoreChampion({
       ...base,
       referrals: [{ from_id: 'a' }, { from_id: 'a' }],
@@ -45,12 +45,12 @@ describe('BARP Champion scoring', () => {
       ],
       presentations: [{ profile_id: 'b' }],
     });
-    // One point each for a referral, a one-on-one and a meeting attended (owner, 2026-10-30), and a visitor brought
-    // (owner meeting 2026-10-30, Part 3); nothing else scores.
-    // Ana: 2 referrals + 1 one-on-one + 1 meeting = 4 (closed business and the substitute earn nothing)
-    // Bob: 1 one-on-one + 2 meetings + 1 visitor = 4 (joined and presentation earn nothing); tie goes to more closed business
+    // One point each for a referral, a one-on-one and a meeting attended (owner, 2026-10-30), a visitor brought
+    // (owner meeting 2026-10-30, Part 3) and a closed business (owner, 2026-12-05; its dollar value earns nothing).
+    // Ana: 2 referrals + 1 closed business + 1 one-on-one + 1 meeting = 5 (the substitute earns nothing)
+    // Bob: 1 one-on-one + 2 meetings + 1 visitor = 4 (joined and presentation earn nothing)
     expect(rows.map((r) => [r.name, r.points])).toEqual([
-      ['Ana', 4],
+      ['Ana', 5],
       ['Bob', 4],
     ]);
     expect(rows[0]).toMatchObject({
@@ -189,10 +189,10 @@ describe('per-meeting champion (owner, 2026-11-23)', () => {
   });
 });
 
-describe('withoutClosed (owner, 2026-12-05)', () => {
-  it('drops closed business from a champion’s points and keeps the rest', async () => {
-    const { withoutClosed } = await import('./champion');
-    expect(withoutClosed({ points: 20, referrals: 2, closed: 1, closedAmount: 43750 })).toEqual({ points: 20, referrals: 2 });
-    expect(withoutClosed({})).toEqual({});
+describe('withoutClosedAmount (owner, 2026-12-05)', () => {
+  it('drops the dollar value of closed business and keeps the count', async () => {
+    const { withoutClosedAmount } = await import('./champion');
+    expect(withoutClosedAmount({ points: 20, referrals: 2, closed: 1, closedAmount: 43750 })).toEqual({ points: 20, referrals: 2, closed: 1 });
+    expect(withoutClosedAmount({})).toEqual({});
   });
 });

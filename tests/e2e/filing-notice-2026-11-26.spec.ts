@@ -97,7 +97,7 @@ test('closed business: filing one, and marking a received referral as closed, bo
   await form.getByLabel('Value of the business ($)').fill('900');
   await form.getByRole('button', { name: 'File closed business' }).click();
   await expectNotice(pr, 'Counted now', /^Your closed business is confirmed!$/);
-  await expect(notice(pr)).toContainText('group total only');
+  await expect(notice(pr)).toContainText('counts as a point toward BARP Champion');
   await gotIt(pr);
   await r.close();
 

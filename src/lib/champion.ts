@@ -2,13 +2,16 @@
 // Owner, 2026-10-30: just three things score, one point each: a referral given, a one-on-one done, a meeting
 // attended. (Was referral 5, closed +10, one-on-one 3, visitor 4/+10, meeting 2/substitute 1, presentation 3.)
 // Owner meeting 2026-10-30: a visitor brought (a guest who attended) is worth a point too.
-// Closed business, substitutes and presentations are still counted and shown, but earn no points.
+// Owner, 2026-12-05: a closed business (credited to the member who gave the referral) is worth a point too. Its dollar
+// value never earns points and is never shown with a name (only the giver, the receiver and the Super Admins see it).
+// Substitutes and presentations are still counted and shown, but earn no points.
 
 export const CHAMPION_POINTS = {
   referral: 1,
   oneOnOne: 1,
   meeting: 1,
   visitor: 1,
+  closed: 1,
 } as const;
 
 /**
@@ -73,12 +76,13 @@ export type ChampionRow = {
 };
 
 /**
- * A champion's points without their closed business (owner, 2026-12-05: closed business is seen only by the giver, the
- * receiver and the Super Admins). Used for everything stored in the public champion tables or sent to member pages.
+ * A champion's points without the dollar value of their closed business (owner, 2026-12-05: dollar amounts are seen only
+ * by the giver, the receiver and the Super Admins; the number of closed business counts and may be shown). Used for
+ * everything stored in the public champion tables or sent to member pages.
  */
-export function withoutClosed<T extends Partial<ChampionRow>>(row: T): Omit<T, 'closed' | 'closedAmount'> {
+export function withoutClosedAmount<T extends Partial<ChampionRow>>(row: T): Omit<T, 'closedAmount'> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { closed, closedAmount, ...rest } = row;
+  const { closedAmount, ...rest } = row;
   return rest;
 }
 
@@ -164,6 +168,7 @@ export function scoreChampion(input: ChampionInput): ChampionRow[] {
       row.oneOnOnes * P.oneOnOne +
       row.meetings * P.meeting +
       row.visitors * P.visitor +
+      row.closed * P.closed +
       row.presentationPoints +
       (bonus && row.perfectAttendance ? P27.perfectAttendance : 0);
     if (input.meetingsTaken > 0) {

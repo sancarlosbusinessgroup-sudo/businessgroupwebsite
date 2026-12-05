@@ -11,7 +11,7 @@ import {
   monthRange,
   oneOnOneDays,
   scoreChampion,
-  withoutClosed,
+  withoutClosedAmount,
   type ChampionPeriod,
   type ChampionRow,
 } from '../champion';
@@ -168,7 +168,7 @@ export async function finalizeMeetingChampions(now = new Date()): Promise<number
     const { error } = await db
       .from('meeting_champions')
       .upsert(
-        { meeting_id: p.meetingId, profile_id: auto.id, auto_profile_id: auto.id, points: withoutClosed(auto), period_from: p.from, period_to: p.to },
+        { meeting_id: p.meetingId, profile_id: auto.id, auto_profile_id: auto.id, points: withoutClosedAmount(auto), period_from: p.from, period_to: p.to },
         { onConflict: 'meeting_id', ignoreDuplicates: true },
       );
     if (!error) count++;
@@ -235,7 +235,7 @@ export async function getChampionAwards(limit = 24, profileId?: string): Promise
     profileId: a.profile_id,
     ...who(a.profile as unknown as ProfileBits),
     reason: a.reason,
-    points: withoutClosed((a.points ?? {}) as Partial<ChampionRow>),
+    points: withoutClosedAmount((a.points ?? {}) as Partial<ChampionRow>),
     overridden: !!a.auto_profile_id && a.auto_profile_id !== a.profile_id,
   }));
   const perMeeting: ChampionAward[] = (gRes.error ? [] : (gRes.data ?? [])).map((a) => {
@@ -249,7 +249,7 @@ export async function getChampionAwards(limit = 24, profileId?: string): Promise
       profileId: a.profile_id,
       ...who(a.profile as unknown as ProfileBits),
       reason: a.reason,
-      points: withoutClosed((a.points ?? {}) as Partial<ChampionRow>),
+      points: withoutClosedAmount((a.points ?? {}) as Partial<ChampionRow>),
       overridden: !!a.auto_profile_id && a.auto_profile_id !== a.profile_id,
     };
   });
