@@ -1,5 +1,6 @@
 // Admin → Email Blast (owner, 2026-12-05): a custom email written by an admin, in the same design as every other
-// site email. Pure (no I/O) so the page can preview it as you type and the tests can check it.
+// site email. It comes from Bay Area Referral Partners: the From name, the sign-off and the footer name the group, never
+// the admin who wrote it. Pure (no I/O) so the page can preview it as you type and the tests can check it.
 
 import { site } from '../content';
 import { layout, type Email } from './templates';
@@ -25,7 +26,7 @@ export type BlastContent = {
   buttonUrl?: string | null;
   /** Start with "Hi {first name}," (each person sees their own name). */
   greeting: boolean;
-  /** The admin who sent it, named in the footer. */
+  /** The admin who sent it. Kept for the Sent emails list only: the email itself comes from the group (owner, 2026-12-05). */
   senderName: string;
 };
 
@@ -110,9 +111,14 @@ export function blastEmail(o: BlastContent & { siteUrl: string; firstName: strin
       siteUrl: o.siteUrl,
       preheader: preheaderOf(o.body),
       heading,
-      blocks: [...(o.greeting ? [{ p: `Hi ${o.firstName?.trim() || 'there'},` }] : []), ...parseBlastBody(o.body)],
+      blocks: [
+        ...(o.greeting ? [{ p: `Hi ${o.firstName?.trim() || 'there'},` }] : []),
+        ...parseBlastBody(o.body),
+      ],
       cta: button && o.buttonLabel ? { label: o.buttonLabel.trim(), href: button } : undefined,
-      footer: `Sent by ${o.senderName} for the ${site.name} Management Team.${o.member === false ? '' : ` You get this email as a member of ${site.name}.`} Replying to this email reaches ${o.senderName}.`,
+      // Signed by the group, not the admin who wrote it (owner, 2026-12-05).
+      signoff: site.name,
+      footer: `Sent by ${site.name}.${o.member === false ? '' : ` You get this email as a member of ${site.name}.`}`,
     }),
   };
 }

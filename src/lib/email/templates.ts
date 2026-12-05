@@ -44,7 +44,16 @@ export function richHtml(s: string): string {
 const richText = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '$1');
 
 /** Shared layout: logo header, white card, one call-to-action button, footer with the "why you got this" line. */
-export function layout(o: { siteUrl: string; preheader: string; heading: string; blocks: Block[]; cta?: { label: string; href: string }; footer: string }): {
+export function layout(o: {
+  siteUrl: string;
+  preheader: string;
+  heading: string;
+  blocks: Block[];
+  cta?: { label: string; href: string };
+  /** Who signs the email, after the button (Email Blast: the group's name). */
+  signoff?: string;
+  footer: string;
+}): {
   html: string;
   text: string;
 } {
@@ -79,6 +88,9 @@ export function layout(o: { siteUrl: string; preheader: string; heading: string;
   const button = o.cta
     ? `<p style="margin:22px 0 6px"><a href="${esc(o.cta.href)}" style="display:inline-block;background:#0c7b74;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 22px;border-radius:999px">${esc(o.cta.label)}</a></p>`
     : '';
+  const signoff = o.signoff
+    ? `<p style="margin:${o.cta ? '18px' : '4px'} 0 0;font-size:16px;line-height:1.55;color:#1c2e2e">Warm regards,<br><strong>${esc(o.signoff)}</strong></p>`
+    : '';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.heading)}</title></head>
 <body style="margin:0;padding:0;background:#f1fbfb;font-family:Arial,Helvetica,sans-serif">
 <span style="display:none;max-height:0;overflow:hidden">${esc(o.preheader)}</span>
@@ -86,7 +98,7 @@ export function layout(o: { siteUrl: string; preheader: string; heading: string;
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="padding:0 0 16px"><a href="${esc(o.siteUrl)}" style="text-decoration:none;color:#0b3b3b;font-weight:700;font-size:18px"><img src="${esc(o.siteUrl)}/images/barp-logo-mark.png" width="40" height="40" alt="" style="vertical-align:middle;border:0;margin-right:8px">${esc(site.name)}</a></td></tr>
 <tr><td style="background:#ffffff;border-top:4px solid #00c2cb;border-radius:12px;padding:26px 24px">
-<h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;color:#0b3b3b">${esc(o.heading)}</h1>${body}${button}
+<h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;color:#0b3b3b">${esc(o.heading)}</h1>${body}${button}${signoff}
 </td></tr>
 <tr><td style="padding:16px 4px;font-size:12px;line-height:1.5;color:#4f6464">${esc(o.footer)}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -118,6 +130,7 @@ export function layout(o: { siteUrl: string; preheader: string; heading: string;
                   : b.list.map(([k, v]) => `${k}: ${v}`).join('\n'),
     ),
     ...(o.cta ? ['', `${o.cta.label}: ${o.cta.href}`] : []),
+    ...(o.signoff ? ['', 'Warm regards,', o.signoff] : []),
     '',
     '—',
     o.footer,

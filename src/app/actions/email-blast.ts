@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth';
+import { site } from '@/lib/content';
 import { createClient } from '@/lib/supabase/server';
 import { BLAST_AUDIENCES, BLAST_LIMITS, blastEmail, normalizeButtonUrl, parseEmailList } from '@/lib/email/blast';
 import { BLAST_TEST_KIND, blastRecipients, retryBlastFailures, sendBlast } from '@/lib/email/blast-send';
@@ -127,7 +128,8 @@ export async function sendBlastNow(_prev: ActionState, formData: FormData): Prom
     console.error('[email blast] insert failed', error?.message);
     return { status: 'error', message: GENERIC };
   }
-  const r = await sendBlast(blast, people, viewer.email ? { email: viewer.email, name } : null);
+  // The email comes from the group (From name, sign-off, footer); replies reach the admin who sent it, under the group's name.
+  const r = await sendBlast(blast, people, viewer.email ? { email: viewer.email, name: site.name } : null);
   revalidatePath('/admin/email');
   const word = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
   if (r.sent === 0 && r.skipped > 0 && r.failed === 0)
@@ -152,7 +154,7 @@ export async function retryBlast(_prev: ActionState, formData: FormData): Promis
     .eq('id', id.data)
     .maybeSingle();
   if (!blast) return { status: 'error', message: GENERIC };
-  const r = await retryBlastFailures(blast, viewer.email ? { email: viewer.email, name: senderName(viewer.profile) } : null);
+  const r = await retryBlastFailures(blast, viewer.email ? { email: viewer.email, name: site.name } : null);
   revalidatePath('/admin/email');
   if (!r) return { status: 'error', message: GENERIC };
   if (r.failed) return { status: 'error', message: `Sent to ${r.sent}; ${r.failed} still failed. Check those addresses, or try again later.` };

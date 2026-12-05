@@ -74,7 +74,12 @@ describe('blastEmail', () => {
     expect(e.html).toContain('<h1');
     expect(e.html).toContain('Holiday mixer on Dec 18</h1>');
     expect(e.html).toContain('Hi Elena,');
-    expect(e.text).toContain('Sent by Viv Kelvin for the Bay Area Referral Partners Management Team.');
+    // From the group, not the admin who wrote it (owner, 2026-12-05).
+    expect(e.text).toContain('Warm regards,\nBay Area Referral Partners');
+    expect(e.html).toContain('<strong>Bay Area Referral Partners</strong>');
+    expect(e.text).toContain('Sent by Bay Area Referral Partners.');
+    expect(e.text).not.toContain('Viv Kelvin');
+    expect(e.html).not.toContain('Viv Kelvin');
     expect(e.text).toContain('as a member of');
   });
   it('can skip the greeting, use its own title and add a button', () => {
@@ -83,6 +88,8 @@ describe('blastEmail', () => {
     expect(e.html).toContain('Save the date</h1>');
     expect(e.html).toContain('href="https://www.bayareareferralpartners.com/events"');
     expect(e.text).toContain('RSVP: https://www.bayareareferralpartners.com/events');
+    // The group signs off below the button.
+    expect(e.html.indexOf('Warm regards')).toBeGreaterThan(e.html.indexOf('>RSVP</a>'));
   });
   it('greets an extra address without a name and leaves out the member line', () => {
     const e = blastEmail({ ...base, firstName: null, member: false });

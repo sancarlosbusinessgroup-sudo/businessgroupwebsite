@@ -139,7 +139,7 @@ export function EmailBlastForm(props: {
           Write an email
         </h2>
         <p className="text-ink-muted m-0 text-sm">
-          It is sent in the same design as every other email from the site. Replies go to you ({props.senderEmail || 'your email'}).
+          It goes out from Bay Area Referral Partners, in the same design as every other email from the site, and is signed “Warm regards, Bay Area Referral Partners”. Replies come to you ({props.senderEmail || 'your email'}).
         </p>
       </div>
 

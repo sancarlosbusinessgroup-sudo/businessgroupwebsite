@@ -4,7 +4,15 @@ import { expectAccessible, login, users } from './support';
 // Admin → Email Blast (owner, 2026-12-05): admins write a custom email in the site's design, preview it, send a test to
 // themselves, then send it to a group after a confirm. The local Brevo stand-in (54327) records what was sent.
 const BREVO = 'http://127.0.0.1:54327';
-type Sent = { subject: string; htmlContent: string; textContent: string; to: { email: string }[]; replyTo?: { email: string }; at: number };
+type Sent = {
+  subject: string;
+  htmlContent: string;
+  textContent: string;
+  to: { email: string }[];
+  sender?: { name?: string; email?: string };
+  replyTo?: { email: string; name?: string };
+  at: number;
+};
 
 async function sentTo(to: string, subject: string): Promise<Sent[]> {
   const all = (await (await fetch(`${BREVO}/emails?to=${encodeURIComponent(to)}`)).json()) as Sent[];
@@ -55,7 +63,11 @@ test.describe('email blast', () => {
     const [mail] = await sentTo(users.member, subject);
     expect(mail?.htmlContent).toContain('Hi Morgan,');
     expect(mail?.htmlContent).toContain('barp-logo-mark.png');
-    expect(mail?.replyTo?.email).toBe(users.admin);
+    // From Bay Area Referral Partners, not the admin (owner, 2026-12-05); replies still reach the admin.
+    expect(mail?.sender?.name).toBe('Bay Area Referral Partners');
+    expect(mail?.htmlContent).toContain('Warm regards,<br><strong>Bay Area Referral Partners</strong>');
+    expect(mail?.htmlContent).not.toContain('Ada Admin');
+    expect(mail?.replyTo).toEqual({ email: users.admin, name: 'Bay Area Referral Partners' });
     expect(await sentTo(users.member2, subject)).toHaveLength(0);
 
     // The form is empty again and the email is in the history.
