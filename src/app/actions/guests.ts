@@ -10,16 +10,21 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth';
 import { formatSlot, pacificLocalToIso } from '@/lib/dates';
-import { onMemberStatus } from '@/lib/email/events';
+import { onGuestStep, onMemberStatus, sendApplicationReceived } from '@/lib/email/events';
 import { deliver, loadRecipients, safely, siteUrl } from '@/lib/email/notify';
 import * as T from '@/lib/email/templates';
-import { GUEST_STAGES, INTERVIEW_SEATS, guestStageLabels, previousStage, stageRank, stageStepLabel, type GuestStage } from '@/lib/guest-pipeline';
+import { GUEST_STAGES, INTERVIEW_SEATS, guestStageLabels, guestStepLabels, previousStage, stageRank, stageStepLabel, type GuestStage } from '@/lib/guest-pipeline';
 import { advanceGuest, logGuestEvent as log } from '@/lib/data/guest-steps';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { type ActionState } from '@/lib/validation';
 
 const GENERIC = 'Something went wrong. Please try again.';
+
+/** The Membership Committee's update email about this guest (owner, 2026-12-05), sent after the response. */
+function tell(guestId: string, update: string, actorId: string) {
+  after(() => safely('guest step update', () => onGuestStep(guestId, update, actorId)));
+}
 
 function refresh() {
   revalidatePath('/admin/guests');
@@ -45,6 +50,7 @@ export async function acceptGuest(_prev: ActionState, formData: FormData): Promi
   if (error || !data?.length) return { status: 'error', message: GENERIC };
   await advanceGuest(db, id, 'zoom_sent');
   await log(db, id, viewer.userId, 'accepted');
+  tell(id, 'Accepted for a visit. Next: the Zoom link for the next meeting.', viewer.userId);
   refresh();
   return { status: 'success', message: 'Accepted.', values: { ask: 'zoom' } };
 }
@@ -87,6 +93,7 @@ export async function declineGuest(_prev: ActionState, formData: FormData): Prom
     .select('phone');
   if (error || !data?.length) return { status: 'error', message: GENERIC };
   await log(db, id, viewer.userId, 'declined', `call them${note ? ` (${note})` : ''}`);
+  tell(id, `Rejected. No email was sent to the guest: someone needs to call them.${note ? ` Note: ${note}` : ''}`, viewer.userId);
   refresh();
   const phone = data[0]?.phone;
   return { status: 'success', message: `Rejected. No email was sent: please call them${phone ? ` on ${phone}` : ''}.` };
@@ -130,7 +137,11 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
   const id = idOf(formData);
   if (!id) return { status: 'error', message: GENERIC };
   const db = await createClient();
-  const { data: g } = await db.from('guest_requests').select('pipeline_stage, status, email, membership_declined_at').eq('id', id).maybeSingle();
+  const { data: g } = await db
+    .from('guest_requests')
+    .select('pipeline_stage, status, email, membership_declined_at, one_on_ones_done_at')
+    .eq('id', id)
+    .maybeSingle();
   if (!g) return { status: 'error', message: GENERIC };
   const now = new Date().toISOString();
 
@@ -149,12 +160,22 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
     const pid = await applicant();
     if (pid) await db.from('profiles').update({ status: 'pending' }).eq('id', pid).eq('status', 'declined');
     await db.from('guest_requests').update({ membership_declined_at: null, membership_declined_by: null, membership_called_at: null }).eq('id', id);
-    await log(db, id, viewer.userId, 'reopened', 'Membership decision undone');
+    await log(db, id, viewer.userId, 'reopened', 'Final Vote decision undone');
+    tell(id, 'The Final Vote “disapprove” was taken back: they are waiting for the Final Vote again.', viewer.userId);
     refresh();
-    return { status: 'success', message: 'Undone: their application is waiting for a decision again.' };
+    return { status: 'success', message: 'Undone: they are waiting for the Final Vote again.' };
   }
 
   const stage = g.pipeline_stage as GuestStage;
+  // At the Final Vote (interviews done): back to Interviews, in the same stage.
+  if (stage === 'interview' && g.one_on_ones_done_at) {
+    const { error } = await db.from('guest_requests').update({ one_on_ones_done_at: null, stage_changed_at: now }).eq('id', id);
+    if (error) return { status: 'error', message: GENERIC };
+    await log(db, id, viewer.userId, 'interview', 'Back to Interviews (not done yet)');
+    tell(id, 'Moved back from the Final Vote to Interviews.', viewer.userId);
+    refresh();
+    return { status: 'success', message: 'Moved back to Interviews.' };
+  }
   const back = previousStage(stage);
   if (!back) return { status: 'error', message: 'Nothing to undo: this is the first step.' };
   const update: {
@@ -162,11 +183,13 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
     stage_changed_at: string;
     accepted_at?: null;
     accepted_by?: null;
-    status?: 'requested' | 'applied';
+    status?: 'requested' | 'visited' | 'applied';
     one_on_ones_done_at?: null;
   } = { pipeline_stage: back, stage_changed_at: now };
   if (stage === 'zoom_sent') Object.assign(update, { accepted_at: null, accepted_by: null });
   if (stage === 'send_application' && g.status === 'visited') update.status = 'requested';
+  // A form that came back on paper: they are waiting for it again (the stored answers are kept).
+  if (stage === 'application_done' && g.status === 'applied' && !(await applicant())) update.status = 'visited';
   if (stage === 'interview') {
     update.one_on_ones_done_at = null;
     // The interviewers stay chosen; their "done" marks and decisions are taken back with the step.
@@ -186,8 +209,88 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
   const { error } = await db.from('guest_requests').update(update).eq('id', id);
   if (error) return { status: 'error', message: GENERIC };
   await log(db, id, viewer.userId, 'stage', back);
+  const label = stage === 'approved' ? guestStepLabels.vote : stageStepLabel(back);
+  tell(id, `Moved back to ${label}${stage === 'approved' ? ' (their membership approval was taken back)' : ''}.`, viewer.userId);
   refresh();
-  return { status: 'success', message: `Moved back to ${stageStepLabel(back)}.` };
+  return { status: 'success', message: `Moved back to ${label}.` };
+}
+
+// --- Forward (owner, 2026-12-05): the decision of the step a guest is on, in a pop-up, then the email option ---------
+
+/**
+ * Application Form → "It came back": the form came back on paper, as a PDF or by email (forms filled in online move on
+ * by themselves). The pop-up then asks whether to email the guest that it was received.
+ */
+export async function markApplicationReturned(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const id = idOf(formData);
+  if (!id) return { status: 'error', message: GENERIC };
+  const db = await createClient();
+  const { data: g } = await db.from('guest_requests').select('status, pipeline_stage, declined_at').eq('id', id).maybeSingle();
+  if (!g || g.declined_at) return { status: 'error', message: GENERIC };
+  if (stageRank(g.pipeline_stage) < stageRank('send_application')) return { status: 'error', message: 'Send them the application form first.' };
+  if (g.status === 'requested' || g.status === 'visited') {
+    const { error } = await db.from('guest_requests').update({ status: 'applied' }).eq('id', id);
+    if (error) return { status: 'error', message: GENERIC };
+  }
+  await advanceGuest(db, id, 'application_done');
+  await log(db, id, viewer.userId, 'note', 'Application form came back');
+  tell(id, 'Their application form came back. Next: the three interviews.', viewer.userId);
+  refresh();
+  return { status: 'success', message: 'Application form received.', values: { ask: 'received' } };
+}
+
+/** "We received your application" email to the guest, after the admin confirms it. */
+export async function sendReceivedEmail(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const id = idOf(formData);
+  if (!id) return { status: 'error', message: GENERIC };
+  const r = await sendApplicationReceived(id);
+  if (r === 'skipped') return { status: 'error', message: 'Email is not set up yet.' };
+  if (r === 'failed' || r === 'not_found') return { status: 'error', message: 'Could not send. Try again.' };
+  if (r === 'sent') {
+    const db = await createClient();
+    await log(db, id, viewer.userId, 'note', 'Application received email sent');
+  }
+  refresh();
+  return { status: 'success', message: r === 'duplicate' ? 'They were already told their application was received.' : 'Email sent.' };
+}
+
+/** Application Form (back) → Interviews. The pop-up then offers to schedule a panel interview (it emails the panel). */
+export async function moveToInterviews(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const id = idOf(formData);
+  if (!id) return { status: 'error', message: GENERIC };
+  const db = await createClient();
+  const { data: g } = await db.from('guest_requests').select('pipeline_stage, declined_at').eq('id', id).maybeSingle();
+  if (!g || g.declined_at) return { status: 'error', message: GENERIC };
+  if (stageRank(g.pipeline_stage) < stageRank('application_done')) return { status: 'error', message: 'Their application form is not back yet.' };
+  await advanceGuest(db, id, 'interview');
+  await log(db, id, viewer.userId, 'stage', 'interview');
+  tell(id, 'Moved to Interviews. Next: the three interviewers.', viewer.userId);
+  refresh();
+  const { data: panel } = await db.from('panel_interviews').select('id').eq('guest_id', id).maybeSingle();
+  return { status: 'success', message: 'Moved to Interviews.', values: panel ? undefined : { ask: 'schedule' } };
+}
+
+/** Interviews → Final Vote: the interviews are done (whether or not each one was marked in its own block). */
+export async function markInterviewsDone(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const id = idOf(formData);
+  if (!id) return { status: 'error', message: GENERIC };
+  const db = await createClient();
+  const { data: g } = await db.from('guest_requests').select('pipeline_stage, declined_at, one_on_ones_done_at').eq('id', id).maybeSingle();
+  if (!g || g.declined_at) return { status: 'error', message: GENERIC };
+  if (stageRank(g.pipeline_stage) < stageRank('application_done')) return { status: 'error', message: 'Their application form is not back yet.' };
+  if (!g.one_on_ones_done_at) {
+    const { error } = await db.from('guest_requests').update({ one_on_ones_done_at: new Date().toISOString() }).eq('id', id);
+    if (error) return { status: 'error', message: GENERIC };
+  }
+  await advanceGuest(db, id, 'interview');
+  await log(db, id, viewer.userId, 'interview', 'Interviews done: on to the Final Vote');
+  tell(id, 'The interviews are done. Next: the Final Vote.', viewer.userId);
+  refresh();
+  return { status: 'success', message: 'Interviews done. Next: the Final Vote.', values: { ask: 'vote' } };
 }
 
 /** First Zoom Done: the guest has been to a meeting (status "visited"; the card moves to "Send Application Form"). */
@@ -198,10 +301,14 @@ export async function markFirstZoomDone(_prev: ActionState, formData: FormData):
   const db = await createClient();
   const { data, error } = await db.from('guest_requests').update({ status: 'visited' }).eq('id', id).eq('status', 'requested').select('id');
   if (error) return { status: 'error', message: GENERIC };
-  if (data?.length) await log(db, id, viewer.userId, 'note', 'First Zoom done');
+  if (data?.length) {
+    await log(db, id, viewer.userId, 'note', 'First Zoom done');
+    tell(id, 'They joined their first Zoom meeting. Next: the application form.', viewer.userId);
+  }
   await advanceGuest(db, id, 'send_application');
   refresh();
-  return { status: 'success', message: 'First Zoom done.' };
+  // The pop-up then asks whether to email the application form (never sent by itself).
+  return { status: 'success', message: 'First Zoom done.', values: data?.length ? { ask: 'form' } : undefined };
 }
 
 const noteSchema = z.object({ id: z.uuid(), note: z.string().trim().min(2, 'Write a note first.').max(1000, 'Note: 1000 characters at most.') });
@@ -482,6 +589,7 @@ export async function confirmPanelSlot(_prev: ActionState, formData: FormData): 
   if (error || !iv) return { status: 'error', message: GENERIC };
   const when = formatSlot(new Date(slot.starts_at));
   await log(db, iv.guest_id, viewer.userId, 'interview', `Set for ${when}`);
+  tell(iv.guest_id, `Panel interview set for ${when} (Pacific time).`, viewer.userId);
   revalidatePath(`/admin/panel/${id}`);
   refresh();
   return { status: 'success', message: `Interview set for ${when}.`, values: { ask: 'panel_email', interviewId: id } };
@@ -686,6 +794,7 @@ export async function setInterviewDone(_prev: ActionState, formData: FormData): 
   await log(db, guestId, viewer.userId, 'interview', `Interview ${seat} (${name}): ${done ? 'done' : 'not done yet'}`);
   const allDone = await syncInterviewsDone(db, guestId);
   if (done) await advanceGuest(db, guestId, 'interview');
+  if (done && allDone) tell(guestId, 'All three interviews are done. Next: the Final Vote.', viewer.userId);
   refresh();
   return { status: 'success', message: !done ? 'Marked as not done yet.' : allDone ? 'Interview done. All three interviews are done.' : 'Interview done.' };
 }
@@ -731,29 +840,95 @@ async function applicantOf(db: Awaited<ReturnType<typeof createClient>>, guestId
   return { guest: g, profileId: c?.profile_id ?? null, status: p?.status ?? null };
 }
 
-/** Approve the membership. No welcome email: the pop-up then asks whether to send it. */
+/**
+ * Their application that came on paper or as a PDF (owner, 2026-12-05), as the sign-up trigger reads it, so the new
+ * account gets the same application record as one filled in online.
+ */
+async function paperApplication(db: Db, guestId: string) {
+  const { data } = await db.from('guest_applications').select('*').eq('guest_id', guestId).maybeSingle();
+  return data;
+}
+
+/**
+ * Makes the website account for a guest approved by the Final Vote whose application came on paper (they have no
+ * account yet). No password: the approval email asks them to choose one. Needs the server key.
+ */
+async function createMemberAccount(guestId: string): Promise<{ id: string } | { error: string }> {
+  const admin = createAdminClient();
+  if (!admin) return { error: 'This needs the server key. Please try again later.' };
+  const { data: g } = await admin
+    .from('guest_requests')
+    .select('first_name, last_name, email, phone, website, business_name')
+    .eq('id', guestId)
+    .maybeSingle();
+  if (!g) return { error: GENERIC };
+  const app = await paperApplication(admin as unknown as Db, guestId);
+  if (!app) return { error: 'They have no application yet: send them the application form first.' };
+  const website = app.website ?? g.website ?? '';
+  const created = await admin.auth.admin.createUser({
+    email: g.email,
+    email_confirm: true,
+    user_metadata: {
+      first_name: g.first_name,
+      last_name: g.last_name,
+      business_name: g.business_name ?? '',
+      phone: app.business_phone ?? g.phone ?? '',
+      website: /^https?:\/\//i.test(website) ? website : website ? `https://${website}` : '',
+      agreed_commitments: 'true',
+      application: {
+        business_phone: app.business_phone,
+        business_address: app.business_address,
+        years_in_business: app.years_in_business,
+        product_service: app.product_service,
+        credentials: app.credentials,
+        networking_groups: app.networking_groups,
+        references: app.references,
+        signature_name: app.signature_name,
+      },
+    },
+  });
+  if (created.error && /registered|exists/i.test(created.error.message))
+    return { error: 'This email already has an account on the website. Approve them from Pending applications, or ask Support.' };
+  const id = created.data.user?.id;
+  if (created.error || !id) return { error: GENERIC };
+  return { id };
+}
+
+/**
+ * Final Vote: Approve (owner, 2026-12-05). Makes them a member (and, for a paper application, makes their account
+ * first). No email: the pop-up then asks whether to send the "membership approved" email.
+ */
 export async function approveMembership(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await requireAdmin();
   const id = idOf(formData);
   if (!id) return { status: 'error', message: GENERIC };
   const db = await createClient();
   const a = await applicantOf(db, id);
-  if (!a?.profileId) return { status: 'error', message: 'They have no application yet: send them the application form first.' };
-  const { data, error } = await db.from('profiles').update({ status: 'approved' }).eq('id', a.profileId).select('id');
+  if (!a) return { status: 'error', message: GENERIC };
+  let profileId = a.profileId;
+  let made = false;
+  if (!profileId) {
+    const r = await createMemberAccount(id);
+    if ('error' in r) return { status: 'error', message: r.error };
+    profileId = r.id;
+    made = true;
+  }
+  const { data, error } = await db.from('profiles').update({ status: 'approved' }).eq('id', profileId).select('id');
   if (error && /category is full/.test(error.message))
     return { status: 'error', message: 'Their category is full. Raise its seats under “Category seats”, or ask them to pick another category.' };
   if (error || !data?.length) return { status: 'error', message: GENERIC };
   await db.from('guest_requests').update({ membership_declined_at: null, membership_declined_by: null, membership_called_at: null }).eq('id', id);
-  await log(db, id, viewer.userId, 'note', 'Membership approved');
-  // Onboarding row and the members' newsletter list (not an email to them); the welcome email waits for the confirm.
+  await log(db, id, viewer.userId, 'note', made ? 'Final Vote: approved (member account made from their paper application)' : 'Final Vote: approved');
+  tell(id, 'Final Vote: APPROVED. They are now a member. Next: the “membership approved” email to them.', viewer.userId);
+  // Onboarding row and the members' newsletter list (not an email to them); the email waits for the confirm.
   const admin = createAdminClient();
-  if (admin) await admin.from('member_onboarding').upsert({ profile_id: a.profileId }, { onConflict: 'profile_id', ignoreDuplicates: true });
+  if (admin) await admin.from('member_onboarding').upsert({ profile_id: profileId }, { onConflict: 'profile_id', ignoreDuplicates: true });
   revalidatePath('/members');
   refresh();
-  return { status: 'success', message: 'Membership approved.', values: { ask: 'welcome' } };
+  return { status: 'success', message: 'Final Vote: approved. They are now a member.', values: { ask: 'welcome' } };
 }
 
-/** Send the welcome email (after the admin confirms). It also adds them to the members' newsletter list. */
+/** Send the "membership approved" (welcome) email after the admin confirms. It also adds them to the newsletter list. */
 export async function sendWelcomeEmail(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await requireAdmin();
   const id = idOf(formData);
@@ -764,19 +939,30 @@ export async function sendWelcomeEmail(_prev: ActionState, formData: FormData): 
   const people = await loadRecipients([a.profileId]);
   const r = people.get(a.profileId);
   if (!r) return { status: 'error', message: GENERIC };
+  // A paper application means the site made their account at the vote: they choose a password first.
+  const newAccount = !!(await paperApplication(db, id)) && !(await hasSignedIn(a.profileId));
   const sent = await deliver({
     kind: 'welcome',
     dedupeKey: a.profileId,
     to: { email: r.email, name: `${r.firstName} ${r.lastName}`, profileId: r.id },
-    email: T.welcomeEmail({ siteUrl: siteUrl(), firstName: r.firstName }),
+    email: T.welcomeEmail({ siteUrl: siteUrl(), firstName: r.firstName, newAccount }),
   });
   if (sent === 'skipped') return { status: 'error', message: 'Email is not set up yet.' };
   if (sent === 'failed') return { status: 'error', message: 'Could not send. Try again.' };
   const pid = a.profileId;
   after(() => safely('member status', () => onMemberStatus(pid, 'approved')));
-  await log(db, id, viewer.userId, 'note', 'Welcome email sent');
+  await log(db, id, viewer.userId, 'note', 'Membership approved email sent');
+  if (sent === 'sent') tell(id, 'The “membership approved” email was sent to them.', viewer.userId);
   refresh();
-  return { status: 'success', message: sent === 'duplicate' ? 'The welcome email was already sent.' : 'Welcome email sent.' };
+  return { status: 'success', message: sent === 'duplicate' ? 'The membership approved email was already sent.' : 'Membership approved email sent.' };
+}
+
+/** Whether a member has ever logged in (an account made at the Final Vote has not). */
+async function hasSignedIn(profileId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  if (!admin) return true;
+  const { data } = await admin.auth.admin.getUserById(profileId);
+  return !!data.user?.last_sign_in_at;
 }
 
 /** "Not needed" for the welcome email, or bring the reminder back. */
@@ -792,7 +978,7 @@ export async function dismissWelcomeEmail(formData: FormData): Promise<void> {
   refresh();
 }
 
-/** Membership not approved: no email goes out; a reminder to call them shows with their phone number. */
+/** Final Vote: Disapprove. No email goes out; a reminder to call them shows with their phone number. */
 export async function declineMembership(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await requireAdmin();
   const id = idOf(formData);
@@ -810,10 +996,16 @@ export async function declineMembership(_prev: ActionState, formData: FormData):
     .eq('id', id)
     .select('phone');
   if (error || !data?.length) return { status: 'error', message: GENERIC };
-  await log(db, id, viewer.userId, 'declined', 'Membership not approved: call them');
-  refresh();
+  const note = String(formData.get('note') ?? '').trim().slice(0, 1000);
+  await log(db, id, viewer.userId, 'declined', `Final Vote: disapproved. Call them${note ? ` (${note})` : ''}`);
   const phone = data[0]?.phone;
-  return { status: 'success', message: `Not approved. No email was sent: please call them${phone ? ` on ${phone}` : ''}.` };
+  tell(
+    id,
+    `Final Vote: DISAPPROVED. No email was sent to them: someone needs to call them${phone ? ` on ${phone}` : ''}.${note ? ` Note: ${note}` : ''}`,
+    viewer.userId,
+  );
+  refresh();
+  return { status: 'success', message: `Final Vote: disapproved. No email was sent: please call them${phone ? ` on ${phone}` : ''}.` };
 }
 
 /** "Called them" about the membership decision (or undo). */

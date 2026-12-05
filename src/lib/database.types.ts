@@ -869,6 +869,78 @@ export type Database = {
           },
         ];
       };
+      guest_applications: {
+        Row: {
+          guest_id: string;
+          applied_on: string;
+          business_phone: string | null;
+          business_address: string | null;
+          website: string | null;
+          years_in_business: string;
+          product_service: string;
+          credentials: string | null;
+          networking_groups: string | null;
+          references: Json;
+          signature_name: string;
+          signed_on: string | null;
+          source: 'paper' | 'email';
+          received_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          guest_id: string;
+          applied_on?: string;
+          business_phone?: string | null;
+          business_address?: string | null;
+          website?: string | null;
+          years_in_business: string;
+          product_service: string;
+          credentials?: string | null;
+          networking_groups?: string | null;
+          references?: Json;
+          signature_name: string;
+          signed_on?: string | null;
+          source?: 'paper' | 'email';
+          received_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          guest_id?: string;
+          applied_on?: string;
+          business_phone?: string | null;
+          business_address?: string | null;
+          website?: string | null;
+          years_in_business?: string;
+          product_service?: string;
+          credentials?: string | null;
+          networking_groups?: string | null;
+          references?: Json;
+          signature_name?: string;
+          signed_on?: string | null;
+          source?: 'paper' | 'email';
+          received_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'guest_applications_guest_id_fkey';
+            columns: ['guest_id'];
+            isOneToOne: true;
+            referencedRelation: 'guest_requests';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'guest_applications_received_by_fkey';
+            columns: ['received_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       guest_interviews: {
         Row: {
           guest_id: string;

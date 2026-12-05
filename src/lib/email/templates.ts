@@ -142,20 +142,32 @@ const prefsFooter = (siteUrl: string) =>
   `You get this email as a member of ${site.name}. Change which emails you receive in My profile: ${siteUrl}/profile?tab=edit#email`;
 const accountFooter = `You get this email because of your ${site.name} account.`;
 
-export function welcomeEmail(o: { siteUrl: string; firstName: string }): Email {
-  const subject = `Welcome to ${site.name}, ${o.firstName}!`;
+/**
+ * The "membership approved" email (owner, 2026-12-05: offered after the Final Vote approves a guest). `newAccount`: the
+ * site made their account at the vote (their application came on paper), so they first choose a password.
+ */
+export function welcomeEmail(o: { siteUrl: string; firstName: string; newAccount?: boolean }): Email {
+  const subject = `Your membership is approved, ${o.firstName}!`;
   return {
     subject,
     ...layout({
       siteUrl: o.siteUrl,
-      preheader: 'You’re approved. One short step left: your onboarding form.',
+      preheader: o.newAccount ? 'You’re approved. Choose your password, then fill in your onboarding form.' : 'You’re approved. One short step left: your onboarding form.',
       heading: `Welcome aboard, ${o.firstName}!`,
-      blocks: [
-        { p: `The Membership Committee has approved your membership in ${site.name}. We’re glad to have you.` },
-        { p: 'Please complete your short onboarding form: confirm your details, add a photo and tell members how to refer you. It takes about five minutes.' },
-        { p: `Log in with the email and password you used to apply. Forgot your password? Use “Forgot password” on the login page.` },
-      ],
-      cta: { label: 'Complete my onboarding', href: `${o.siteUrl}/onboarding` },
+      blocks: o.newAccount
+        ? [
+            { p: `The Membership Committee has approved your membership in ${site.name}. We’re glad to have you.` },
+            {
+              p: 'We made your member account with this email address. To log in the first time, choose your password: open the link below, enter this email address and follow the link we send you.',
+            },
+            { p: 'Then please complete your short onboarding form: confirm your details, add a photo and tell members how to refer you. It takes about five minutes.' },
+          ]
+        : [
+            { p: `The Membership Committee has approved your membership in ${site.name}. We’re glad to have you.` },
+            { p: 'Please complete your short onboarding form: confirm your details, add a photo and tell members how to refer you. It takes about five minutes.' },
+            { p: `Log in with the email and password you used to apply. Forgot your password? Use “Forgot password” on the login page.` },
+          ],
+      cta: o.newAccount ? { label: 'Choose my password', href: `${o.siteUrl}/forgot-password` } : { label: 'Complete my onboarding', href: `${o.siteUrl}/onboarding` },
       footer: accountFooter,
     }),
   };
@@ -771,7 +783,7 @@ export function adminDigestEmail(o: {
   };
 }
 
-export function applyInviteEmail(o: { siteUrl: string; firstName: string; link: string }): Email {
+export function applyInviteEmail(o: { siteUrl: string; firstName: string; link: string; due?: string | null }): Email {
   return {
     subject: `You're invited to apply to ${site.name}`,
     ...layout({
@@ -783,10 +795,81 @@ export function applyInviteEmail(o: { siteUrl: string; firstName: string; link: 
         {
           p: 'The membership application form takes about 10 minutes. You will need two business references, and you will be asked to agree to our terms, so please read the Bylaws and Procedures first.',
         },
+        ...(o.due ? [{ rich: `Please send it back by **${o.due}** (30 days from today).` }] : []),
         { p: 'Next, you will have one-to-ones with three members of our Membership Committee, who then review your application.' },
       ],
       cta: { label: 'Open the membership form', href: o.link },
       footer: `You get this email because you visited ${site.name}.`,
+    }),
+  };
+}
+
+/** Monday reminder while a guest's application form is not back and its 30 days are not over (owner, 2026-12-05). */
+export function applyReminderEmail(o: { siteUrl: string; firstName: string; link: string; due: string }): Email {
+  return {
+    subject: `Reminder: your ${site.name} application form`,
+    ...layout({
+      siteUrl: o.siteUrl,
+      preheader: `Please send it back by ${o.due}.`,
+      heading: `${o.firstName}, your application form is waiting`,
+      blocks: [
+        { p: `Just a friendly reminder: the Membership Committee is looking forward to your membership application for ${site.name}.` },
+        { rich: `Please fill it in and send it back by **${o.due}**. It takes about 10 minutes, and you will need two business references.` },
+        { p: 'Already sent it, or have a question? Just reply to this email.' },
+      ],
+      cta: { label: 'Open the membership form', href: o.link },
+      footer: `You get this email because you were invited to apply to ${site.name}. Reminders stop when your form comes back or after ${o.due}.`,
+    }),
+  };
+}
+
+/** Sent to the guest when their application form is marked as received (after a confirm; owner, 2026-12-05). */
+export function applicationReceivedEmail(o: { siteUrl: string; firstName: string }): Email {
+  return {
+    subject: `We received your ${site.name} application`,
+    ...layout({
+      siteUrl: o.siteUrl,
+      preheader: 'Next: interviews with three members of Management.',
+      heading: `Thank you, ${o.firstName}!`,
+      blocks: [
+        { p: `We received your membership application for ${site.name}. Thank you for taking the time.` },
+        {
+          p: 'Next, three members of our Management team will each have a short interview with you. We will be in touch to set the times. After the interviews, the Membership Committee holds its final vote and lets you know.',
+        },
+      ],
+      footer: `You get this email because you applied to ${site.name}.`,
+    }),
+  };
+}
+
+/**
+ * The Membership Committee's update when a guest moves on a step (owner, 2026-12-05: only the committee gets these, and
+ * the guest gets their own emails).
+ */
+export function guestStepUpdateEmail(o: {
+  siteUrl: string;
+  toFirstName: string;
+  guestName: string;
+  business?: string | null;
+  /** What happened, as a sentence: "Accepted. The Zoom link email was not sent yet." */
+  update: string;
+  /** The step they are on now: "Application Form". */
+  step: string;
+  by?: string | null;
+}): Email {
+  const list: [string, string][] = [['Guest', o.guestName]];
+  if (o.business) list.push(['Business', o.business]);
+  list.push(['Now at', o.step]);
+  if (o.by) list.push(['By', o.by]);
+  return {
+    subject: `Guest update: ${o.guestName}, ${o.step}`,
+    ...layout({
+      siteUrl: o.siteUrl,
+      preheader: o.update,
+      heading: `${o.guestName}: ${o.step}`,
+      blocks: [{ p: `Hi ${o.toFirstName}, here is an update on a guest for the Membership Committee.` }, { p: o.update }, { list }],
+      cta: { label: 'Open Guest Invites & Applications', href: `${o.siteUrl}/admin/guests` },
+      footer: `You get this email because you are on the ${site.name} Membership Committee.`,
     }),
   };
 }
