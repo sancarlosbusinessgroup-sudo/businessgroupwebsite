@@ -188,3 +188,11 @@ describe('per-meeting champion (owner, 2026-11-23)', () => {
     expect(rows.find((r) => r.id === 'b')).toBeUndefined();
   });
 });
+
+describe('withoutClosed (owner, 2026-12-05)', () => {
+  it('drops closed business from a champion’s points and keeps the rest', async () => {
+    const { withoutClosed } = await import('./champion');
+    expect(withoutClosed({ points: 20, referrals: 2, closed: 1, closedAmount: 43750 })).toEqual({ points: 20, referrals: 2 });
+    expect(withoutClosed({})).toEqual({});
+  });
+});

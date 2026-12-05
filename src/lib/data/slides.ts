@@ -5,7 +5,7 @@ import { periodRange } from '../periods';
 import { resolveNotes, resolveSlides, resolveTimers, type SlideKey, type SlideNotes, type TimerSettings } from '../slides';
 import { getUpcomingMemberEvents, type CalendarItem, fromMeeting } from './events';
 import { finalizeMeetingChampions, getChampionAwards, getChampionPeriods, getChampionRanking, getMeetingChampionRanking, type ChampionAward } from './champion';
-import { MEETING_CHAMPION_FROM, meetingDateLabel, monthOf, monthRange, previousMonth } from '../champion';
+import { MEETING_CHAMPION_FROM, meetingDateLabel, monthOf, monthRange, previousMonth, withoutClosed } from '../champion';
 import { getGroupTotals, getGroupTotalsWindow, getLeaderboard, type GroupTotals, type LeaderRow } from './member';
 import { getCategorySeats, getLeadership, getMeetingBySlug, getUpcomingMeetings, type MeetingWithSpeakers, type Speaker } from './public';
 
@@ -276,7 +276,7 @@ async function loadChampionSlide(startsAt: string, meetingId: string, saved: rea
           slug: p?.slug ?? null,
           avatar: p?.avatar_path ?? null,
           reason: null,
-          points: { ...auto },
+          points: withoutClosed(auto),
           overridden: false,
         },
       };

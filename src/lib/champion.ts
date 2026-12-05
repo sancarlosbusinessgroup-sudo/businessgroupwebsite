@@ -72,6 +72,16 @@ export type ChampionRow = {
   eligible: boolean;
 };
 
+/**
+ * A champion's points without their closed business (owner, 2026-12-05: closed business is seen only by the giver, the
+ * receiver and the Super Admins). Used for everything stored in the public champion tables or sent to member pages.
+ */
+export function withoutClosed<T extends Partial<ChampionRow>>(row: T): Omit<T, 'closed' | 'closedAmount'> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { closed, closedAmount, ...rest } = row;
+  return rest;
+}
+
 export function scoreChampion(input: ChampionInput): ChampionRow[] {
   const rows = new Map<string, ChampionRow>(
     input.members.map((m) => [
