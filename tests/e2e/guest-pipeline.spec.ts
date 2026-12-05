@@ -4,7 +4,9 @@ import { PASSWORD, STACK, expectAccessible, login, serviceKey, users } from './s
 // Guest invite requests on Admin (owner, 2026-10-24; reworked 2026-11-25): the five guest steps as columns, every email
 // confirmed in a pop-up, the three interviews, membership approval and its undo, and adding a guest by hand.
 // Owner, 2026-12-05: the fourth column is "Interviews", with three interviewers (dropdown, Interview Done, Approve or
-// Disapprove + Confirm). The interviews are separate: there is no panel interview to schedule any more.
+// Disapprove + Confirm). The interviews are separate: there is no panel interview to schedule any more. Later that day: a
+// sixth column, "Final Vote" (Approve / Disapprove + Confirm), takes over the decision from "Membership Approved", which
+// now only shows the result; First Zoom Done asks about the form email.
 
 const BREVO = 'http://127.0.0.1:54327';
 type Sent = { subject: string; htmlContent: string; textContent: string };
@@ -32,7 +34,7 @@ async function rest(path: string, method = 'GET', body?: unknown) {
 
 // Owner, 2026-11-25: the guest list has the board's five steps as columns, contact details under the name, a progress
 // bar, and every email waits for a confirm in a pop-up.
-test('guest row: five steps, details under the name, each email confirmed in a pop-up, three interviews, approve, undo', async ({ page }) => {
+test('guest row: six steps, details under the name, each email confirmed in a pop-up, three interviews, Final Vote, undo', async ({ page }) => {
   test.setTimeout(120_000);
   const stamp = Date.now();
   const email = `pipeline.${stamp}@example.org`;
@@ -58,12 +60,12 @@ test('guest row: five steps, details under the name, each email confirmed in a p
   try {
     await login(page, users.admin, undefined, '/admin/guests');
     const table = page.getByRole('table', { name: 'Guest invite requests, one column per step' });
-    for (const h of ['Guest', 'Accept or Reject', 'Zoom Link', 'Application Form', 'Interviews', 'Membership Approved'])
+    for (const h of ['Guest', 'Accept or Reject', 'Zoom Link', 'Application Form', 'Interviews', 'Membership Approved', 'Final Vote'])
       await expect(table.getByRole('columnheader', { name: h, exact: true })).toBeVisible();
     for (const h of ['Email', 'Phone', 'Invited by', 'Requested', 'Panel Interview'])
       await expect(table.getByRole('columnheader', { name: h, exact: true })).toHaveCount(0);
     const row = table.getByRole('row').filter({ hasText: 'Paula Pipeline' });
-    await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 1 of 5: Accept or Reject');
+    await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 1 of 6: Accept or Reject');
     await row.getByText('Details', { exact: true }).click();
     await expect(row).toContainText('Phone: 650-555-0199');
     await expect(row).toContainText('Invited by: Morgan Member');
@@ -79,14 +81,19 @@ test('guest row: five steps, details under the name, each email confirmed in a p
     // The sender's name follows the date (owner, 2026-12-04).
     await expect(row.getByText(/^Link sent .+ by Ada Admin$/)).toBeVisible();
 
-    // First Zoom Done, then Send Form (confirmed in a pop-up).
+    // First Zoom Done, then the pop-up asks about the application form email (owner, 2026-12-05). Not now leaves a
+    // reminder; Send Form asks again.
     await row.getByRole('button', { name: 'First Zoom Done for Paula Pipeline' }).click();
+    await page.getByRole('dialog', { name: 'Email the application form to Paula?' }).getByRole('button', { name: 'Not now' }).click();
     await expect(row.getByText('Application form not sent yet.')).toBeVisible();
     await row.getByRole('button', { name: 'Send Form to Paula Pipeline' }).click();
     await page.getByRole('dialog', { name: 'Email the application form to Paula?' }).getByRole('button', { name: 'Send email' }).click();
-    expect(await emailsTo(email, /^You're invited to apply/)).toHaveLength(1);
+    const [invite] = await emailsTo(email, /^You're invited to apply/);
+    // 30 days to send it back (owner, 2026-12-05).
+    expect(invite?.textContent).toMatch(/Please send it back by \w{3} \d{1,2}, \d{4} \(30 days from today\)/);
     await page.reload();
     await expect(row.getByText(/^Form sent /)).toBeVisible();
+    await expect(row.getByText(/^Due .+ · reminder every Monday$/)).toBeVisible();
 
     // The guest applies (a pending account with the same email).
     const res = await fetch(`${STACK}/auth/v1/admin/users`, {
@@ -123,7 +130,7 @@ test('guest row: five steps, details under the name, each email confirmed in a p
         await row.getByLabel(`Interviewer ${n + 1} for Paula Pipeline`).selectOption(id);
         await expect(page.getByRole('status').filter({ hasText: `Interviewer ${n + 1}: ` })).toBeVisible();
       }
-      await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 4 of 5: Interviews');
+      await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 4 of 6: Interviews');
       expect(await emailsTo(email, /interview/i, 1500)).toHaveLength(0);
 
       // Back on the list: each interviewer's interview is marked done, then the membership is approved; the welcome
@@ -135,25 +142,36 @@ test('guest row: five steps, details under the name, each email confirmed in a p
         if (n < 3) await expect(row.getByText(`Interviews done: ${n} of 3`)).toBeVisible();
       }
       await expect(row.getByText('All three interviews done')).toBeVisible();
-      await row.getByRole('button', { name: 'Approve membership of Paula Pipeline' }).click();
-      await page.getByRole('dialog', { name: 'Send the welcome email to Paula?' }).getByRole('button', { name: 'Not now' }).click();
+      // The Final Vote (owner, 2026-12-05): Membership Approved has no buttons; the vote is a dropdown + Confirm.
+      await page.reload();
+      await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 6 of 6: Final Vote');
+      await expect(row.getByRole('button', { name: 'Approve membership of Paula Pipeline' })).toHaveCount(0);
+      await expect(row.getByText('After the Final Vote')).toBeVisible();
+      const vote = row.getByLabel('Final Vote for Paula Pipeline');
+      await expect(row.getByRole('button', { name: 'Confirm the Final Vote for Paula Pipeline' })).toBeDisabled();
+      await vote.selectOption('approve');
+      await row.getByRole('button', { name: 'Confirm the Final Vote for Paula Pipeline' }).click();
+      await page.getByRole('dialog', { name: 'Email Paula that their membership is approved?' }).getByRole('button', { name: 'Not now' }).click();
       await page.reload();
       expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('approved');
-      expect(await emailsTo(email, /^Welcome to Bay Area Referral Partners/, 1500)).toHaveLength(0);
-      await expect(row.getByText('Welcome email not sent yet.')).toBeVisible();
+      expect(await emailsTo(email, /^Your membership is approved/, 1500)).toHaveLength(0);
+      await expect(row.getByText('Approval email not sent yet.')).toBeVisible();
       await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Member');
 
-      // Undo the approval (confirmed): back to pending; approve again and send the welcome email.
-      await row.getByRole('button', { name: /^↩ Undo: back to Interviews/ }).click();
+      // Undo the approval (confirmed): back to pending at the Final Vote; approve again and send the email.
+      await row.getByRole('button', { name: /^↩ Undo: back to Final Vote/ }).click();
       await page.getByRole('dialog', { name: 'Undo: take back Paula’s membership approval?' }).getByRole('button', { name: 'Undo approval' }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Moved back to Interviews.' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Moved back to Final Vote.' })).toBeVisible();
       expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('pending');
       await page.reload();
-      await row.getByRole('button', { name: 'Approve membership of Paula Pipeline' }).click();
-      await page.getByRole('dialog', { name: 'Send the welcome email to Paula?' }).getByRole('button', { name: 'Send email' }).click();
-      expect(await emailsTo(email, /^Welcome to Bay Area Referral Partners/)).toHaveLength(1);
+      await row.getByLabel('Final Vote for Paula Pipeline').selectOption('approve');
+      await row.getByRole('button', { name: 'Confirm the Final Vote for Paula Pipeline' }).click();
+      await page.getByRole('dialog', { name: 'Email Paula that their membership is approved?' }).getByRole('button', { name: 'Send email' }).click();
+      const [approved] = await emailsTo(email, /^Your membership is approved, Paula!/);
+      // She applied online: she logs in with her own password (no "choose a password" step).
+      expect(approved?.textContent).toContain('Log in with the email and password you used to apply.');
       await page.reload();
-      await expect(row.getByText(/^Welcome email sent /)).toBeVisible();
+      await expect(row.getByText(/^Approval email sent /)).toBeVisible();
     } finally {
       await rest(`leadership?id=eq.${addedLeader[0]!.id}`, 'DELETE');
     }
@@ -198,7 +216,7 @@ test('Interviews: three interviewers from Management, Interview Done, then Appro
 
     await pick1.selectOption(a.id);
     await said(`Interviewer 1: ${a.name}.`);
-    await expect(row.getByRole('progressbar', { name: `${name}: progress` })).toHaveAttribute('aria-valuetext', 'Step 4 of 5: Interviews');
+    await expect(row.getByRole('progressbar', { name: `${name}: progress` })).toHaveAttribute('aria-valuetext', 'Step 4 of 6: Interviews');
     // The same person cannot be chosen twice.
     await expect(row.getByLabel(`Interviewer 2 for ${name}`).locator(`option[value="${a.id}"]`)).toBeDisabled();
     await row.getByLabel(`Interviewer 2 for ${name}`).selectOption(b.id);
@@ -258,11 +276,11 @@ test('Interviews: three interviewers from Management, Interview Done, then Appro
   }
 });
 
-test('membership not approved: no email, a reminder to call with their phone number; undo', async ({ page }) => {
+test('Final Vote disapproved: no email, a reminder to call with their phone number; undo', async ({ page }) => {
   const stamp = Date.now();
   const email = `notapproved.${stamp}@example.org`;
   const [g] = await rest('guest_requests', 'POST', { first_name: 'Nora', last_name: `Nope${stamp}`, email, phone: '650-555-0142' });
-  await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { pipeline_stage: 'interview', status: 'visited' });
+  await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { pipeline_stage: 'interview', status: 'visited', one_on_ones_done_at: new Date().toISOString() });
   const key = await serviceKey();
   const res = await fetch(`${STACK}/auth/v1/admin/users`, {
     method: 'POST',
@@ -281,14 +299,19 @@ test('membership not approved: no email, a reminder to call with their phone num
       .getByRole('table', { name: 'Guest invite requests, one column per step' })
       .getByRole('row')
       .filter({ hasText: `Nora Nope${stamp}` });
-    await row.getByRole('button', { name: `Reject membership of Nora Nope${stamp}` }).click();
-    await page.getByRole('dialog', { name: 'Not approve Nora’s membership?' }).getByRole('button', { name: 'Not approved' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Not approved. No email was sent: please call them on 650-555-0142.' })).toBeVisible();
+    await row.getByLabel(`Final Vote for Nora Nope${stamp}`).selectOption('disapprove');
+    await row.getByRole('button', { name: `Confirm the Final Vote for Nora Nope${stamp}` }).click();
+    await page.getByRole('dialog', { name: 'Final Vote: disapprove Nora?' }).getByRole('button', { name: 'Disapprove' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Final Vote: disapproved. No email was sent: please call them on 650-555-0142.' }),
+    ).toBeVisible();
     await page.reload();
-    await expect(row).toContainText(`Call Nora Nope${stamp} on 650-555-0142`);
+    await expect(row).toContainText(`Call Nora Nope${stamp} on 650-555-0142: the Final Vote did not approve them`);
+    await expect(row.getByText('Disapproved', { exact: true })).toBeVisible();
     expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('declined');
-    await row.getByRole('button', { name: /^Undo “not approved”/ }).click();
-    await expect(page.getByRole('status').filter({ hasText: /waiting for a decision again/ })).toBeVisible();
+    expect(await emailsTo(email, /./, 1500)).toHaveLength(0);
+    await row.getByRole('button', { name: /^↩ Undo the “disapprove”/ }).click();
+    await expect(page.getByRole('status').filter({ hasText: /waiting for the Final Vote again/ })).toBeVisible();
     expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('pending');
   } finally {
     await fetch(`${STACK}/auth/v1/admin/users/${userId}`, { method: 'DELETE', headers: { apikey: key, Authorization: `Bearer ${key}` } });
@@ -325,7 +348,7 @@ test('Add a guest by hand: straight into Send Application Form, no email', async
       .filter({ hasText: `Hank Hand${stamp}` });
     await row.getByText('Details', { exact: true }).click();
     await expect(row.getByText('Added by hand')).toBeVisible();
-    await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 3 of 5: Application Form');
+    await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 3 of 6: Application Form');
     expect(await emailsTo(email, /./, 1500)).toHaveLength(0);
   } finally {
     await rest(`guest_requests?id=eq.${g!.id}`, 'DELETE');

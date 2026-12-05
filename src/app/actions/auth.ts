@@ -7,7 +7,9 @@ import { safeNext } from '@/lib/auth';
 import { env } from '@/lib/env';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { removeFromList } from '@/lib/email/brevo';
-import { deliver, loadAdmins, siteUrl } from '@/lib/email/notify';
+import { deliver, loadAdmins, safely, siteUrl } from '@/lib/email/notify';
+import { onGuestApplied } from '@/lib/email/events';
+import { after } from 'next/server';
 import { accountDeletedEmail } from '@/lib/email/templates';
 import { passwordErrorMessage } from '@/lib/password-errors';
 import { createClient } from '@/lib/supabase/server';
@@ -85,6 +87,9 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   }
   // Applicants are never left signed in: only approved members can log in (owner, 2026-10-24).
   if (data.session) await supabase.auth.signOut({ scope: 'local' });
+  // A guest's application form came back online: the Membership Committee is told (owner, 2026-12-05).
+  const email = d.email;
+  after(() => safely('guest step update', () => onGuestApplied(email)));
   return { status: 'success', message: data.session ? 'signed-up' : 'confirm-email', values: { email: d.email } };
 }
 

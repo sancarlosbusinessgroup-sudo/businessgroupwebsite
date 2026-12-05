@@ -3,10 +3,12 @@
 import 'server-only';
 
 import { referralStatusLabels } from '../content';
+import { GUEST_STEPS, applicationDue, guestProgress, guestStepLabels, isGuestStage } from '../guest-pipeline';
+import { roleParts } from '../leadership';
 import { formatMeetingDate, formatMeetingTime, formatMoney, formatShortDate } from '../dates';
 import { createAdminClient } from '../supabase/admin';
 import { removeFromList, upsertContact } from './brevo';
-import { deliver, loadAdmins, loadOptOuts, loadRecipients, notifyMembers, siteUrl } from './notify';
+import { deliver, loadAdmins, loadOptOuts, loadRecipients, notifyMembers, siteUrl, type Recipient } from './notify';
 import * as T from './templates';
 
 const fullName = (p: { first_name: string; last_name: string }) => `${p.first_name} ${p.last_name}`;
@@ -241,7 +243,8 @@ export async function onGuestRequest(guestId: string, opts: { byMember?: boolean
         }),
     });
   }
-  const admins = await loadAdmins();
+  // Owner, 2026-12-05: guest emails go to the Membership Committee only (not every admin).
+  const admins = await loadCommittee();
   const off = await loadOptOuts(
     admins.map((a) => a.id),
     'visitors',
@@ -265,6 +268,109 @@ export async function onGuestRequest(guestId: string, opts: { byMember?: boolean
       }),
     });
   }
+}
+
+const COMMITTEE = /^membership committee$/i;
+
+/**
+ * The Membership Committee (owner, 2026-12-05): everyone on the Management list whose role includes "Membership
+ * Committee" and who has an approved account. If nobody is tagged, every admin (so guest emails still reach someone).
+ */
+export async function loadCommittee(): Promise<Recipient[]> {
+  const db = createAdminClient();
+  if (!db) return [];
+  const { data } = await db.from('leadership').select('role, profile_id').not('profile_id', 'is', null);
+  const ids = [...new Set((data ?? []).filter((l) => roleParts(l.role ?? '').some((r) => COMMITTEE.test(r))).map((l) => l.profile_id as string))];
+  if (!ids.length) return loadAdmins();
+  const people = await loadRecipients(ids);
+  return ids.flatMap((id) => {
+    const r = people.get(id);
+    return r && r.status === 'approved' ? [r] : [];
+  });
+}
+
+/** The step a guest is on, for the committee's update ("Application Form", "Final Vote", "Membership Approved"). */
+function stepNow(g: { pipeline_stage: string; one_on_ones_done_at: string | null; declined_at: string | null; membership_declined_at: string | null }) {
+  if (g.declined_at) return 'Rejected';
+  if (g.membership_declined_at) return 'Final Vote: not approved';
+  if (g.pipeline_stage === 'approved') return guestStepLabels.membership;
+  const stage = isGuestStage(g.pipeline_stage) ? g.pipeline_stage : 'review';
+  return guestStepLabels[GUEST_STEPS[guestProgress(stage, !!g.one_on_ones_done_at).step]!];
+}
+
+/**
+ * A guest moved on a step, or something happened in one (owner, 2026-12-05): every member of the Membership Committee
+ * gets an update email. `update` says what happened; `actorId` is the admin who did it (none for the daily job).
+ */
+export async function onGuestStep(guestId: string, update: string, actorId?: string | null): Promise<void> {
+  const db = createAdminClient();
+  if (!db) return;
+  const { data: g } = await db
+    .from('guest_requests')
+    .select('id, first_name, last_name, business_name, pipeline_stage, one_on_ones_done_at, declined_at, membership_declined_at')
+    .eq('id', guestId)
+    .maybeSingle();
+  if (!g) return;
+  let by: string | null = null;
+  if (actorId) {
+    const { data: a } = await db.from('profiles').select('first_name, last_name').eq('id', actorId).maybeSingle();
+    if (a) by = fullName(a);
+  }
+  const committee = await loadCommittee();
+  const off = await loadOptOuts(
+    committee.map((c) => c.id),
+    'visitors',
+  );
+  const step = stepNow(g);
+  // Every update is its own email: the same step can happen again after an Undo.
+  const key = `${g.id}:${Date.now()}`;
+  for (const c of committee) {
+    if (off.has(c.id)) continue;
+    await deliver({
+      kind: 'guest_step_update',
+      dedupeKey: key,
+      to: { email: c.email, name: `${c.firstName} ${c.lastName}`, profileId: c.id },
+      email: T.guestStepUpdateEmail({
+        siteUrl: siteUrl(),
+        toFirstName: c.firstName,
+        guestName: `${g.first_name} ${g.last_name}`,
+        business: g.business_name,
+        update,
+        step,
+        by,
+      }),
+    });
+  }
+}
+
+/** Someone applied online with this email: if they are a guest, the Membership Committee is told. */
+export async function onGuestApplied(email: string): Promise<void> {
+  const db = createAdminClient();
+  if (!db) return;
+  const { data } = await db
+    .from('guest_requests')
+    .select('id')
+    .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
+    .eq('status', 'applied')
+    .is('declined_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  const g = data?.[0];
+  if (g) await onGuestStep(g.id, 'Their application form came back (filled in online). Next: the three interviews.');
+}
+
+/** "We received your application" to the guest (after the admin confirms it; owner, 2026-12-05). Once per guest. */
+export async function sendApplicationReceived(guestId: string): Promise<'sent' | 'skipped' | 'failed' | 'duplicate' | 'not_found'> {
+  const db = createAdminClient();
+  if (!db) return 'skipped';
+  const { data: g } = await db.from('guest_requests').select('id, first_name, last_name, email').eq('id', guestId).maybeSingle();
+  if (!g) return 'not_found';
+  return deliver({
+    kind: 'application_received',
+    dedupeKey: g.id,
+    to: { email: g.email, name: `${g.first_name} ${g.last_name}` },
+    email: T.applicationReceivedEmail({ siteUrl: siteUrl(), firstName: g.first_name }),
+  });
 }
 
 /** Admin "Sync newsletter list": every approved member with an email goes into the Brevo list. */
@@ -297,7 +403,7 @@ export async function sendApplyInvite(guestId: string, day: string): Promise<'se
     kind: 'apply_invite',
     dedupeKey: `${g.id}:${day}`,
     to: { email: g.email, name: `${g.first_name} ${g.last_name}` },
-    email: T.applyInviteEmail({ siteUrl: siteUrl(), firstName: g.first_name, link }),
+    email: T.applyInviteEmail({ siteUrl: siteUrl(), firstName: g.first_name, link, due: formatShortDate(applicationDue(new Date())) }),
   });
 }
 

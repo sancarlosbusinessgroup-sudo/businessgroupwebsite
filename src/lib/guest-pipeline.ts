@@ -66,12 +66,15 @@ export function groupByStage<C extends { stage: GuestStage; changedAt: string }>
   return out;
 }
 
-// --- Steps on the guest list (owner, 2026-11-25) ------------------------------------------------------------------
-// The guest list shows the same journey as the board in five steps (Application Form covers "Send Application Form"
-// and "Application Form Accomplished"), with a progress bar per guest. Nothing is emailed without a confirm, and every
+// --- Steps on the guest list (owner, 2026-11-25; Final Vote added 2026-12-05) -------------------------------------
+// The guest list shows the journey in six steps (Application Form covers "Send Application Form" and "Application
+// Form Accomplished"), with a progress bar per guest. Nothing is emailed to the guest without a confirm, and every
 // email that was not sent leaves a reminder in its step.
+// Owner, 2026-12-05: the decision moved from "Membership Approved" to a new last column, "Final Vote" (Approve /
+// Disapprove + Confirm). "Membership Approved" now only shows the result and the welcome email. A guest reaches the
+// Final Vote once their interviews are done (the "interview" stage with the interviews marked done).
 
-export const GUEST_STEPS = ['accept', 'zoom', 'form', 'panel', 'membership'] as const;
+export const GUEST_STEPS = ['accept', 'zoom', 'form', 'panel', 'membership', 'vote'] as const;
 export type GuestStep = (typeof GUEST_STEPS)[number];
 
 export const guestStepLabels: Record<GuestStep, string> = {
@@ -80,34 +83,46 @@ export const guestStepLabels: Record<GuestStep, string> = {
   form: 'Application Form',
   panel: 'Interviews',
   membership: 'Membership Approved',
+  vote: 'Final Vote',
 };
 
-const stepOfStage: Record<GuestStage, number> = { review: 0, zoom_sent: 1, send_application: 2, application_done: 2, interview: 3, approved: 4 };
+const VOTE_STEP = GUEST_STEPS.indexOf('vote');
+const MEMBERSHIP_STEP = GUEST_STEPS.indexOf('membership');
+const stepOfStage: Record<GuestStage, number> = { review: 0, zoom_sent: 1, send_application: 2, application_done: 2, interview: 3, approved: VOTE_STEP };
 
-/** How far along a guest is: the step they are on (0–4), and how many of the five are complete. */
-export function guestProgress(stage: GuestStage): { step: number; done: number } {
+/**
+ * How far along a guest is: the step they are on (0–5), and how many of the six are complete. `atVote`: their
+ * interviews are done, so they wait for the Final Vote.
+ */
+export function guestProgress(stage: GuestStage, atVote = false): { step: number; done: number } {
+  if (stage === 'approved') return { step: VOTE_STEP, done: GUEST_STEPS.length };
+  // "Membership Approved" fills only with the approval, so a guest at the vote has four steps done.
+  if (stage === 'interview' && atVote) return { step: VOTE_STEP, done: MEMBERSHIP_STEP };
   const step = stepOfStage[stage];
-  return { step, done: stage === 'approved' ? 5 : stage === 'application_done' ? step + 0.5 : step };
+  return { step, done: stage === 'application_done' ? step + 0.5 : step };
 }
 
 /** What each step is for (shown above the guest list; owner's wording for the first, 2026-11-25). */
 export const guestStepHints: Record<GuestStep, string> = {
   accept: guestStageHints.review,
   zoom: 'Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
-  form: 'Send the application form when the Membership Committee agrees. It shows when the form comes back.',
+  form: 'Send the application form when the Membership Committee agrees. They have 30 days to send it back and get a reminder every Monday until then.',
   panel:
     'Choose the three interviewers from Management. For each one, press Interview Done after their interview, then choose Approve or Disapprove and press Confirm.',
-  membership: 'Approve or reject. Approving then offers the welcome email; rejecting sends no email (call them).',
+  membership: 'Shows the result of the Final Vote, and the welcome email once they are approved.',
+  vote: 'After the interviews: choose Approve or Disapprove and press Confirm. Approving then offers the “membership approved” email; disapproving sends no email (call them).',
 };
 
 /** The step (column of the guest list) a stage belongs to, by name: "Undo: back to Zoom Link". */
 export const stageStepLabel = (stage: GuestStage) => guestStepLabels[GUEST_STEPS[stepOfStage[stage]]!];
 
 /** "done", "current" or "todo" for one step of a guest. */
-export function stepState(stage: GuestStage, step: GuestStep): 'done' | 'current' | 'todo' {
-  const i = GUEST_STEPS.indexOf(step);
-  const { step: at } = guestProgress(stage);
+export function stepState(stage: GuestStage, step: GuestStep, atVote = false): 'done' | 'current' | 'todo' {
   if (stage === 'approved') return 'done';
+  // Membership Approved is a result, never a step to work on.
+  if (step === 'membership') return 'todo';
+  const i = GUEST_STEPS.indexOf(step);
+  const { step: at } = guestProgress(stage, atVote);
   return i < at ? 'done' : i === at ? 'current' : 'todo';
 }
 
@@ -115,6 +130,49 @@ export function stepState(stage: GuestStage, step: GuestStep): 'done' | 'current
 export function previousStage(stage: GuestStage): GuestStage | null {
   const i = stageRank(stage);
   return i > 0 ? GUEST_STAGES[i - 1]! : null;
+}
+
+// --- Application form deadline (owner, 2026-12-05) ----------------------------------------------------------------
+// A guest has 30 days from the day the application form was emailed to send it back (sending it again starts the 30
+// days again). Until then, or until it comes back, they get a reminder email every Monday.
+
+export const APPLICATION_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+/** The deadline for an application form emailed at `sentAt`. */
+export const applicationDue = (sentAt: string | Date): Date => new Date(new Date(sentAt).getTime() + APPLICATION_DAYS * DAY_MS);
+
+/** Whether `now` is a Monday in California. */
+export function isPacificMonday(now: Date): boolean {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/Los_Angeles' }).format(now) === 'Mon';
+}
+
+/** Where a guest's application form stands: still waiting (with its deadline) or past it. Null when not waiting. */
+export function applicationWait(
+  g: { status: GuestFlow['status']; stage: GuestStage; declined: boolean },
+  lastSentAt: string | null,
+  now: Date,
+): { due: Date; overdue: boolean } | null {
+  if (!lastSentAt || g.declined || g.status !== 'visited' || g.stage !== 'send_application') return null;
+  const due = applicationDue(lastSentAt);
+  return { due, overdue: now.getTime() >= due.getTime() };
+}
+
+/** Who gets this Monday's reminder: guests still waiting on their form whose 30 days are not over. */
+export function applicationRemindersDue<G extends { id: string; status: GuestFlow['status']; stage: GuestStage; declined: boolean }>(
+  guests: G[],
+  lastSent: Map<string, string>,
+  now: Date,
+): (G & { due: Date })[] {
+  if (!isPacificMonday(now)) return [];
+  const out: (G & { due: Date })[] = [];
+  for (const g of guests) {
+    const sent = lastSent.get(g.id) ?? null;
+    const w = applicationWait(g, sent, now);
+    // No reminder on the day the form went out.
+    if (w && !w.overdue && sent && now.getTime() - new Date(sent).getTime() >= DAY_MS / 2) out.push({ ...g, due: w.due });
+  }
+  return out;
 }
 
 export type PanelAnswer = 'yes' | 'maybe' | 'no';
@@ -218,6 +276,10 @@ export type GuestFlow = {
   zoomSentOn: string | null;
   zoomDismissed: boolean;
   formSentOn: string | null;
+  /** The application form's deadline while they have not sent it back ("Jan 4, 2027"), and whether it has passed. */
+  formDue: { on: string; overdue: boolean } | null;
+  /** Their application came back on paper or as a PDF (kept with the guest until they are approved). */
+  paperApplication: boolean;
   /** All three interviews are marked done. */
   interviewDone: boolean;
   /** The three interviewers (owner, 2026-12-05), always three seats. */
@@ -259,6 +321,8 @@ export function guestReminders(g: GuestFlow): GuestReminder[] {
   if (g.accepted && g.status === 'requested' && !g.zoomSentOn && !g.zoomDismissed) out.push({ step: 'zoom', text: 'Zoom link not sent yet.', tone: 'amber' });
   if (g.status === 'visited' && stageRank(g.stage) >= stageRank('send_application') && !g.formSentOn)
     out.push({ step: 'form', text: 'Application form not sent yet.', tone: 'teal' });
+  if (g.formDue?.overdue)
+    out.push({ step: 'form', text: `The 30 days ended ${g.formDue.on} without the form. Call them, send it again, or reject.`, tone: 'red' });
   const p = g.panel;
   if (p && !g.interviewDone && g.status !== 'joined') {
     if (p.status === 'scheduling') {
@@ -272,9 +336,9 @@ export function guestReminders(g: GuestFlow): GuestReminder[] {
   }
   if (g.membershipDeclined) {
     if (!g.membershipDeclined.called)
-      out.push({ step: 'membership', text: `Call ${g.name}${phone}: membership not approved (no email is sent).`, tone: 'red' });
+      out.push({ step: 'vote', text: `Call ${g.name}${phone}: the Final Vote did not approve them (no email is sent).`, tone: 'red' });
   } else if (g.status === 'joined' && !g.welcomeSentOn && !g.welcomeDismissed) {
-    out.push({ step: 'membership', text: 'Welcome email not sent yet.', tone: 'amber' });
+    out.push({ step: 'membership', text: 'Approval email not sent yet.', tone: 'amber' });
   }
   return out;
 }

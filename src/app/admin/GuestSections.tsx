@@ -4,8 +4,27 @@ import { env } from '@/lib/env';
 import { formatShortDate, nowMs } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { setMemberStatus } from '../actions/admin';
-import { GUEST_STEPS, guestStepHints, guestStepLabels, interviewSeats, isGuestStage, stepState, zoomLinkSender } from '@/lib/guest-pipeline';
-import { ApproveApplicantButton, GuestProgress, GuestStepsProvider, StepCell, UndoStep, type GuestRow, type PanelistOption } from './GuestSteps';
+import {
+  GUEST_STEPS,
+  guestStepHints,
+  guestStepLabels,
+  interviewSeats,
+  applicationWait,
+  isGuestStage,
+  stepState,
+  zoomLinkSender,
+} from '@/lib/guest-pipeline';
+import {
+  ApproveApplicantButton,
+  ForwardStep,
+  GuestProgress,
+  GuestStepsProvider,
+  StepCell,
+  UndoStep,
+  type ApplicationView,
+  type GuestRow,
+  type PanelistOption,
+} from './GuestSteps';
 import { AddGuestForm } from './AddGuestForm';
 import { OpenApplicationOnHash } from './OpenApplicationOnHash';
 import { CopySignInLink } from './CopySignInLink';
@@ -66,6 +85,8 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const lastSent = (rows: { dedupe_key: string; created_at: string }[] | null) =>
     new Map((rows ?? []).map((r) => [r.dedupe_key.split(':')[0], formatShortDate(new Date(r.created_at))]));
   const invitedOn = lastSent(invitesRes.data);
+  // When each guest's latest application form email went out: their 30-day deadline (owner, 2026-12-05).
+  const invitedAt = new Map((invitesRes.data ?? []).map((r) => [r.dedupe_key.split(':')[0], r.created_at]));
   const zoomSentOn = lastSent(zoomSentRes.data);
   const welcomeOn = lastSent(welcomeRes.data);
   // The time of each guest's latest Zoom link email, and their "Zoom link sent" history lines.
@@ -85,6 +106,35 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     }),
   );
   const guests = guestsRes.data;
+
+  // Application forms that came back on paper or as a PDF (owner, 2026-12-05).
+  const { data: paperApps } = guests.length
+    ? await supabase
+        .from('guest_applications')
+        .select('*')
+        .in(
+          'guest_id',
+          guests.map((g) => g.id),
+        )
+    : { data: [] };
+  const paperByGuest = new Map((paperApps ?? []).map((a) => [a.guest_id, a]));
+  const dayOf = (iso: string | null) => (iso ? formatShortDate(new Date(`${iso}T12:00:00Z`)) : null);
+  const applicationView = (a: NonNullable<typeof paperApps>[number]): ApplicationView => ({
+    appliedOn: dayOf(a.applied_on) ?? '',
+    rows: [
+      { k: 'Application date', v: dayOf(a.applied_on) },
+      { k: 'Came back', v: a.source === 'paper' ? 'On paper' : 'As a PDF by email' },
+      { k: 'Business phone', v: a.business_phone },
+      { k: 'Business address', v: a.business_address },
+      { k: 'Website', v: a.website },
+      { k: 'In business for', v: a.years_in_business },
+      { k: 'Product or service', v: a.product_service },
+      { k: 'Education & credentials', v: a.credentials },
+      { k: 'Networking groups', v: a.networking_groups },
+    ],
+    references: Array.isArray(a.references) ? (a.references as ApplicationView['references']) : [],
+    signed: [a.signature_name, dayOf(a.signed_on)].filter(Boolean).join(' · '),
+  });
 
   // Members who joined through the guest list: their account, for "Welcome email sent".
   const joinedEmails = guests.filter((g) => g.status === 'joined').map((g) => g.email.toLowerCase());
@@ -138,6 +188,16 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       zoomSentBy: zoomLinkSender(zoomSentAt.get(g.id) ?? null, zoomSends.get(g.id) ?? []),
       zoomDismissed: !!g.zoom_email_dismissed_at,
       formSentOn: invitedOn.get(g.id) ?? null,
+      formDue: (() => {
+        const w = applicationWait(
+          { status: g.status, stage: isGuestStage(g.pipeline_stage) ? g.pipeline_stage : 'review', declined: !!g.declined_at },
+          invitedAt.get(g.id) ?? null,
+          new Date(now),
+        );
+        return w ? { on: formatShortDate(w.due), overdue: w.overdue } : null;
+      })(),
+      paperApplication: paperByGuest.has(g.id),
+      application: paperByGuest.has(g.id) ? applicationView(paperByGuest.get(g.id)!) : null,
       interviewDone: !!g.one_on_ones_done_at,
       interviews: interviewSeats(interviewsByGuest.get(g.id) ?? [], (id) => personName.get(id)),
       // No more panel interviews (owner, 2026-12-05): the three interviews are separate.
@@ -172,8 +232,9 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
         </div>
         <p className="text-ink-muted m-0 text-sm">
           Every guest from invite request to approved member, one column per step, with a progress bar per guest. Contact details are under each name. Nothing
-          is emailed until you confirm it in the pop-up; an email you don’t send leaves a reminder (⏰) in its column. <strong>Undo</strong> moves a guest back
-          one step.
+          is emailed to the guest until you confirm it in the pop-up; an email you don’t send leaves a reminder (⏰) in its column. <strong>Undo</strong> moves
+          a guest back one step; <strong>Forward</strong> shows the decision of the step they are on, then offers the email for the next one. The Membership
+          Committee gets an update email at every step.
         </p>
         <ol className="text-ink-soft m-0 grid gap-x-6 gap-y-1 pl-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {GUEST_STEPS.map((s) => (
@@ -254,10 +315,12 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                         ) : null}
                         <SurveyAnswers survey={g.survey} />
                         <UndoStep g={g} />
+                        {/* Owner, 2026-12-05: Forward opens this step's decision, then the email option. */}
+                        <ForwardStep g={g} />
                       </div>
                     </td>
                     {GUEST_STEPS.map((s) => {
-                      const st = g.declined ? (s === 'accept' ? 'declined' : 'off') : stepState(g.stage, s);
+                      const st = g.declined ? (s === 'accept' ? 'declined' : 'off') : stepState(g.stage, s, g.stage === 'interview' && g.interviewDone);
                       // The top edge of each step cell is one part of the guest's progress bar.
                       const bar = st === 'declined' ? 'border-t-red' : st === 'done' ? 'border-t-teal' : st === 'current' ? 'border-t-accent' : 'border-t-line';
                       return (

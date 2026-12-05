@@ -195,7 +195,7 @@ test.describe('guest steps', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Guest board' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Guest invite requests' }).getByRole('button', { name: '+ Add a guest' })).toBeVisible();
     await expect(page.getByText('New requests. Check for membership rules compliance, or category conflict, then accept or decline.')).toBeVisible();
-    await expect(row(page).getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 1 of 5: Accept or Reject');
+    await expect(row(page).getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 1 of 6: Accept or Reject');
 
     // Reject: no email, a reminder to call them with their phone number.
     await row(page)
@@ -239,11 +239,12 @@ test.describe('guest steps', () => {
     // Sending the link does not mark them as having been to a Zoom.
     await expect(row(page).getByText('First Zoom pending')).toBeVisible();
 
-    // First Zoom Done is pressed by hand; Undo takes it back.
+    // First Zoom Done is pressed by hand (owner, 2026-12-05: it then asks about the application form email); Undo takes it back.
     await row(page)
       .getByRole('button', { name: `First Zoom Done for Bea Board${stamp}` })
       .click();
-    await expect(row(page).getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 3 of 5: Application Form');
+    await page.getByRole('dialog', { name: 'Email the application form to Bea?' }).getByRole('button', { name: 'Not now' }).click();
+    await expect(row(page).getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 3 of 6: Application Form');
     await row(page)
       .getByRole('button', { name: /^↩ Undo: back to Zoom Link/ })
       .click();

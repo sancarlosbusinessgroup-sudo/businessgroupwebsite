@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 import { inviteToApply, sendZoomLink } from '@/app/actions/admin';
 import {
   acceptGuest,
@@ -13,7 +13,11 @@ import {
   dismissWelcomeEmail,
   dismissZoomEmail,
   markDeclineCalled,
+  markApplicationReturned,
   markFirstZoomDone,
+  markInterviewsDone,
+  moveToInterviews,
+  sendReceivedEmail,
   markMembershipCalled,
   reopenGuest,
   sendPanelEmails,
@@ -53,6 +57,16 @@ export type GuestCardData = GuestFlow & {
   zoomSentBy: string | null;
   /** Their pending membership application, for "See application". */
   applicantId: string | null;
+  /** Their application that came on paper or as a PDF (owner, 2026-12-05), shown under "See application". */
+  application: ApplicationView | null;
+};
+
+/** The answers of a membership application, as shown to admins. */
+export type ApplicationView = {
+  appliedOn: string;
+  rows: { k: string; v: string | null }[];
+  references: { name?: string; business?: string | null; business_name?: string | null; email?: string | null; phone?: string | null; website?: string | null }[];
+  signed: string;
 };
 
 export type PanelistOption = { id: string; name: string; role: string };
@@ -74,7 +88,7 @@ type Ask =
   /** `profileId`: approved from Pending applications (no guest card). */
   | { kind: 'welcome'; g: { id: string; name: string }; profileId?: string }
   | { kind: 'panel_email'; g: { id: string; name: string }; interviewId: string }
-  | { kind: 'reject' | 'membership_reject' | 'undo'; g: GuestCardData };
+  | { kind: 'reject' | 'membership_reject' | 'undo' | 'received' | 'vote' | 'forward'; g: GuestCardData };
 
 type Ctx = {
   ask: (a: Ask) => void;
@@ -123,7 +137,8 @@ export function GuestStepsProvider({
         // A step that has an email after it asks about the email next (never sends it by itself).
         const next = r.status === 'success' ? r.values?.ask : undefined;
         if (next === 'welcome') setAsking({ kind: 'welcome', g, profileId: r.values?.profileId });
-        else if (next === 'zoom' && 'stage' in g) setAsking({ kind: 'zoom', g: g as GuestCardData });
+        else if ((next === 'zoom' || next === 'form' || next === 'received' || next === 'vote') && 'stage' in g)
+          setAsking({ kind: next, g: g as GuestCardData });
         else if (next === 'panel_email' && r.values?.interviewId) setAsking({ kind: 'panel_email', g, interviewId: r.values.interviewId });
         else setAsking(null);
         resolve(r);
@@ -240,8 +255,11 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
       );
     case 'welcome':
       return (
-        <Modal open close={close} title={`Send the welcome email to ${first}?`}>
-          <p className="m-0">{g.name} gets the welcome email with the link to set up their profile, and joins the members’ newsletter list.</p>
+        <Modal open close={close} title={`Email ${first} that their membership is approved?`}>
+          <p className="m-0">
+            {g.name} gets the “membership approved” email with the link to set up their profile (and to choose a password if their application came on
+            paper), and joins the members’ newsletter list.
+          </p>
           {reminder('Membership Approved')}
           {actions(
             <>
@@ -290,7 +308,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
     case 'membership_reject': {
       const membership = asking.kind === 'membership_reject';
       return (
-        <Modal open close={close} title={membership ? `Not approve ${first}’s membership?` : `Reject ${first}?`}>
+        <Modal open close={close} title={membership ? `Final Vote: disapprove ${first}?` : `Reject ${first}?`}>
           <p className="m-0">
             <strong>No email is sent.</strong> {asking.g.phone ? `Their phone number (${asking.g.phone}) stays here` : 'A reminder stays here'} with a reminder
             to call them.
@@ -316,7 +334,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
                 disabled={pending}
                 onClick={() => run(g, membership ? declineMembership : declineGuest, form({ id: g.id, note })).then(close)}
               >
-                {pending ? 'Saving…' : membership ? 'Not approved' : 'Reject'}
+                {pending ? 'Saving…' : membership ? 'Disapprove' : 'Reject'}
               </button>
               <button type="button" className="btn btn-outline" onClick={close}>
                 Cancel
@@ -331,8 +349,8 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
       return (
         <Modal open close={close} title={`Undo: take back ${first}’s membership approval?`}>
           <p className="m-0">
-            Their account goes back to pending, so they leave the members’ directory until they are approved again. The card moves back to{' '}
-            {back ? stageStepLabel(back) : 'the previous step'}. No email is sent.
+            Their account goes back to pending, so they leave the members’ directory until they are approved again. They move back to the{' '}
+            {back ? 'Final Vote' : 'previous step'}. No email is sent.
           </p>
           {actions(
             <>
@@ -347,6 +365,36 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
         </Modal>
       );
     }
+    case 'received':
+      return (
+        <Modal open close={close} title={`Email ${first} that their application was received?`}>
+          <p className="m-0">{g.name} gets a short thank-you saying their application arrived and that three interviews come next.</p>
+          {actions(
+            <>
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(g, sendReceivedEmail, form({ id: g.id })).then(close)}>
+                {pending ? 'Sending…' : 'Send email'}
+              </button>
+              <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+                Not now
+              </button>
+            </>,
+          )}
+        </Modal>
+      );
+    case 'vote':
+      return (
+        <Modal open close={close} title={`Final Vote for ${first}`}>
+          <p className="m-0">Choose Approve or Disapprove, then press Confirm. Approving makes {first} a member and then asks about the “membership approved” email.</p>
+          <FinalVoteControl g={asking.g} />
+          {actions(
+            <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+              Not now
+            </button>,
+          )}
+        </Modal>
+      );
+    case 'forward':
+      return <ForwardDialog g={asking.g} close={close} />;
   }
 }
 
@@ -505,7 +553,7 @@ function InterviewerBlock({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
 export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
   const { ask, run } = useSteps();
   const reminders = guestReminders(g).filter((r) => r.step === step);
-  const state = stepState(g.stage, step);
+  const state = stepState(g.stage, step, atVote(g));
   const reached = (s: Parameters<typeof stageRank>[0]) => stageRank(g.stage) >= stageRank(s);
   const tel = g.phone ? (
     <a href={`tel:${g.phone.replace(/[^\d+]/g, '')}`} className="font-bold">
@@ -613,7 +661,8 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
             Application returned
           </Pill>,
         );
-        if (g.applicantId)
+        if (g.application) body.push(<ApplicationDetails key="a" name={g.name} app={g.application} />);
+        else if (g.applicantId)
           body.push(
             <a key="a" href={`#application-${g.applicantId}`} className="text-sm font-bold">
               See application<span className="sr-only"> of {g.name}</span>
@@ -637,6 +686,8 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           </Btn>,
         );
         if (g.formSentOn) body.push(<Muted key="w">Waiting for them to send it back</Muted>);
+        // Owner, 2026-12-05: 30 days to send it back, with a reminder email every Monday until then.
+        if (g.formDue && !g.formDue.overdue) body.push(<Muted key="due">Due {g.formDue.on} · reminder every Monday</Muted>);
       }
       break;
 
@@ -660,6 +711,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
       break;
     }
 
+    // Owner, 2026-12-05: the decision moved to Final Vote; this column shows the result and the welcome email.
     case 'membership':
       if (g.declined) break;
       if (g.status === 'joined') {
@@ -668,10 +720,10 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
             Approved
           </Pill>,
         );
-        if (g.welcomeSentOn) body.push(<Muted key="w">Welcome email sent {g.welcomeSentOn}</Muted>);
+        if (g.welcomeSentOn) body.push(<Muted key="w">Approval email sent {g.welcomeSentOn}</Muted>);
         else if (g.welcomeDismissed)
           body.push(
-            <Muted key="w">Welcome email not needed</Muted>,
+            <Muted key="w">Approval email not needed</Muted>,
             <LinkForm key="u" action={dismissWelcomeEmail} fields={{ id: g.id, undo: '1' }}>
               Undo
             </LinkForm>,
@@ -680,17 +732,34 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           body.push(
             <div key="w" className="flex flex-wrap items-center gap-2">
               <Btn primary onClick={() => ask({ kind: 'welcome', g })} sr={`to ${g.name}`}>
-                Send welcome email
+                Send approval email
               </Btn>
               <LinkForm action={dismissWelcomeEmail} fields={{ id: g.id }}>
                 Not needed
               </LinkForm>
             </div>,
           );
-      } else if (g.membershipDeclined) {
+      } else if (g.membershipDeclined)
         body.push(
           <Pill key="p" tone="red">
             Not approved
+          </Pill>,
+        );
+      else if (reached('application_done')) body.push(<Muted key="w">After the Final Vote</Muted>);
+      break;
+
+    case 'vote':
+      if (g.declined) break;
+      if (g.status === 'joined')
+        body.push(
+          <Pill key="p" tone="green">
+            Approved
+          </Pill>,
+        );
+      else if (g.membershipDeclined) {
+        body.push(
+          <Pill key="p" tone="red">
+            Disapproved
           </Pill>,
           <span key="t">Call: {tel}</span>,
         );
@@ -705,20 +774,8 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
             </LinkForm>
           ),
         );
-      } else if (reached('interview') || g.interviewDone) {
-        if (g.applicantId)
-          body.push(
-            <div key="b" className="flex flex-wrap gap-2">
-              <Btn primary onClick={() => run(g, approveMembership, form({ id: g.id }))} sr={`membership of ${g.name}`}>
-                Approve
-              </Btn>
-              <Btn onClick={() => ask({ kind: 'membership_reject', g })} sr={`membership of ${g.name}`}>
-                Reject
-              </Btn>
-            </div>,
-          );
-        else body.push(<Muted key="w">Waiting for their application</Muted>);
-      } else if (reached('application_done')) body.push(<Muted key="w">After the interviews</Muted>);
+      } else if (atVote(g)) body.push(<FinalVoteControl key="v" g={g} />);
+      else if (reached('application_done')) body.push(<Muted key="w">After the interviews</Muted>);
       break;
   }
 
@@ -735,47 +792,277 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
   );
 }
 
-/** "Undo: back to …": moves the guest back one column, taking back what moved them on. */
+/** The guest's interviews are done: they wait for the Final Vote (owner, 2026-12-05). */
+const atVote = (g: GuestCardData) => g.stage === 'interview' && g.interviewDone;
+
+/** "Undo: back to …": moves the guest back one step, taking back what moved them on. */
 export function UndoStep({ g }: { g: GuestCardData }) {
   const { ask, run, pending } = useSteps();
   if (g.declined) return null;
   if (g.membershipDeclined)
     return (
-      <button
-        type="button"
-        className="text-teal-text cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-semibold underline"
-        disabled={pending}
-        onClick={() => run(g, undoGuestStep, form({ id: g.id }))}
-      >
-        Undo “not approved”<span className="sr-only"> for {g.name}</span>
+      <button type="button" className={linkButton} disabled={pending} onClick={() => run(g, undoGuestStep, form({ id: g.id }))}>
+        ↩ Undo the “disapprove”<span className="sr-only"> for {g.name}</span>
       </button>
     );
   const back = previousStage(g.stage);
   if (!back) return null;
+  const label = atVote(g)
+    ? 'back to Interviews'
+    : g.stage === 'approved'
+      ? `back to ${guestStepLabels.vote}`
+      : g.stage === 'application_done'
+        ? 'application form not back yet'
+        : `back to ${stageStepLabel(back)}`;
   return (
     <button
       type="button"
-      className="text-teal-text cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-semibold underline"
+      className={linkButton}
       disabled={pending}
       onClick={() => (g.stage === 'approved' && g.status === 'joined' ? ask({ kind: 'undo', g }) : run(g, undoGuestStep, form({ id: g.id })))}
     >
-      ↩ Undo: {g.stage === 'application_done' ? 'application form not back yet' : `back to ${stageStepLabel(back)}`}
+      ↩ Undo: {label}
       <span className="sr-only"> ({g.name})</span>
     </button>
   );
 }
 
-/** Five-part progress bar: one part per step, filled as the guest moves on. */
+/** What "Forward" asks on the step a guest is on (owner, 2026-12-05); null when there is nothing to move on to. */
+export function forwardQuestion(g: GuestCardData): string | null {
+  if (g.declined || g.membershipDeclined || g.stage === 'approved') return null;
+  switch (g.stage) {
+    case 'review':
+      return 'accept or reject';
+    case 'zoom_sent':
+      return g.status === 'requested' ? 'first Zoom done?' : null;
+    case 'send_application':
+      return g.formSentOn ? 'form came back?' : 'send the form';
+    case 'application_done':
+      return 'start the interviews';
+    case 'interview':
+      return g.interviewDone ? 'Final Vote' : 'interviews done?';
+  }
+}
+
+/** "Forward →": opens the decision of the step the guest is on; the email for the next step is offered after it. */
+export function ForwardStep({ g }: { g: GuestCardData }) {
+  const { ask, pending } = useSteps();
+  const q = forwardQuestion(g);
+  if (!q) return null;
+  return (
+    <button type="button" className={linkButton} disabled={pending} onClick={() => ask({ kind: 'forward', g })}>
+      Forward: {q} →<span className="sr-only"> ({g.name})</span>
+    </button>
+  );
+}
+
+/** The pop-up behind "Forward": this step's decision. The email of the next step pops up after it, never by itself. */
+function ForwardDialog({ g, close }: { g: GuestCardData; close: () => void }) {
+  const { ask, run, pending } = useSteps();
+  const first = g.name.split(' ')[0];
+  const notNow = (
+    <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+      Not now
+    </button>
+  );
+  const row = (children: ReactNode) => <div className="flex flex-wrap gap-2">{children}</div>;
+  const go = (fn: (p: ActionState, fd: FormData) => Promise<ActionState>) => () => run(g, fn, form({ id: g.id }));
+  const done = g.interviews.filter((x) => x.done).length;
+
+  switch (g.stage) {
+    case 'review':
+      return (
+        <Modal open close={close} title={`Accept or reject ${first}?`}>
+          <p className="m-0">Check for membership rules compliance or a category conflict. Accepting then asks you about the Zoom link email.</p>
+          {row(
+            <>
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={go(acceptGuest)}>
+                Accept
+              </button>
+              <button type="button" className="btn btn-outline" disabled={pending} onClick={() => ask({ kind: 'reject', g })}>
+                Reject
+              </button>
+              {notNow}
+            </>,
+          )}
+        </Modal>
+      );
+    case 'zoom_sent':
+      return (
+        <Modal open close={close} title={`Has ${first} joined their first Zoom?`}>
+          <p className="m-0">
+            {g.zoomSentOn ? `The Zoom link was sent ${g.zoomSentOn}.` : 'The Zoom link email has not been sent.'} Pressing First Zoom Done then asks you
+            about the application form email.
+          </p>
+          {row(
+            <>
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={go(markFirstZoomDone)}>
+                Yes, First Zoom Done
+              </button>
+              {!g.zoomSentOn ? (
+                <button type="button" className="btn btn-outline" disabled={pending} onClick={() => ask({ kind: 'zoom', g })}>
+                  Send the Zoom link
+                </button>
+              ) : null}
+              {notNow}
+            </>,
+          )}
+        </Modal>
+      );
+    case 'send_application':
+      return (
+        <Modal open close={close} title={g.formSentOn ? `Has ${first}’s application form come back?` : `Send ${first} the application form?`}>
+          <p className="m-0">
+            {g.formSentOn
+              ? `Sent ${g.formSentOn}${g.formDue ? `, due ${g.formDue.on}` : ''}. A form filled in online moves on by itself; use this when it came back on paper, as a PDF or by email. You will then be asked about a “we received it” email.`
+              : 'They have 30 days to send it back, with a reminder every Monday.'}
+          </p>
+          {row(
+            <>
+              {g.formSentOn ? (
+                <button type="button" className="btn btn-primary" disabled={pending} onClick={go(markApplicationReturned)}>
+                  Yes, it came back
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={`btn ${g.formSentOn ? 'btn-outline' : 'btn-primary'}`}
+                disabled={pending}
+                onClick={() => ask({ kind: 'form', g })}
+              >
+                {g.formSentOn ? 'Send the form again' : 'Send Form'}
+              </button>
+              {notNow}
+            </>,
+          )}
+        </Modal>
+      );
+    case 'application_done':
+      return (
+        <Modal open close={close} title={`Start ${first}’s interviews?`}>
+          <p className="m-0">
+            Then choose the three interviewers in the Interviews column. No email is sent.
+          </p>
+          {row(
+            <>
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={go(moveToInterviews)}>
+                Move to Interviews
+              </button>
+              {notNow}
+            </>,
+          )}
+        </Modal>
+      );
+    case 'interview':
+      if (g.interviewDone)
+        return (
+          <Modal open close={close} title={`Final Vote for ${first}`}>
+            <p className="m-0">Choose Approve or Disapprove, then press Confirm. Approving makes {first} a member and then asks about the “membership approved” email.</p>
+            <FinalVoteControl g={g} />
+            {row(notNow)}
+          </Modal>
+        );
+      return (
+        <Modal open close={close} title={`Are ${first}’s interviews done?`}>
+          <p className="m-0">
+            {done} of 3 interviews are marked done. Moving on takes {first} to the Final Vote.
+          </p>
+          {row(
+            <>
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={go(markInterviewsDone)}>
+                Yes, on to the Final Vote
+              </button>
+              {notNow}
+            </>,
+          )}
+        </Modal>
+      );
+    default:
+      return (
+        <Modal open close={close} title="Nothing to move on to">
+          {row(notNow)}
+        </Modal>
+      );
+  }
+}
+
+/** Final Vote (owner, 2026-12-05): Approve / Disapprove dropdown and a Confirm button. */
+function FinalVoteControl({ g }: { g: GuestCardData }) {
+  const { ask, run, pending } = useSteps();
+  const [vote, setVote] = useState<'' | 'approve' | 'disapprove'>('');
+  // The same control can be in the table and in a pop-up at once, so each needs its own id.
+  const id = useId();
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <label className="label m-0 text-[13px]" htmlFor={id}>
+        Final Vote<span className="sr-only"> for {g.name}</span>
+      </label>
+      <select id={id} className="field min-w-[150px]" value={vote} onChange={(e) => setVote(e.target.value as typeof vote)} disabled={pending}>
+        <option value="">Choose…</option>
+        <option value="approve">Approve</option>
+        <option value="disapprove">Disapprove</option>
+      </select>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        disabled={pending || !vote}
+        onClick={() => (vote === 'approve' ? run(g, approveMembership, form({ id: g.id })) : ask({ kind: 'membership_reject', g }))}
+      >
+        Confirm<span className="sr-only"> the Final Vote for {g.name}</span>
+      </button>
+    </div>
+  );
+}
+
+/** A membership application's answers, folded under "See application". */
+export function ApplicationDetails({ name, app }: { name: string; app: ApplicationView }) {
+  return (
+    <details className="text-sm">
+      <summary className="text-teal-text cursor-pointer font-bold">
+        See application<span className="sr-only"> of {name}</span>
+      </summary>
+      <dl className="m-0 mt-1 flex max-w-[36ch] flex-col gap-1">
+        {app.rows.map((r) => (
+          <div key={r.k}>
+            <dt className="font-semibold">{r.k}</dt>
+            <dd className="m-0 break-words whitespace-pre-line">{r.v || '—'}</dd>
+          </div>
+        ))}
+        {app.references.map((r, i) => (
+          <div key={i}>
+            <dt className="font-semibold">Reference {i + 1}</dt>
+            <dd className="m-0 break-words">
+              {[r.name, r.business, r.business_name, r.email, r.phone, r.website].filter(Boolean).join(' · ')}
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt className="font-semibold">Signed</dt>
+          <dd className="m-0">{app.signed}</dd>
+        </div>
+      </dl>
+    </details>
+  );
+}
+
+/** Six-part progress bar: one part per step, filled as the guest moves on. */
 export function GuestProgress({ g }: { g: GuestCardData }) {
-  const { step, done } = guestProgress(g.stage);
-  const label = g.declined ? 'Rejected' : g.stage === 'approved' ? 'Member' : `Step ${step + 1} of 5: ${guestStepLabels[GUEST_STEPS[step]!]}`;
+  const { step, done } = guestProgress(g.stage, atVote(g));
+  const n = GUEST_STEPS.length;
+  const label = g.declined
+    ? 'Rejected'
+    : g.stage === 'approved'
+      ? 'Member'
+      : g.membershipDeclined
+        ? 'Final Vote: disapproved'
+        : `Step ${step + 1} of ${n}: ${guestStepLabels[GUEST_STEPS[step]!]}`;
   return (
     <div className="flex flex-col gap-1">
       <div
         role="progressbar"
         aria-label={`${g.name}: progress`}
         aria-valuemin={0}
-        aria-valuemax={5}
+        aria-valuemax={n}
         aria-valuenow={Math.floor(done)}
         aria-valuetext={label}
         className="flex w-full max-w-[220px] gap-0.5"

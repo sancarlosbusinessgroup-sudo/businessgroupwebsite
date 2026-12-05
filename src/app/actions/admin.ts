@@ -6,8 +6,9 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { bustPublic } from '@/lib/data/public';
-import { onMemberStatus, sendApplyInvite, sendGuestZoomLink, syncNewsletterList } from '@/lib/email/events';
-import { localDateKey } from '@/lib/dates';
+import { onGuestStep, onMemberStatus, sendApplyInvite, sendGuestZoomLink, syncNewsletterList } from '@/lib/email/events';
+import { applicationDue } from '@/lib/guest-pipeline';
+import { formatShortDate, localDateKey } from '@/lib/dates';
 import { resendFailedEmail } from '@/lib/email/resend';
 import { safely } from '@/lib/email/notify';
 import { sendMemberRecap } from '@/lib/email/cron';
@@ -235,6 +236,14 @@ export async function inviteToApply(_prev: ActionState, formData: FormData): Pro
     // Guest board (owner, 2026-11-24): the form is out; the card waits in "Send Application Form" until they apply.
     if (auth.user) await logGuestEvent(supabase, id.data, auth.user.id, 'apply_invite');
     await advanceGuest(supabase, id.data, 'send_application');
+    // Owner, 2026-12-05: the Membership Committee is told at every step.
+    const guestId = id.data;
+    const due = formatShortDate(applicationDue(new Date()));
+    after(() =>
+      safely('guest step update', () =>
+        onGuestStep(guestId, `The application form was emailed to them. They have until ${due} to send it back (a reminder goes out every Monday).`, auth.user?.id),
+      ),
+    );
   }
   revalidatePath('/admin');
   revalidatePath('/admin/guests');
@@ -264,6 +273,8 @@ export async function sendZoomLink(_prev: ActionState, formData: FormData): Prom
       await logGuestEvent(supabase, id.data, auth.user.id, 'zoom_link');
     }
     await advanceGuest(supabase, id.data, 'zoom_sent');
+    const guestId = id.data;
+    after(() => safely('guest step update', () => onGuestStep(guestId, 'The Zoom link for the next meeting was emailed to them.', auth.user?.id)));
   }
   revalidatePath('/admin');
   revalidatePath('/admin/guests');

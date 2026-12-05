@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applicationDue,
+  applicationRemindersDue,
+  applicationWait,
   describeGuestEvent,
+  isPacificMonday,
   GUEST_STAGES,
   GUEST_STEPS,
   groupByStage,
@@ -76,6 +80,8 @@ describe('guest steps (owner, 2026-11-25)', () => {
     zoomSentOn: null,
     zoomDismissed: false,
     formSentOn: null,
+    formDue: null,
+    paperApplication: false,
     interviewDone: false,
     interviews: interviewSeats([]),
     panel: null,
@@ -85,8 +91,15 @@ describe('guest steps (owner, 2026-11-25)', () => {
     ...o,
   });
 
-  it('the guest list has the five steps of the board, in order', () => {
-    expect(GUEST_STEPS.map((s) => guestStepLabels[s])).toEqual(['Accept or Reject', 'Zoom Link', 'Application Form', 'Interviews', 'Membership Approved']);
+  it('the guest list has six steps, ending with the Final Vote (owner, 2026-12-05)', () => {
+    expect(GUEST_STEPS.map((s) => guestStepLabels[s])).toEqual([
+      'Accept or Reject',
+      'Zoom Link',
+      'Application Form',
+      'Interviews',
+      'Membership Approved',
+      'Final Vote',
+    ]);
   });
 
   it('uses the owner’s wording for the first column', () => {
@@ -96,11 +109,59 @@ describe('guest steps (owner, 2026-11-25)', () => {
   it('shows progress per step', () => {
     expect(guestProgress('review')).toEqual({ step: 0, done: 0 });
     expect(guestProgress('application_done')).toEqual({ step: 2, done: 2.5 });
-    expect(guestProgress('approved')).toEqual({ step: 4, done: 5 });
+    expect(guestProgress('approved')).toEqual({ step: 5, done: 6 });
     expect(stepState('send_application', 'zoom')).toBe('done');
     expect(stepState('send_application', 'form')).toBe('current');
     expect(stepState('send_application', 'panel')).toBe('todo');
     expect(stepState('approved', 'membership')).toBe('done');
+    expect(stepState('approved', 'vote')).toBe('done');
+  });
+
+  it('interviews done: the guest is at the Final Vote; Membership Approved fills only with the approval', () => {
+    expect(guestProgress('interview')).toEqual({ step: 3, done: 3 });
+    expect(guestProgress('interview', true)).toEqual({ step: 5, done: 4 });
+    expect(stepState('interview', 'panel', true)).toBe('done');
+    expect(stepState('interview', 'vote', true)).toBe('current');
+    expect(stepState('interview', 'membership', true)).toBe('todo');
+    expect(stepState('interview', 'vote')).toBe('todo');
+  });
+
+  it('application forms: 30 days from the latest email, overdue after that (owner, 2026-12-05)', () => {
+    const sent = '2026-12-04T18:00:00.000Z';
+    expect(applicationDue(sent).toISOString()).toBe('2027-01-03T18:00:00.000Z');
+    const waiting = { status: 'visited' as const, stage: 'send_application' as const, declined: false };
+    expect(applicationWait(waiting, sent, new Date('2026-12-20T00:00:00Z'))).toMatchObject({ overdue: false });
+    expect(applicationWait(waiting, sent, new Date('2027-01-03T18:00:00Z'))).toMatchObject({ overdue: true });
+    expect(applicationWait(waiting, null, new Date('2026-12-20T00:00:00Z'))).toBeNull();
+    expect(applicationWait({ ...waiting, status: 'applied' }, sent, new Date('2026-12-20T00:00:00Z'))).toBeNull();
+    expect(applicationWait({ ...waiting, declined: true }, sent, new Date('2026-12-20T00:00:00Z'))).toBeNull();
+    expect(guestReminders(flow({ stage: 'send_application', status: 'visited', formSentOn: 'Dec 4, 2026', formDue: { on: 'Jan 3, 2027', overdue: true } }))).toEqual([
+      { step: 'form', text: 'The 30 days ended Jan 3, 2027 without the form. Call them, send it again, or reject.', tone: 'red' },
+    ]);
+  });
+
+  it('Monday reminders go only on Mondays (California), only before the deadline, and not on the day the form went out', () => {
+    const guests = [
+      { id: 'a', status: 'visited' as const, stage: 'send_application' as const, declined: false },
+      { id: 'b', status: 'visited' as const, stage: 'send_application' as const, declined: false },
+      { id: 'c', status: 'applied' as const, stage: 'application_done' as const, declined: false },
+      { id: 'd', status: 'visited' as const, stage: 'send_application' as const, declined: false },
+      { id: 'e', status: 'visited' as const, stage: 'send_application' as const, declined: false },
+    ];
+    const sent = new Map([
+      ['a', '2026-12-04T18:00:00.000Z'], // Friday: reminders on Dec 7, 14, 21, 28
+      ['b', '2026-11-01T18:00:00.000Z'], // deadline Dec 1: over
+      ['c', '2026-12-04T18:00:00.000Z'], // form already back
+      ['e', '2026-12-07T15:30:00.000Z'], // sent the same Monday morning
+    ]);
+    const monday = new Date('2026-12-07T15:00:00Z'); // 7 AM Pacific, Monday Dec 7
+    const tuesday = new Date('2026-12-08T15:00:00Z');
+    expect(isPacificMonday(monday)).toBe(true);
+    expect(isPacificMonday(tuesday)).toBe(false);
+    expect(applicationRemindersDue(guests, sent, monday).map((g) => g.id)).toEqual(['a']);
+    expect(applicationRemindersDue(guests, sent, tuesday)).toEqual([]);
+    // Jan 4: a's 30 days ended Jan 3; e (sent Dec 7) is still within its 30 days.
+    expect(applicationRemindersDue(guests, sent, new Date('2027-01-04T15:00:00Z')).map((g) => g.id)).toEqual(['e']);
   });
 
   it('undo goes back one column', () => {
@@ -122,10 +183,10 @@ describe('guest steps (owner, 2026-11-25)', () => {
     expect(guestReminders(flow({ declined: { called: true } }))).toEqual([]);
     expect(guestReminders(flow({ stage: 'send_application', status: 'visited', accepted: true, zoomSentOn: 'x' }))[0]!.step).toBe('form');
     expect(guestReminders(flow({ stage: 'approved', status: 'joined', accepted: true, zoomSentOn: 'x' }))).toEqual([
-      { step: 'membership', text: 'Welcome email not sent yet.', tone: 'amber' },
+      { step: 'membership', text: 'Approval email not sent yet.', tone: 'amber' },
     ]);
     expect(guestReminders(flow({ stage: 'interview', status: 'applied', membershipDeclined: { called: false } }))[0]).toMatchObject({
-      step: 'membership',
+      step: 'vote',
       tone: 'red',
     });
   });

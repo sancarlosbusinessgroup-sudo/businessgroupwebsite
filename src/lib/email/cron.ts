@@ -5,6 +5,8 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { formatMeetingDate, formatMeetingTime, formatMoney, formatShortDate, localDateKey } from '../dates';
 import { createAdminClient } from '../supabase/admin';
+import { applicationRemindersDue, applicationWait, isGuestStage, type GuestStage } from '../guest-pipeline';
+import { onGuestStep } from './events';
 import { deliver, loadAdmins, loadOptOuts, loadRecipients, siteUrl } from './notify';
 import { managementRecapFor } from './management-recap';
 import { recapForMeeting, recapShared } from './recap';
@@ -22,6 +24,8 @@ export type DailyReport = {
   digests: number;
   meetingRecaps: number;
   managementRecaps: number;
+  applicationReminders: number;
+  applicationDeadlines: number;
 };
 
 function pacificWeekday(now: Date): number {
@@ -40,6 +44,8 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
     digests: 0,
     meetingRecaps: 0,
     managementRecaps: 0,
+    applicationReminders: 0,
+    applicationDeadlines: 0,
   };
   const db = createAdminClient();
   if (!db) return report;
@@ -279,7 +285,69 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
   // 6. Management recap, sent by now even if attendance was never taken (with a note to take it).
   report.managementRecaps = await runManagementRecaps(now);
 
+  // 7. Application forms (owner, 2026-12-05): a reminder every Monday until the form comes back or its 30 days are
+  //    over, and one note to the Membership Committee when the 30 days end without the form.
+  const forms = await runApplicationReminders(now);
+  report.applicationReminders = forms.reminders;
+  report.applicationDeadlines = forms.deadlines;
+
   return report;
+}
+
+const DEADLINE_NOTE = 'Application form deadline passed (30 days); the Membership Committee was emailed';
+
+/** Monday application-form reminders and the committee's "30 days are over" note. Safe to run twice a day. */
+export async function runApplicationReminders(now: Date = new Date()): Promise<{ reminders: number; deadlines: number }> {
+  const out = { reminders: 0, deadlines: 0 };
+  const db = createAdminClient();
+  if (!db) return out;
+  const { data: guests } = await db
+    .from('guest_requests')
+    .select('id, first_name, last_name, email, status, pipeline_stage, declined_at')
+    .eq('status', 'visited')
+    .eq('pipeline_stage', 'send_application')
+    .is('declined_at', null)
+    .limit(500);
+  if (!guests?.length) return out;
+  // The latest application form email each one was sent (sending it again starts the 30 days again).
+  const { data: invites } = await db.from('email_log').select('dedupe_key, created_at').eq('kind', 'apply_invite').eq('status', 'sent').order('created_at').limit(2000);
+  const lastSent = new Map<string, string>();
+  for (const r of invites ?? []) lastSent.set(r.dedupe_key.split(':')[0]!, r.created_at);
+  const rows = guests.map((g) => ({
+    ...g,
+    stage: (isGuestStage(g.pipeline_stage) ? g.pipeline_stage : 'review') as GuestStage,
+    declined: !!g.declined_at,
+  }));
+  const url = siteUrl();
+  const today = localDateKey(now);
+
+  for (const g of applicationRemindersDue(rows, lastSent, now)) {
+    const s = await deliver({
+      kind: 'apply_reminder',
+      dedupeKey: `${g.id}:${today}`,
+      to: { email: g.email, name: `${g.first_name} ${g.last_name}` },
+      email: T.applyReminderEmail({ siteUrl: url, firstName: g.first_name, link: `${url}/join?invite=${g.id}`, due: formatShortDate(g.due) }),
+    });
+    if (s === 'sent') out.reminders++;
+  }
+
+  for (const g of rows) {
+    const sentAt = lastSent.get(g.id) ?? null;
+    const w = applicationWait(g, sentAt, now);
+    if (!w?.overdue || !sentAt) continue;
+    // Once per form sent: a line in the guest's history (naming that email's day) marks that the committee was told.
+    const note = `${DEADLINE_NOTE} (form emailed ${formatShortDate(new Date(sentAt))})`;
+    const { data: told } = await db.from('guest_events').select('id').eq('guest_id', g.id).eq('kind', 'note').eq('detail', note).limit(1);
+    if (told?.length) continue;
+    const { error } = await db.from('guest_events').insert({ guest_id: g.id, actor_id: null, kind: 'note', detail: note });
+    if (error) continue;
+    await onGuestStep(
+      g.id,
+      `The 30 days to send back the application form ended on ${formatShortDate(w.due)}, and it has not come back. Call them, send the form again (that starts a new 30 days), or reject.`,
+    );
+    out.deadlines++;
+  }
+  return out;
 }
 
 export type RecapSendResult = { members: number; visitors: number; extra: number; already: number; failed: number };

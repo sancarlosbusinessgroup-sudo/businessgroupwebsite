@@ -55,14 +55,14 @@ test.describe('email notifications', () => {
     await login(page, users.admin, undefined, '/admin/guests');
     await page.getByRole('button', { name: 'Approve Olive Onboard' }).click();
     // Owner, 2026-11-25: approving asks before the welcome email goes out; nothing is sent until "Send email".
-    const ask = page.getByRole('dialog', { name: 'Send the welcome email to Olive?' });
+    const ask = page.getByRole('dialog', { name: 'Email Olive that their membership is approved?' });
     await expect(ask).toBeVisible();
-    expect(await emailsTo(email, /^Welcome to Bay Area Referral Partners/, 1500)).toHaveLength(0);
+    expect(await emailsTo(email, /^Your membership is approved, Olive!/, 1500)).toHaveLength(0);
     await ask.getByRole('button', { name: 'Send email' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Welcome email sent.' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve Olive Onboard' })).toHaveCount(0);
 
-    const [welcome] = await emailsTo(email, /^Welcome to Bay Area Referral Partners/);
+    const [welcome] = await emailsTo(email, /^Your membership is approved, Olive!/);
     expect(welcome?.sender.email).toBe('hello@notify.bayareareferralpartners.com');
     expect(welcome?.htmlContent).toContain('/onboarding');
     const contacts = (await (await fetch(`${BREVO}/contacts`)).json()) as { path: string; body: { email: string; listIds: number[] } }[];
@@ -202,7 +202,8 @@ test.describe('email notifications', () => {
     await expect(mine.getByText('DECLINED')).toBeVisible();
   });
 
-  test('a guest request thanks the visitor and tells the inviting member and the admins', async ({ page }) => {
+  // Owner, 2026-12-05: the guest notice goes to the Membership Committee only (seeded: Priya Raman), not every admin.
+  test('a guest request thanks the visitor and tells the inviting member and the Membership Committee', async ({ page }) => {
     const [me] = await db<{ referral_code: string }>(`profiles?select=referral_code&first_name=eq.Morgan&last_name=eq.Member`);
     const email = `guest.mail.${Date.now()}@example.org`;
     await page.goto(`/visit?ref=${me?.referral_code}`);
@@ -215,8 +216,12 @@ test.describe('email notifications', () => {
     await expect(page.getByText("You're on the list, Gail!")).toBeVisible();
     expect(await emailsTo(email, /^Thanks for your interest/)).toHaveLength(1);
     expect(await emailsTo(users.member, /^Your guest Gail Visitor asked to visit/)).toHaveLength(1);
-    const [admin] = await emailsTo(users.admin, /^New guest request: Gail Visitor/);
-    expect(admin?.textContent).toContain('Invited by: Morgan Member');
+    const [priya] = await db<{ id: string }>('profiles?select=id&first_name=eq.Priya&last_name=eq.Raman');
+    const [contact] = await db<{ email: string }>(`member_contacts?select=email&profile_id=eq.${priya?.id}`);
+    const [notice] = await emailsTo(contact!.email, /^New guest request: Gail Visitor/);
+    expect(notice?.textContent).toContain('Invited by: Morgan Member');
+    // An admin who is not on the committee gets nothing.
+    expect(await emailsTo(users.admin, /^New guest request: Gail Visitor/, 1000)).toHaveLength(0);
   });
 
   test('daily job: refuses callers without the secret; sends the presenter reminder 7 days before, the meeting-day reminder, visitor follow-ups and the Monday digest once', async ({
