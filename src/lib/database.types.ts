@@ -869,6 +869,60 @@ export type Database = {
           },
         ];
       };
+      guest_interviews: {
+        Row: {
+          guest_id: string;
+          seat: number;
+          interviewer_id: string | null;
+          done_at: string | null;
+          done_by: string | null;
+          decision: 'approve' | 'disapprove' | null;
+          decided_at: string | null;
+          decided_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          guest_id: string;
+          seat: number;
+          interviewer_id?: string | null;
+          done_at?: string | null;
+          done_by?: string | null;
+          decision?: 'approve' | 'disapprove' | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          guest_id?: string;
+          seat?: number;
+          interviewer_id?: string | null;
+          done_at?: string | null;
+          done_by?: string | null;
+          decision?: 'approve' | 'disapprove' | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'guest_interviews_guest_id_fkey';
+            columns: ['guest_id'];
+            isOneToOne: false;
+            referencedRelation: 'guest_requests';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'guest_interviews_interviewer_id_fkey';
+            columns: ['interviewer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       leadership: {
         Row: {
           bio: string | null;

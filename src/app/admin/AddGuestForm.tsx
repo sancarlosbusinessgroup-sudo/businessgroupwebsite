@@ -12,7 +12,7 @@ const stageHelp: Record<(typeof stages)[number], string> = {
   zoom_sent: 'Accepted, not yet been to a Zoom.',
   send_application: 'They have already joined a Zoom (for example with a friend’s link).',
   application_done: 'They have already filled in the application form.',
-  interview: 'Their panel interview is next.',
+  interview: 'Their interviews are next.',
 };
 
 /**

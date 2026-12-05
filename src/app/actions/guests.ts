@@ -13,7 +13,7 @@ import { formatSlot, pacificLocalToIso } from '@/lib/dates';
 import { onMemberStatus } from '@/lib/email/events';
 import { deliver, loadRecipients, safely, siteUrl } from '@/lib/email/notify';
 import * as T from '@/lib/email/templates';
-import { GUEST_STAGES, guestStageLabels, previousStage, stageStepLabel, type GuestStage } from '@/lib/guest-pipeline';
+import { GUEST_STAGES, INTERVIEW_SEATS, guestStageLabels, previousStage, stageRank, stageStepLabel, type GuestStage } from '@/lib/guest-pipeline';
 import { advanceGuest, logGuestEvent as log } from '@/lib/data/guest-steps';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -167,7 +167,11 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
   } = { pipeline_stage: back, stage_changed_at: now };
   if (stage === 'zoom_sent') Object.assign(update, { accepted_at: null, accepted_by: null });
   if (stage === 'send_application' && g.status === 'visited') update.status = 'requested';
-  if (stage === 'interview') update.one_on_ones_done_at = null;
+  if (stage === 'interview') {
+    update.one_on_ones_done_at = null;
+    // The interviewers stay chosen; their "done" marks and decisions are taken back with the step.
+    await db.from('guest_interviews').update({ done_at: null, done_by: null, decision: null, decided_at: null, decided_by: null }).eq('guest_id', id);
+  }
   if (stage === 'approved') {
     // Approving made them a member: their account goes back to "pending" (off the directory) until approved again.
     const pid = await applicant();
@@ -395,6 +399,13 @@ export async function schedulePanel(_prev: ActionState, formData: FormData): Pro
     return { status: 'error', message: GENERIC };
   }
   await advanceGuest(db, d.guestId, 'interview');
+  // The three panelists become the three interviewers, unless interviewers were already chosen (owner, 2026-12-05).
+  const { data: seats } = await db.from('guest_interviews').select('seat, interviewer_id, done_at').eq('guest_id', d.guestId);
+  if (!(seats ?? []).some((x) => x.interviewer_id || x.done_at))
+    await db.from('guest_interviews').upsert(
+      d.panelists.map((pid, i) => ({ guest_id: d.guestId, seat: INTERVIEW_SEATS[i]!, interviewer_id: pid })),
+      { onConflict: 'guest_id,seat' },
+    );
   const names = await panelNames(d.panelists);
   await log(db, d.guestId, viewer.userId, 'interview', `Panel: ${names.join(', ')}; ${isoTimes.length} time${isoTimes.length === 1 ? '' : 's'} proposed`);
   const askedBy = `${viewer.profile.first_name} ${viewer.profile.last_name}`;
@@ -586,22 +597,122 @@ export async function dismissPanelEmail(formData: FormData): Promise<void> {
   refresh();
 }
 
-/** Panel interview done (or not yet). */
-export async function setPanelDone(_prev: ActionState, formData: FormData): Promise<ActionState> {
+// --- Interviews: three interviewers, each with Interview Done and Approve / Disapprove (owner, 2026-12-05) ------------
+
+const seatOf = (formData: FormData) => {
+  const r = z.coerce.number().int().min(1).max(3).safeParse(formData.get('seat'));
+  return r.success ? r.data : null;
+};
+
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+async function interviewRows(db: Db, guestId: string) {
+  const { data } = await db.from('guest_interviews').select('seat, interviewer_id, done_at, decision').eq('guest_id', guestId);
+  return data ?? [];
+}
+
+async function profileName(db: Db, id: string | null) {
+  if (!id) return 'Former member';
+  const { data } = await db.from('profiles').select('first_name, last_name').eq('id', id).maybeSingle();
+  return data ? `${data.first_name} ${data.last_name}` : 'Former member';
+}
+
+/** The guest's "interviews done" mark follows the three seats: set when all three are done, cleared otherwise. */
+async function syncInterviewsDone(db: Db, guestId: string) {
+  const rows = await interviewRows(db, guestId);
+  const allDone = INTERVIEW_SEATS.every((n) => rows.some((r) => r.seat === n && r.done_at));
+  const { data: g } = await db.from('guest_requests').select('one_on_ones_done_at').eq('id', guestId).maybeSingle();
+  if (!g || !!g.one_on_ones_done_at === allDone) return allDone;
+  await db
+    .from('guest_requests')
+    .update({ one_on_ones_done_at: allDone ? new Date().toISOString() : null })
+    .eq('id', guestId);
+  return allDone;
+}
+
+/** Interviewer dropdown: who holds one of the guest's three interviews (anyone on the Management list), or nobody. */
+export async function setInterviewer(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await requireAdmin();
-  const id = idOf(formData);
-  if (!id) return { status: 'error', message: GENERIC };
+  const guestId = idOf(formData, 'guestId');
+  const seat = seatOf(formData);
+  const raw = String(formData.get('interviewerId') ?? '');
+  const interviewerId = raw ? idOf(formData, 'interviewerId') : null;
+  if (!guestId || !seat || (raw && !interviewerId)) return { status: 'error', message: GENERIC };
+  const db = await createClient();
+  const { data: g } = await db.from('guest_requests').select('pipeline_stage, declined_at').eq('id', guestId).maybeSingle();
+  if (!g) return { status: 'error', message: GENERIC };
+  if (g.declined_at || stageRank(g.pipeline_stage) < stageRank('application_done'))
+    return { status: 'error', message: 'Interviewers are chosen once the application form is back.' };
+  const rows = await interviewRows(db, guestId);
+  const mine = rows.find((r) => r.seat === seat);
+  if (mine?.done_at) return { status: 'error', message: 'This interview is marked done. Undo that first to change the interviewer.' };
+  if ((mine?.interviewer_id ?? null) === interviewerId) return { status: 'success', message: 'Saved.' };
+  if (interviewerId) {
+    if (rows.some((r) => r.seat !== seat && r.interviewer_id === interviewerId))
+      return { status: 'error', message: 'That person is already one of this guest’s interviewers.' };
+    const { data: onList } = await db.from('leadership').select('id').eq('profile_id', interviewerId).limit(1);
+    if (!onList?.length) return { status: 'error', message: 'Choose someone from the Management list.' };
+  }
+  const { error } = await db
+    .from('guest_interviews')
+    .upsert({ guest_id: guestId, seat, interviewer_id: interviewerId, decision: null, decided_at: null, decided_by: null }, { onConflict: 'guest_id,seat' });
+  if (error) return { status: 'error', message: GENERIC };
+  const name = interviewerId ? await profileName(db, interviewerId) : null;
+  await log(db, guestId, viewer.userId, 'interview', name ? `Interviewer ${seat}: ${name}` : `Interviewer ${seat} cleared`);
+  if (interviewerId) await advanceGuest(db, guestId, 'interview');
+  refresh();
+  return { status: 'success', message: name ? `Interviewer ${seat}: ${name}.` : `Interviewer ${seat} cleared.` };
+}
+
+/** Interview Done for one interviewer (or undo). When all three are done the guest's interviews are done. */
+export async function setInterviewDone(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const guestId = idOf(formData, 'guestId');
+  const seat = seatOf(formData);
+  if (!guestId || !seat) return { status: 'error', message: GENERIC };
   const done = formData.get('done') === 'true';
   const db = await createClient();
+  const mine = (await interviewRows(db, guestId)).find((r) => r.seat === seat);
+  if (!mine?.interviewer_id && done) return { status: 'error', message: 'Choose the interviewer first.' };
+  if (!mine) return { status: 'error', message: GENERIC };
+  if (!done && mine.decision) return { status: 'error', message: 'Press “Change” on the decision first.' };
   const { error } = await db
-    .from('guest_requests')
-    .update({ one_on_ones_done_at: done ? new Date().toISOString() : null })
-    .eq('id', id);
+    .from('guest_interviews')
+    .update(done ? { done_at: new Date().toISOString(), done_by: viewer.userId } : { done_at: null, done_by: null })
+    .eq('guest_id', guestId)
+    .eq('seat', seat);
   if (error) return { status: 'error', message: GENERIC };
-  await log(db, id, viewer.userId, 'interview', done ? 'done' : 'not done yet');
-  if (done) await advanceGuest(db, id, 'interview');
+  const name = await profileName(db, mine.interviewer_id);
+  await log(db, guestId, viewer.userId, 'interview', `Interview ${seat} (${name}): ${done ? 'done' : 'not done yet'}`);
+  const allDone = await syncInterviewsDone(db, guestId);
+  if (done) await advanceGuest(db, guestId, 'interview');
   refresh();
-  return { status: 'success', message: done ? 'Panel interview done.' : 'Marked as pending.' };
+  return { status: 'success', message: !done ? 'Marked as not done yet.' : allDone ? 'Interview done. All three interviews are done.' : 'Interview done.' };
+}
+
+/** Approve or Disapprove for one interviewer, saved with the Confirm button; an empty decision takes it back ("Change"). */
+export async function setInterviewDecision(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const guestId = idOf(formData, 'guestId');
+  const seat = seatOf(formData);
+  const parsed = z.enum(['approve', 'disapprove', '']).safeParse(String(formData.get('decision') ?? ''));
+  if (!guestId || !seat || !parsed.success) return { status: 'error', message: GENERIC };
+  const decision = parsed.data || null;
+  const db = await createClient();
+  const mine = (await interviewRows(db, guestId)).find((r) => r.seat === seat);
+  if (!mine) return { status: 'error', message: decision ? 'Choose the interviewer first.' : GENERIC };
+  if (decision && !mine.done_at) return { status: 'error', message: 'Press Interview Done first.' };
+  const { error } = await db
+    .from('guest_interviews')
+    .update(decision ? { decision, decided_at: new Date().toISOString(), decided_by: viewer.userId } : { decision: null, decided_at: null, decided_by: null })
+    .eq('guest_id', guestId)
+    .eq('seat', seat);
+  if (error) return { status: 'error', message: GENERIC };
+  const name = await profileName(db, mine.interviewer_id);
+  const word = decision === 'approve' ? 'Approved' : decision === 'disapprove' ? 'Disapproved' : null;
+  await log(db, guestId, viewer.userId, 'interview', `Interviewer ${seat} (${name}): ${word ? word.toLowerCase() : 'decision taken back'}`);
+  refresh();
+  return { status: 'success', message: word ? `${word} by ${name}.` : 'Decision taken back.' };
 }
 
 // --- Membership -----------------------------------------------------------------------------------------------------

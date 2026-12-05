@@ -9,6 +9,8 @@ import {
   guestStageHints,
   guestStageLabels,
   guestStepLabels,
+  interviewSeats,
+  interviewTally,
   isGuestStage,
   laterStage,
   previousStage,
@@ -26,7 +28,8 @@ describe('guest pipeline (owner, 2026-11-24)', () => {
       'Zoom Link',
       'Send Application Form',
       'Application Form Accomplished',
-      'Panel Interview',
+      // Owner, 2026-12-05: "Panel Interview" is now "Interviews".
+      'Interviews',
       'Membership Approved',
     ]);
   });
@@ -55,7 +58,7 @@ describe('guest pipeline (owner, 2026-11-24)', () => {
   });
 
   it('describes history lines', () => {
-    expect(describeGuestEvent({ kind: 'stage', detail: 'interview' })).toBe('Moved to Panel Interview');
+    expect(describeGuestEvent({ kind: 'stage', detail: 'interview' })).toBe('Moved to Interviews');
     expect(describeGuestEvent({ kind: 'status', detail: 'visited' })).toBe('Status: Visited');
     expect(describeGuestEvent({ kind: 'declined', detail: 'by phone' })).toBe('Declined: by phone');
     expect(describeGuestEvent({ kind: 'accepted', detail: null })).toBe('Accepted');
@@ -74,6 +77,7 @@ describe('guest steps (owner, 2026-11-25)', () => {
     zoomDismissed: false,
     formSentOn: null,
     interviewDone: false,
+    interviews: interviewSeats([]),
     panel: null,
     membershipDeclined: null,
     welcomeSentOn: null,
@@ -82,7 +86,7 @@ describe('guest steps (owner, 2026-11-25)', () => {
   });
 
   it('the guest list has the five steps of the board, in order', () => {
-    expect(GUEST_STEPS.map((s) => guestStepLabels[s])).toEqual(['Accept or Reject', 'Zoom Link', 'Application Form', 'Panel Interview', 'Membership Approved']);
+    expect(GUEST_STEPS.map((s) => guestStepLabels[s])).toEqual(['Accept or Reject', 'Zoom Link', 'Application Form', 'Interviews', 'Membership Approved']);
   });
 
   it('uses the owner’s wording for the first column', () => {
@@ -201,5 +205,66 @@ describe('who sent the Zoom link (owner, 2026-12-04)', () => {
   it('shows no name without an email, or when the admin account is gone', () => {
     expect(zoomLinkSender(null, [{ at: '2026-12-03T22:58:31.554Z', by: 'Laura Biche' }])).toBeNull();
     expect(zoomLinkSender(email, [{ at: '2026-12-03T22:58:31.554Z', by: null }])).toBeNull();
+  });
+});
+
+describe('interviews (owner, 2026-12-05)', () => {
+  const names = new Map([
+    ['p1', 'Laura Lead'],
+    ['p2', 'Bob Board'],
+  ]);
+  const nameOf = (id: string) => names.get(id);
+
+  it('always has three interviewer seats, empty until someone is chosen', () => {
+    expect(interviewSeats([])).toEqual([
+      { seat: 1, interviewerId: null, interviewerName: null, done: false, decision: null },
+      { seat: 2, interviewerId: null, interviewerName: null, done: false, decision: null },
+      { seat: 3, interviewerId: null, interviewerName: null, done: false, decision: null },
+    ]);
+  });
+
+  it('fills each seat with its interviewer, done mark and decision', () => {
+    const seats = interviewSeats(
+      [
+        { seat: 2, interviewer_id: 'p2', done_at: '2026-12-05T18:00:00Z', decision: 'disapprove' },
+        { seat: 1, interviewer_id: 'p1', done_at: null, decision: null },
+      ],
+      nameOf,
+    );
+    expect(seats).toEqual([
+      { seat: 1, interviewerId: 'p1', interviewerName: 'Laura Lead', done: false, decision: null },
+      { seat: 2, interviewerId: 'p2', interviewerName: 'Bob Board', done: true, decision: 'disapprove' },
+      { seat: 3, interviewerId: null, interviewerName: null, done: false, decision: null },
+    ]);
+  });
+
+  it('a decision only counts once the interview is done, and a deleted account shows as a former member', () => {
+    const seats = interviewSeats(
+      [
+        { seat: 1, interviewer_id: 'p1', done_at: null, decision: 'approve' },
+        { seat: 2, interviewer_id: 'gone', done_at: '2026-12-05T18:00:00Z', decision: 'approve' },
+        { seat: 3, interviewer_id: null, done_at: '2026-12-05T18:00:00Z', decision: 'something else' },
+      ],
+      nameOf,
+    );
+    expect(seats.map((s) => s.decision)).toEqual([null, 'approve', null]);
+    expect(seats.map((s) => s.interviewerName)).toEqual(['Laura Lead', 'Former member', 'Former member']);
+  });
+
+  it('counts the interviews done and the decisions; all done only when all three are', () => {
+    const done = '2026-12-05T18:00:00Z';
+    const two = interviewSeats([
+      { seat: 1, interviewer_id: 'p1', done_at: done, decision: 'approve' },
+      { seat: 2, interviewer_id: 'p2', done_at: done, decision: 'disapprove' },
+      { seat: 3, interviewer_id: 'p3', done_at: null, decision: null },
+    ]);
+    expect(interviewTally(two)).toEqual({ done: 2, allDone: false, approve: 1, disapprove: 1 });
+    const three = interviewSeats([
+      { seat: 1, interviewer_id: 'p1', done_at: done, decision: 'approve' },
+      { seat: 2, interviewer_id: 'p2', done_at: done, decision: 'approve' },
+      { seat: 3, interviewer_id: 'p3', done_at: done, decision: null },
+    ]);
+    expect(interviewTally(three)).toEqual({ done: 3, allDone: true, approve: 2, disapprove: 0 });
+    expect(interviewTally(interviewSeats([]))).toEqual({ done: 0, allDone: false, approve: 0, disapprove: 0 });
   });
 });

@@ -4,7 +4,17 @@ import { env } from '@/lib/env';
 import { formatShortDate, formatSlot, nowMs } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { setMemberStatus } from '../actions/admin';
-import { GUEST_STEPS, guestStepHints, guestStepLabels, isGuestStage, rankSlots, stepState, zoomLinkSender, type PanelSummary } from '@/lib/guest-pipeline';
+import {
+  GUEST_STEPS,
+  guestStepHints,
+  guestStepLabels,
+  interviewSeats,
+  isGuestStage,
+  rankSlots,
+  stepState,
+  zoomLinkSender,
+  type PanelSummary,
+} from '@/lib/guest-pipeline';
 import { ApproveApplicantButton, GuestProgress, GuestStepsProvider, StepCell, UndoStep, type GuestRow, type PanelistOption } from './GuestSteps';
 import { AddGuestForm } from './AddGuestForm';
 import { OpenApplicationOnHash } from './OpenApplicationOnHash';
@@ -108,7 +118,21 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
           guests.map((g) => g.id),
         )
     : { data: [] };
-  const panelistIds = [...new Set((panels ?? []).flatMap((p) => p.panelist_ids))];
+  // Interviews (owner, 2026-12-05): each guest's three interviewers, whether each interview is done, and the decision.
+  const { data: interviewRows } = guests.length
+    ? await supabase
+        .from('guest_interviews')
+        .select('guest_id, seat, interviewer_id, done_at, decision')
+        .in(
+          'guest_id',
+          guests.map((g) => g.id),
+        )
+    : { data: [] };
+  const interviewsByGuest = new Map<string, NonNullable<typeof interviewRows>>();
+  for (const r of interviewRows ?? []) interviewsByGuest.set(r.guest_id, [...(interviewsByGuest.get(r.guest_id) ?? []), r]);
+  const panelistIds = [
+    ...new Set([...(panels ?? []).flatMap((p) => p.panelist_ids), ...(interviewRows ?? []).flatMap((r) => (r.interviewer_id ? [r.interviewer_id] : []))]),
+  ];
   const { data: panelPeople } = panelistIds.length ? await supabase.from('profiles').select('id, first_name, last_name').in('id', panelistIds) : { data: [] };
   const personName = new Map((panelPeople ?? []).map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
   const panelByGuest = new Map<string, PanelSummary>();
@@ -156,6 +180,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       zoomDismissed: !!g.zoom_email_dismissed_at,
       formSentOn: invitedOn.get(g.id) ?? null,
       interviewDone: !!g.one_on_ones_done_at,
+      interviews: interviewSeats(interviewsByGuest.get(g.id) ?? [], (id) => personName.get(id)),
       panel: panelByGuest.get(g.id) ?? null,
       membershipDeclined: g.membership_declined_at ? { called: !!g.membership_called_at } : null,
       welcomeSentOn: memberId ? (welcomeOn.get(memberId) ?? null) : null,
@@ -167,15 +192,20 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const list = cards.slice(0, 60);
 
   const panelists: PanelistOption[] = [];
+  // Interviewer dropdowns (owner, 2026-12-05): everyone on the Management list, in the list's order.
+  const interviewers: PanelistOption[] = [];
   for (const l of leadersRes.data ?? []) {
     const p = firstOf(l.profile) as { id: string; first_name: string; last_name: string; role: string } | null;
-    if (p && p.role === 'admin' && !panelists.some((x) => x.id === p.id)) panelists.push({ id: p.id, name: `${p.first_name} ${p.last_name}`, role: l.role });
+    if (!p) continue;
+    const option = { id: p.id, name: `${p.first_name} ${p.last_name}`, role: l.role };
+    if (!interviewers.some((x) => x.id === p.id)) interviewers.push(option);
+    if (p.role === 'admin' && !panelists.some((x) => x.id === p.id)) panelists.push(option);
   }
   const nextMeeting = nextRes.data ? formatShortDate(new Date(nextRes.data.starts_at)) : null;
   const members = (membersRes.data ?? []).map((m) => ({ id: m.id, name: `${m.first_name} ${m.last_name}` }));
 
   return (
-    <GuestStepsProvider panelists={panelists} nextMeeting={nextMeeting}>
+    <GuestStepsProvider panelists={panelists} interviewers={interviewers} nextMeeting={nextMeeting}>
       <section id="guests" className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="gr-h">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="gr-h" className="font-display m-0 text-[22px] font-extrabold">
@@ -275,7 +305,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                       // The top edge of each step cell is one part of the guest's progress bar.
                       const bar = st === 'declined' ? 'border-t-red' : st === 'done' ? 'border-t-teal' : st === 'current' ? 'border-t-accent' : 'border-t-line';
                       return (
-                        <td key={s} className={`min-w-[170px] border-t-4 align-top ${bar}`}>
+                        <td key={s} className={`${s === 'panel' ? 'min-w-[230px]' : 'min-w-[170px]'} border-t-4 align-top ${bar}`}>
                           <StepCell g={g} step={s} />
                         </td>
                       );

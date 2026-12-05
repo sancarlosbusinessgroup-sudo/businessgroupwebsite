@@ -3,6 +3,8 @@ import { PASSWORD, STACK, expectAccessible, login, serviceKey, users } from './s
 
 // Guest invite requests on Admin (owner, 2026-10-24; reworked 2026-11-25): the five guest steps as columns, every email
 // confirmed in a pop-up, the panel interview scheduler, membership approval and its undo, and adding a guest by hand.
+// Owner, 2026-12-05: the fourth column is "Interviews", with three interviewers (dropdown, Interview Done, Approve or
+// Disapprove + Confirm).
 
 const BREVO = 'http://127.0.0.1:54327';
 type Sent = { subject: string; htmlContent: string; textContent: string };
@@ -56,9 +58,10 @@ test('guest row: five steps, details under the name, each email confirmed in a p
   try {
     await login(page, users.admin, undefined, '/admin/guests');
     const table = page.getByRole('table', { name: 'Guest invite requests, one column per step' });
-    for (const h of ['Guest', 'Accept or Reject', 'Zoom Link', 'Application Form', 'Panel Interview', 'Membership Approved'])
+    for (const h of ['Guest', 'Accept or Reject', 'Zoom Link', 'Application Form', 'Interviews', 'Membership Approved'])
       await expect(table.getByRole('columnheader', { name: h, exact: true })).toBeVisible();
-    for (const h of ['Email', 'Phone', 'Invited by', 'Requested']) await expect(table.getByRole('columnheader', { name: h, exact: true })).toHaveCount(0);
+    for (const h of ['Email', 'Phone', 'Invited by', 'Requested', 'Panel Interview'])
+      await expect(table.getByRole('columnheader', { name: h, exact: true })).toHaveCount(0);
     const row = table.getByRole('row').filter({ hasText: 'Paula Pipeline' });
     await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 1 of 5: Accept or Reject');
     await row.getByText('Details', { exact: true }).click();
@@ -127,7 +130,11 @@ test('guest row: five steps, details under the name, each email confirmed in a p
       await expect(page.getByRole('status').filter({ hasText: 'Panel interview started.' })).toBeVisible();
       await page.reload();
       await expect(row).toContainText('Choosing a time · 0 of 3 answered');
-      await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 4 of 5: Panel Interview');
+      await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Step 4 of 5: Interviews');
+      // The three panelists are the three interviewers.
+      await expect(row.getByLabel('Interviewer 1 for Paula Pipeline')).toHaveValue(adminId);
+      await expect(row.getByLabel('Interviewer 2 for Paula Pipeline')).toHaveValue(promoted[0]!);
+      await expect(row.getByLabel('Interviewer 3 for Paula Pipeline')).toHaveValue(promoted[1]!);
 
       // The interview page: answer as a panelist, confirm, then confirm the email.
       await row.getByRole('link', { name: /Open the scheduler for Paula Pipeline/ }).click();
@@ -150,10 +157,16 @@ test('guest row: five steps, details under the name, each email confirmed in a p
       const [iv] = await emailsTo(email, /^Your membership interview with Bay Area Referral Partners/);
       expect(iv?.textContent).toContain('Tue, Mar 2, 10:00 AM');
 
-      // Back on the list: interview done, then approve; the welcome email waits for its pop-up.
+      // Back on the list: each interviewer's interview is marked done, then the membership is approved; the welcome
+      // email waits for its pop-up.
       await page.goto('/admin/guests#guests');
-      await row.getByRole('button', { name: 'Panel interview done for Paula Pipeline' }).click();
-      await expect(row.getByText('Panel interview done')).toBeVisible();
+      await expect(row.getByText('Interviews done: 0 of 3')).toBeVisible();
+      for (const n of [1, 2, 3]) {
+        await row.getByRole('button', { name: `Interview Done (interviewer ${n} of Paula Pipeline)` }).click();
+        await expect(page.getByRole('status').filter({ hasText: n === 3 ? 'All three interviews are done.' : 'Interview done.' })).toBeVisible();
+        if (n < 3) await expect(row.getByText(`Interviews done: ${n} of 3`)).toBeVisible();
+      }
+      await expect(row.getByText('All three interviews done')).toBeVisible();
       await row.getByRole('button', { name: 'Approve membership of Paula Pipeline' }).click();
       await page.getByRole('dialog', { name: 'Send the welcome email to Paula?' }).getByRole('button', { name: 'Not now' }).click();
       await page.reload();
@@ -163,9 +176,9 @@ test('guest row: five steps, details under the name, each email confirmed in a p
       await expect(row.getByRole('progressbar', { name: 'Paula Pipeline: progress' })).toHaveAttribute('aria-valuetext', 'Member');
 
       // Undo the approval (confirmed): back to pending; approve again and send the welcome email.
-      await row.getByRole('button', { name: /^↩ Undo: back to Panel Interview/ }).click();
+      await row.getByRole('button', { name: /^↩ Undo: back to Interviews/ }).click();
       await page.getByRole('dialog', { name: 'Undo: take back Paula’s membership approval?' }).getByRole('button', { name: 'Undo approval' }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Moved back to Panel Interview.' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Moved back to Interviews.' })).toBeVisible();
       expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('pending');
       await page.reload();
       await row.getByRole('button', { name: 'Approve membership of Paula Pipeline' }).click();
@@ -181,6 +194,100 @@ test('guest row: five steps, details under the name, each email confirmed in a p
     if (userId) await fetch(`${STACK}/auth/v1/admin/users/${userId}`, { method: 'DELETE', headers: { apikey: key, Authorization: `Bearer ${key}` } });
     await rest(`guest_requests?id=eq.${g?.id}`, 'DELETE');
     await rest(`meetings?id=eq.${m?.id}`, 'DELETE');
+  }
+});
+
+// Owner, 2026-12-05: the Interviews column has three interviewers. Each has a dropdown of everyone on the Management
+// list, an Interview Done button, and Approve or Disapprove in a dropdown with a Confirm button.
+test('Interviews: three interviewers from Management, Interview Done, then Approve or Disapprove with Confirm', async ({ page }) => {
+  test.setTimeout(90_000);
+  const stamp = Date.now();
+  const name = `Ivy Interviews${stamp}`;
+  const [g] = await rest('guest_requests', 'POST', { first_name: 'Ivy', last_name: `Interviews${stamp}`, email: `interviews.${stamp}@example.org` });
+  await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { status: 'applied', pipeline_stage: 'application_done' });
+  const leaders = await rest('leadership?select=name,profile_id,sort_order,profile:profiles(first_name,last_name)&profile_id=not.is.null&order=sort_order');
+  const people = [...new Map(leaders.map((l) => [l.profile_id as string, l.profile as { first_name: string; last_name: string }])).entries()].map(
+    ([id, p]) => ({ id, name: `${p.first_name} ${p.last_name}` }),
+  );
+  expect(people.length).toBeGreaterThanOrEqual(3);
+  const [a, b, c] = people as [(typeof people)[number], (typeof people)[number], (typeof people)[number]];
+  const seats = () => rest(`guest_interviews?guest_id=eq.${g?.id}&select=seat,interviewer_id,done_at,decision&order=seat`);
+  try {
+    await login(page, users.admin, undefined, '/admin/guests#guests');
+    const row = page.getByRole('table', { name: 'Guest invite requests, one column per step' }).getByRole('row').filter({ hasText: name });
+    const said = (text: string | RegExp) => expect(page.getByRole('status').filter({ hasText: text })).toBeVisible();
+    for (const n of [1, 2, 3]) await expect(row.getByRole('group', { name: `Interviewer ${n}`, exact: true })).toBeVisible();
+    await expect(row.getByText('Interviews done: 0 of 3')).toBeVisible();
+
+    // The dropdown lists everyone on the Management list, in the list's order.
+    const pick1 = row.getByLabel(`Interviewer 1 for ${name}`);
+    await expect(pick1.getByRole('option')).toHaveText(['Choose…', ...people.map((p) => p.name)]);
+    // Nothing can be marked before an interviewer is chosen, or decided before the interview is done.
+    const done1 = row.getByRole('button', { name: `Interview Done (interviewer 1 of ${name})` });
+    const decide1 = row.getByLabel(`Approve or Disapprove, interviewer 1 of ${name}`);
+    await expect(done1).toBeDisabled();
+    await expect(decide1).toBeDisabled();
+    await expectAccessible(page);
+
+    await pick1.selectOption(a.id);
+    await said(`Interviewer 1: ${a.name}.`);
+    await expect(row.getByRole('progressbar', { name: `${name}: progress` })).toHaveAttribute('aria-valuetext', 'Step 4 of 5: Interviews');
+    // The same person cannot be chosen twice.
+    await expect(row.getByLabel(`Interviewer 2 for ${name}`).locator(`option[value="${a.id}"]`)).toBeDisabled();
+    await row.getByLabel(`Interviewer 2 for ${name}`).selectOption(b.id);
+    await said(`Interviewer 2: ${b.name}.`);
+    await row.getByLabel(`Interviewer 3 for ${name}`).selectOption(c.id);
+    await said(`Interviewer 3: ${c.name}.`);
+
+    // Interview Done, then Approve or Disapprove + Confirm.
+    await expect(decide1).toBeDisabled();
+    await done1.click();
+    await said('Interview done.');
+    await expect(row.getByText('Interviews done: 1 of 3')).toBeVisible();
+    const one = row.getByRole('group', { name: 'Interviewer 1', exact: true });
+    await expect(one).toContainText(a.name);
+    await expect(one.getByText('Interview done', { exact: true })).toBeVisible();
+    const confirm1 = one.getByRole('button', { name: /^Confirm/ });
+    await expect(confirm1).toBeDisabled();
+    await decide1.selectOption('approve');
+    expect((await seats())[0]?.decision).toBeNull();
+    await confirm1.click();
+    await said(`Approved by ${a.name}.`);
+    await expect(one.getByText('Approved', { exact: true })).toBeVisible();
+    expect((await seats())[0]).toMatchObject({ seat: 1, interviewer_id: a.id, decision: 'approve' });
+
+    // Disapprove for the second interviewer; "Change" takes a decision back, "Undo" the done mark.
+    await row.getByRole('button', { name: `Interview Done (interviewer 2 of ${name})` }).click();
+    await expect(row.getByText('Interviews done: 2 of 3')).toBeVisible();
+    const two = row.getByRole('group', { name: 'Interviewer 2', exact: true });
+    await row.getByLabel(`Approve or Disapprove, interviewer 2 of ${name}`).selectOption('disapprove');
+    await two.getByRole('button', { name: /^Confirm/ }).click();
+    await said(`Disapproved by ${b.name}.`);
+    await expect(two.getByText('Disapproved', { exact: true })).toBeVisible();
+    await two.getByRole('button', { name: /^Change/ }).click();
+    await said('Decision taken back.');
+    await expect(row.getByLabel(`Approve or Disapprove, interviewer 2 of ${name}`)).toBeEnabled();
+    await two.getByRole('button', { name: /^Undo/ }).click();
+    await said('Marked as not done yet.');
+    await expect(row.getByText('Interviews done: 1 of 3')).toBeVisible();
+    await expect(row.getByLabel(`Interviewer 2 for ${name}`)).toHaveValue(b.id);
+
+    // All three done: the guest's interviews are done.
+    expect((await rest(`guest_requests?id=eq.${g?.id}&select=one_on_ones_done_at`))[0]?.one_on_ones_done_at).toBeNull();
+    await row.getByRole('button', { name: `Interview Done (interviewer 2 of ${name})` }).click();
+    await expect(row.getByText('Interviews done: 2 of 3')).toBeVisible();
+    await row.getByRole('button', { name: `Interview Done (interviewer 3 of ${name})` }).click();
+    await said('All three interviews are done.');
+    await expect(row.getByText('All three interviews done')).toBeVisible();
+    expect((await rest(`guest_requests?id=eq.${g?.id}&select=one_on_ones_done_at`))[0]?.one_on_ones_done_at).toBeTruthy();
+    expect((await seats()).map((x) => [x.seat, x.interviewer_id, !!x.done_at, x.decision])).toEqual([
+      [1, a.id, true, 'approve'],
+      [2, b.id, true, null],
+      [3, c.id, true, null],
+    ]);
+    await expectAccessible(page);
+  } finally {
+    await rest(`guest_requests?id=eq.${g?.id}`, 'DELETE');
   }
 });
 

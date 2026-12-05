@@ -11,7 +11,8 @@ export const guestStageLabels: Record<GuestStage, string> = {
   zoom_sent: 'Zoom Link',
   send_application: 'Send Application Form',
   application_done: 'Application Form Accomplished',
-  interview: 'Panel Interview',
+  // Owner, 2026-12-05: the column is "Interviews" (three interviewers, each with their own interview).
+  interview: 'Interviews',
   approved: 'Membership Approved',
 };
 
@@ -22,8 +23,8 @@ export const guestStageHints: Record<GuestStage, string> = {
     'New requests. Check for membership rules compliance, or category conflict, then accept or decline. Accepting then asks you to confirm sending them the Zoom link for the next meeting.',
   zoom_sent: 'Accepted. Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   send_application: 'They have been to a Zoom. Send the application form when the Membership Committee agrees.',
-  application_done: 'They filled in the application. Schedule the panel interview.',
-  interview: 'Panel interview with three members of Management. Mark it done, then approve the membership.',
+  application_done: 'They filled in the application. Choose the three interviewers.',
+  interview: 'Interviews with three members of Management. Each is marked done and approved or disapproved, then approve the membership.',
   approved: 'Welcome aboard: their membership is approved.',
 };
 
@@ -77,7 +78,7 @@ export const guestStepLabels: Record<GuestStep, string> = {
   accept: 'Accept or Reject',
   zoom: 'Zoom Link',
   form: 'Application Form',
-  panel: 'Panel Interview',
+  panel: 'Interviews',
   membership: 'Membership Approved',
 };
 
@@ -94,7 +95,8 @@ export const guestStepHints: Record<GuestStep, string> = {
   accept: guestStageHints.review,
   zoom: 'Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   form: 'Send the application form when the Membership Committee agrees. It shows when the form comes back.',
-  panel: 'Schedule the panel interview with three members of Management, then mark it done.',
+  panel:
+    'Choose the three interviewers from Management. For each one, press Interview Done after their interview, then choose Approve or Disapprove and press Confirm. Schedule Panel Interview is there if the three want to meet the guest together.',
   membership: 'Approve or reject. Approving then offers the welcome email; rejecting sends no email (call them).',
 };
 
@@ -158,6 +160,53 @@ export type PanelSummary = {
   guestEmailDismissed: boolean;
 };
 
+// --- Interviews (owner, 2026-12-05) -----------------------------------------------------------------------------------
+// The Interviews column has three interviewers per guest. Each is chosen from the Management list, has an "Interview
+// Done" button, and then an Approve / Disapprove decision that is saved with a Confirm button.
+
+export const INTERVIEW_SEATS = [1, 2, 3] as const;
+export type InterviewDecision = 'approve' | 'disapprove';
+export const interviewDecisionLabels: Record<InterviewDecision, string> = { approve: 'Approved', disapprove: 'Disapproved' };
+
+export type InterviewSeat = {
+  seat: (typeof INTERVIEW_SEATS)[number];
+  interviewerId: string | null;
+  /** Null when nobody is chosen yet; "Former member" when the chosen person's account is gone. */
+  interviewerName: string | null;
+  done: boolean;
+  decision: InterviewDecision | null;
+};
+
+/** A guest's three interviewer seats, in order; seats nobody has touched yet come back empty. */
+export function interviewSeats(
+  rows: { seat: number; interviewer_id: string | null; done_at: string | null; decision: string | null }[],
+  nameOf: (profileId: string) => string | undefined = () => undefined,
+): InterviewSeat[] {
+  return INTERVIEW_SEATS.map((seat) => {
+    const r = rows.find((x) => x.seat === seat);
+    const done = !!r?.done_at;
+    return {
+      seat,
+      interviewerId: r?.interviewer_id ?? null,
+      interviewerName: r?.interviewer_id ? (nameOf(r.interviewer_id) ?? 'Former member') : done ? 'Former member' : null,
+      done,
+      // A decision only counts for an interview that is done.
+      decision: done && (r?.decision === 'approve' || r?.decision === 'disapprove') ? r.decision : null,
+    };
+  });
+}
+
+/** How the three interviews stand: how many are done, whether all are, and the decisions so far. */
+export function interviewTally(seats: InterviewSeat[]): { done: number; allDone: boolean; approve: number; disapprove: number } {
+  const done = seats.filter((s) => s.done).length;
+  return {
+    done,
+    allDone: seats.length === INTERVIEW_SEATS.length && done === seats.length,
+    approve: seats.filter((s) => s.decision === 'approve').length,
+    disapprove: seats.filter((s) => s.decision === 'disapprove').length,
+  };
+}
+
 /** What a guest's steps need to show their buttons, states and reminders. */
 export type GuestFlow = {
   name: string;
@@ -169,7 +218,10 @@ export type GuestFlow = {
   zoomSentOn: string | null;
   zoomDismissed: boolean;
   formSentOn: string | null;
+  /** All three interviews are marked done. */
   interviewDone: boolean;
+  /** The three interviewers (owner, 2026-12-05), always three seats. */
+  interviews: InterviewSeat[];
   panel: PanelSummary | null;
   membershipDeclined: { called: boolean } | null;
   welcomeSentOn: string | null;
