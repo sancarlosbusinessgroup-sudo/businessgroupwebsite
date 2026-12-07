@@ -5,6 +5,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../database.types';
 import type { GuestRef, MemberRef } from '../zoom';
+import { isSupportStaff } from '../attendance';
 import { liveSummary, type LiveSummary } from '../zoom-live';
 
 export async function loadLiveAttendance(db: SupabaseClient<Database>, meetingId: string): Promise<LiveSummary | null> {
@@ -13,7 +14,7 @@ export async function loadLiveAttendance(db: SupabaseClient<Database>, meetingId
   const since = new Date(new Date(meeting.starts_at).getTime() - 120 * 24 * 3_600_000).toISOString();
   const [eventsRes, membersRes, guestsRes, aliasRes] = await Promise.all([
     db.from('zoom_live_events').select('event, key, name, email, at').eq('meeting_id', meetingId).order('at').limit(5000),
-    db.from('profiles').select('id, first_name, last_name, member_contacts(email)').eq('status', 'approved'),
+    db.from('profiles').select('id, first_name, last_name, is_owner, show_in_directory, member_contacts(email)').eq('status', 'approved'),
     db.from('guest_requests').select('id, first_name, last_name, email').in('status', ['requested', 'visited']).gte('created_at', since),
     db.from('zoom_aliases').select('key, profile_id'),
   ]);
@@ -24,5 +25,7 @@ export async function loadLiveAttendance(db: SupabaseClient<Database>, meetingId
   });
   const guests: GuestRef[] = (guestsRes.data ?? []).map((g) => ({ id: g.id, firstName: g.first_name, lastName: g.last_name, email: g.email }));
   const aliases = new Map((aliasRes.data ?? []).map((a) => [a.key, a.profile_id]));
-  return liveSummary(eventsRes.data ?? [], meeting, members, guests, aliases);
+  // The support team is still matched (so they aren't "unknown") but not listed (owner, 2026-12-07).
+  const hidden = new Set((membersRes.data ?? []).filter(isSupportStaff).map((p) => p.id));
+  return liveSummary(eventsRes.data ?? [], meeting, members, guests, aliases, hidden);
 }

@@ -109,6 +109,8 @@ export function liveSummary(
   members: MemberRef[],
   guests: GuestRef[],
   aliases: Map<string, string>,
+  /** Members matched but not listed (the support team). */
+  hidden: Set<string> = new Set(),
 ): LiveSummary {
   type P = { key: string; name: string; email: string | null; joinedAt: string | null; leftAt: string | null; inNow: boolean };
   const people = new Map<string, P>();
@@ -153,14 +155,17 @@ export function liveSummary(
   }
 
   const sortByJoin = (a: LivePerson, b: LivePerson) => a.joinedAt.localeCompare(b.joinedAt);
-  const seen = [...byMember.values()].sort(sortByJoin);
+  const seen = [...byMember.entries()]
+    .filter(([id]) => !hidden.has(id))
+    .map(([, p]) => p)
+    .sort(sortByJoin);
   const isLate = (p: LivePerson) => lateEarly(meeting, p.joinedAt, null).late;
   return {
     events: rows.length,
     onTime: seen.filter((p) => !isLate(p)),
     late: seen.filter(isLate),
     notYet: members
-      .filter((m) => !byMember.has(m.id))
+      .filter((m) => !byMember.has(m.id) && !hidden.has(m.id))
       .map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}` }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     unknown: unknown.sort(sortByJoin),

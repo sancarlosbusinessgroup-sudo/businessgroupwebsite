@@ -4,6 +4,7 @@ import { HowThisWorks } from '@/components/HowThisWorks';
 import { EmptyState, Notice } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { absencesFor, memberSince } from '@/lib/data/attendance';
+import { isSupportStaff } from '@/lib/attendance';
 import { formatMeetingDate, formatMeetingTime } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { loadLiveAttendance } from '@/lib/data/live-attendance';
@@ -35,14 +36,16 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
       .limit(26),
     supabase
       .from('profiles')
-      .select('id, first_name, last_name, approved_at, member_since, created_at')
+      .select('id, first_name, last_name, approved_at, member_since, created_at, is_owner, show_in_directory')
       .eq('status', 'approved')
       .order('first_name')
       .order('last_name'),
   ]);
   if (meetingsRes.error || membersRes.error) throw new Error('Could not load attendance');
   const meetings = meetingsRes.data ?? [];
-  const members = membersRes.data ?? [];
+  // Everyone who can be matched to a Zoom name; the support team is left out of the list and counts.
+  const everyone = membersRes.data ?? [];
+  const members = everyone.filter((p) => !isSupportStaff(p));
   const meeting = meetings.find((x) => x.id === m) ?? meetings.find((x) => !x.cancelled_reason) ?? meetings[0];
   const absences = await absencesFor(
     supabase,
@@ -71,7 +74,7 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
     const pending = parts.filter((p) => p.resolution === 'pending');
     const zoomVisitors = parts.filter((p) => p.resolution === 'visitor');
     const invitedGuests = parts.filter((p) => p.resolution === 'guest');
-    const memberOptions = members.map((x) => ({ id: x.id, name: `${x.first_name} ${x.last_name}` }));
+    const memberOptions = everyone.map((x) => ({ id: x.id, name: `${x.first_name} ${x.last_name}` }));
     const att = new Map((attRes.data ?? []).map((a) => [a.profile_id, a]));
     const hasZoomLink = !!parseZoomMeetingId(linkRes.data?.join_url);
     const rows: AttendanceRow[] = members.map((p) => {
@@ -104,7 +107,7 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
             meetingId={meeting.id}
             initial={liveData}
             live={live}
-            members={members.map((x) => ({ id: x.id, name: `${x.first_name} ${x.last_name}` }))}
+            members={everyone.map((x) => ({ id: x.id, name: `${x.first_name} ${x.last_name}` }))}
           />
         ) : null}
         <section className="card flex flex-col gap-4 p-5" aria-labelledby="zoom-h">

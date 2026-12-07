@@ -5,6 +5,7 @@ import type { Database } from '../database.types';
 import { buildActionItems, type ActionItem } from '../admin-action-items';
 import { managementRecapsEnabled } from '../email/cron';
 import { createAdminClient } from '../supabase/admin';
+import { isSupportStaff } from '../attendance';
 import { absencesFor, memberSince } from './attendance';
 
 type Db = SupabaseClient<Database>;
@@ -37,7 +38,7 @@ export async function loadActionItems(db: Db, now = new Date()): Promise<ActionI
       .order('starts_at')
       .limit(1)
       .maybeSingle(),
-    db.from('profiles').select('id, first_name, last_name, approved_at, member_since, created_at').eq('status', 'approved'),
+    db.from('profiles').select('id, first_name, last_name, approved_at, member_since, created_at, is_owner, show_in_directory').eq('status', 'approved'),
     db.from('attendance_corrections').select('id', { count: 'exact', head: true }).eq('resolved', false),
     db.from('profiles').select('id, first_name, last_name, created_at, member_contacts(email)').eq('status', 'pending').order('created_at'),
     db
@@ -90,7 +91,7 @@ export async function loadActionItems(db: Db, now = new Date()): Promise<ActionI
   const service = createAdminClient();
   const mgmtEnabled = service ? await managementRecapsEnabled(service) : true;
 
-  const members = membersRes.data ?? [];
+  const members = (membersRes.data ?? []).filter((p) => !isSupportStaff(p));
   const absences = await absencesFor(
     db,
     members.map((p) => ({ id: p.id, since: memberSince(p) })),

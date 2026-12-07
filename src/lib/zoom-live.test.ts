@@ -132,6 +132,14 @@ describe('liveSummary', () => {
     expect(s.unknown).toEqual([]);
   });
 
+  it('leaves the support team out of every list but still matches them (owner, 2026-12-07)', () => {
+    const s = liveSummary([ev('joined', 'Daniel Cho', '8:40')], meeting, members, guests, new Map(), new Set(['d']));
+    expect(s.late).toEqual([]);
+    expect(s.onTime).toEqual([]);
+    expect(s.unknown).toEqual([]);
+    expect(s.notYet.map((m) => m.id)).not.toContain('d');
+  });
+
   it('shows who has left', () => {
     const s = liveSummary([ev('joined', 'Daniel Cho', '8:20'), ev('left', 'Daniel Cho', '9:05')], meeting, members, guests, new Map());
     expect(s.onTime[0]).toMatchObject({ inNow: false, leftAt: at('9:05') });

@@ -1,4 +1,14 @@
 type Status = 'present' | 'excused' | 'absent';
+
+/**
+ * The support team (Cedrick, Shermaine, Rachanee): Super Admins hidden from the directory. They aren't BARP members,
+ * so they are left out of the attendance list, counts and absence alerts (owner, 2026-12-07). Vivienne is a Super
+ * Admin too but is in the directory, so she still counts.
+ */
+export function isSupportStaff(p: { is_owner?: boolean | null; show_in_directory?: boolean | null }) {
+  return !!p.is_owner && p.show_in_directory === false;
+}
+
 type Meeting = { id: string; starts_at: string; cancelled_reason?: string | null };
 type Row = { meeting_id: string; status: Status; checked_in_at: string | null; method: string };
 

@@ -2,6 +2,7 @@
 // admin preview (/admin/management-recap), so the preview shows exactly what the Management Team is sent.
 import 'server-only';
 
+import { isSupportStaff } from '../attendance';
 import { absencesFor, memberSince } from '../data/attendance';
 import { formatMeetingDate, formatMeetingTime } from '../dates';
 import { attendanceFlags } from '../zoom';
@@ -35,7 +36,7 @@ export async function managementRecapFor(db: Db, m: MgmtMeeting, now: Date): Pro
     db.from('attendance').select('profile_id, status, substitute, zoom, joined_at, left_at, left_early').eq('meeting_id', m.id),
     db
       .from('profiles')
-      .select('id, first_name, last_name, approved_at, member_since, created_at')
+      .select('id, first_name, last_name, approved_at, member_since, created_at, is_owner, show_in_directory')
       .eq('status', 'approved')
       .order('first_name')
       .order('last_name'),
@@ -74,7 +75,8 @@ export async function managementRecapFor(db: Db, m: MgmtMeeting, now: Date): Pro
   ]);
 
   // Members who joined after this meeting don't count for it.
-  const members = (membersRes.data ?? []).filter((p) => new Date(memberSince(p)).getTime() <= new Date(m.ends_at).getTime());
+  // The support team isn't counted (owner, 2026-12-07).
+  const members = (membersRes.data ?? []).filter((p) => !isSupportStaff(p) && new Date(memberSince(p)).getTime() <= new Date(m.ends_at).getTime());
   const taken = impRes.data?.status === 'done' ? { source: impRes.data.source } : null;
   const att = new Map((attRes.data ?? []).map((a) => [a.profile_id, a]));
   const present: string[] = [];

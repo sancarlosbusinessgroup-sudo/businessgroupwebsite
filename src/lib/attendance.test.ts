@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attendanceHistory } from './attendance';
+import { attendanceHistory, isSupportStaff } from './attendance';
 
 const meetings = [
   { id: 'm1', starts_at: '2026-10-12T15:15:00Z' },
@@ -42,4 +42,10 @@ describe('attendanceHistory', () => {
     ];
     expect(attendanceHistory(meetings, rows).streak).toBe(2);
   });
+});
+
+it('isSupportStaff: Super Admins hidden from the directory (owner, 2026-12-07)', () => {
+  expect(isSupportStaff({ is_owner: true, show_in_directory: false })).toBe(true);
+  expect(isSupportStaff({ is_owner: true, show_in_directory: true })).toBe(false);
+  expect(isSupportStaff({ is_owner: false, show_in_directory: false })).toBe(false);
 });
