@@ -29,7 +29,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
   const since = new Date(Math.max(Date.parse(me.approved_at ?? me.created_at), nowMs() - 365 * 86400000)).toISOString();
 
-  const [upcoming, rsvpRes, pastRes, attRes, spokeRes, endsRes] = await Promise.all([
+  const [upcoming, rsvpRes, pastRes, attRes, spokeRes, endsRes, lastHeldRes] = await Promise.all([
     getUpcomingMeetings(80),
     supabase.from('rsvps').select('meeting_id, attending').eq('profile_id', me.id),
     supabase
@@ -54,6 +54,17 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
       .limit(1),
     // When each meeting really ended (leaving early is measured against it, owner 2026-11-24).
     supabase.from('attendance_imports').select('meeting_id, ended_at').gte('imported_at', since),
+    // The last meeting that was held, for "Last meeting's slides" (owner, 2026-12-07).
+    supabase
+      .from('meetings')
+      .select('slug, starts_at')
+      .eq('category', 'Networking')
+      .is('cancelled_reason', null)
+      .eq('hidden', false)
+      .lt('ends_at', new Date().toISOString())
+      .order('starts_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   if (pastRes.error || attRes.error || rsvpRes.error) throw new Error('Could not load your meetings');
 
@@ -64,6 +75,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   const lastSpoke = spokeRes.data?.[0];
   const detail = new Map((attRes.data ?? []).map((a) => [a.meeting_id, a]));
   const endedAt = new Map((endsRes.data ?? []).map((r) => [r.meeting_id, r.ended_at]));
+  const lastHeld = lastHeldRes.data;
   const missed = (await absencesFor(supabase, [{ id: me.id, since: memberSince(me) }])).get(me.id);
   const now = new Date();
 
@@ -281,6 +293,29 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           />
         </div>
 
+        {/* Meeting slides button with a short description (owner, 2026-12-07). */}
+        <section className="card flex flex-wrap items-center justify-between gap-4 p-[22px]" aria-labelledby="slides-h">
+          <div className="min-w-0 flex-[1_1_320px]">
+            <h2 id="slides-h" className="font-display m-0 text-[22px] font-extrabold">
+              Meeting slides
+            </h2>
+            <p className="text-ink-muted m-0 mt-1 text-[15px]">
+              Want to review the meeting slides? Open the deck to see the agenda, who is presenting and their materials, and the latest stats and leaderboards,
+              or look back at the slides from the last meeting. Move between slides with the arrow keys or the Previous and Next buttons.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link className="btn btn-primary btn-sm" href="/present/next">
+              View the meeting slides
+            </Link>
+            {lastHeld ? (
+              <Link className="btn btn-outline btn-sm" href={`/present/${lastHeld.slug}`}>
+                Last meeting&apos;s slides ({formatShortDate(new Date(lastHeld.starts_at)).replace(/, \d{4}$/, '')})
+              </Link>
+            ) : null}
+          </div>
+        </section>
+
         <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="up-h">
           <h2 id="up-h" className="font-display m-0 text-[22px] font-extrabold">
             Upcoming meetings
@@ -313,9 +348,6 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
               </div>
             </details>
           ) : null}
-          <p className="text-ink-muted m-0 text-sm">
-            Meeting slides: <Link href="/present/next">open the slides for the next meeting</Link>.
-          </p>
         </section>
 
         <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="hist-h">
