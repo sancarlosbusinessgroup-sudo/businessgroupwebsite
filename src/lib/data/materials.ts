@@ -84,7 +84,7 @@ export async function loadMaterials(): Promise<MaterialsReport> {
 }
 
 export type UploadSlot = { slot: 'education' | 'presentation'; presenter: string | null; topic: string | null };
-export type UploadMeeting = { id: string; slug: string; startsAt: string; upcoming: boolean; slots: UploadSlot[] };
+export type UploadMeeting = { id: string; slug: string; startsAt: string; upcoming: boolean; education_minutes: number; slots: UploadSlot[] };
 
 /** How far back and ahead the Super Admins' "Upload for a presenter" list reaches (owner, 2026-12-04). */
 export const UPLOAD_DAYS_BACK = 30;
@@ -99,7 +99,7 @@ export async function loadUploadMeetings(now = Date.now()): Promise<UploadMeetin
   if (!db) return [];
   const { data } = await db
     .from('meetings')
-    .select('id, slug, starts_at, ends_at, meeting_speakers(slot, display_name, topic)')
+    .select('id, slug, starts_at, ends_at, education_minutes, meeting_speakers(slot, display_name, topic)')
     .eq('category', 'Networking')
     .is('cancelled_reason', null)
     .eq('hidden', false)
@@ -111,6 +111,7 @@ export async function loadUploadMeetings(now = Date.now()): Promise<UploadMeetin
     slug: m.slug,
     startsAt: m.starts_at,
     upcoming: Date.parse(m.ends_at) > now,
+    education_minutes: m.education_minutes,
     slots: (['education', 'presentation'] as const).map((slot) => {
       const s = (m.meeting_speakers ?? []).find((x) => x.slot === slot);
       return { slot, presenter: s?.display_name ?? null, topic: s?.topic ?? null };

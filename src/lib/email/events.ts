@@ -36,36 +36,38 @@ export async function onMemberStatus(profileId: string, status: string): Promise
   }
 }
 
-async function meetingWhen(meetingId: string): Promise<string | null> {
+async function meetingWhen(meetingId: string): Promise<{ when: string; educationMinutes: number } | null> {
   const db = createAdminClient();
   if (!db) return null;
-  const { data: m } = await db.from('meetings').select('starts_at').eq('id', meetingId).maybeSingle();
+  const { data: m } = await db.from('meetings').select('starts_at, education_minutes').eq('id', meetingId).maybeSingle();
   if (!m) return null;
   const d = new Date(m.starts_at);
-  return `${formatMeetingDate(d)} at ${formatMeetingTime(d)}`;
+  return { when: `${formatMeetingDate(d)} at ${formatMeetingTime(d)}`, educationMinutes: m.education_minutes };
 }
 
 /** An admin assigned a presentation slot to a member (owner, 2026-10-27): the member is told. */
 export async function onSlotAssigned(meetingId: string, slot: 'education' | 'presentation', profileId: string, topic: string | null): Promise<void> {
-  const when = await meetingWhen(meetingId);
-  if (!when) return;
+  const m = await meetingWhen(meetingId);
+  if (!m) return;
+  const { when, educationMinutes } = m;
   await notifyMembers([profileId], {
     kind: 'slot_assigned',
     dedupeKey: `${meetingId}:${slot}:${profileId}:${Date.now()}`,
     pref: null,
-    build: (r) => T.slotAssignedEmail({ siteUrl: siteUrl(), firstName: r.firstName, slot, when, topic }),
+    build: (r) => T.slotAssignedEmail({ siteUrl: siteUrl(), firstName: r.firstName, slot, when, topic, educationMinutes }),
   });
 }
 
 /** An admin revoked a member's presentation slot (owner, 2026-10-27): the member is told. */
 export async function onSlotRevoked(meetingId: string, slot: 'education' | 'presentation', profileId: string): Promise<void> {
-  const when = await meetingWhen(meetingId);
-  if (!when) return;
+  const m = await meetingWhen(meetingId);
+  if (!m) return;
+  const { when, educationMinutes } = m;
   await notifyMembers([profileId], {
     kind: 'slot_revoked',
     dedupeKey: `${meetingId}:${slot}:${profileId}:${Date.now()}`,
     pref: null,
-    build: (r) => T.slotRevokedEmail({ siteUrl: siteUrl(), firstName: r.firstName, slot, when }),
+    build: (r) => T.slotRevokedEmail({ siteUrl: siteUrl(), firstName: r.firstName, slot, when, educationMinutes }),
   });
 }
 
@@ -522,7 +524,7 @@ export async function onPresenterMaterial(o: {
   const db = createAdminClient();
   if (!db) return;
   const [{ data: m }, people, admins] = await Promise.all([
-    db.from('meetings').select('slug, starts_at').eq('id', o.meetingId).maybeSingle(),
+    db.from('meetings').select('slug, starts_at, education_minutes').eq('id', o.meetingId).maybeSingle(),
     loadRecipients([o.profileId]),
     loadAdmins(),
   ]);
@@ -545,6 +547,7 @@ export async function onPresenterMaterial(o: {
         what: o.what,
         title: o.title,
         setupUrl: `${siteUrl()}/present/${m.slug}/setup`,
+        educationMinutes: m.education_minutes,
       }),
     });
   }

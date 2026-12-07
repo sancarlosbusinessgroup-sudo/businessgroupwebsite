@@ -33,6 +33,8 @@ export type CalendarItem = {
   hostLabel: string | null;
   posterName: string | null;
   speakers: Speaker[];
+  /** Length of the first speaker slot: 10 when it is a business presentation instead of the educator talk (owner, 2026-12-07). */
+  education_minutes: number;
   tags: string[];
   organizerId: string | null;
   /** Member events: who can see it (owner, 2026-10-31). Group meetings are always public. */
@@ -80,6 +82,7 @@ export function fromMeeting(m: MeetingWithSpeakers): CalendarItem {
     hostLabel: null,
     posterName: null,
     speakers: m.meeting_speakers,
+    education_minutes: m.education_minutes ?? 5,
     tags: m.tags,
     organizerId: m.organizer_id,
     visibility: 'public',
@@ -116,6 +119,7 @@ export function fromMemberEvent(e: HostedEvent): CalendarItem {
     hostLabel: e.host_label,
     posterName: e.host ? `${e.host.first_name} ${e.host.last_name}` : null,
     speakers: [],
+    education_minutes: 5,
     tags: [],
     organizerId: null,
     visibility: e.visibility === 'members' ? 'members' : 'public',

@@ -41,10 +41,11 @@ export type ChampionInput = {
   /** Attendance rows for those meetings. */
   attendance: { profile_id: string; status: string; substitute: boolean }[];
   /**
-   * Presentations (5- or 10-minute) given at meetings in the period. `slot`: 'education' = 5-minute, 'presentation' = 10-minute.
+   * Presentations (5- or 10-minute) given at meetings in the period. `slot`: 'education' = 5-minute, 'presentation' = 10-minute;
+   * `minutes`: 10 when the first slot was a 10-minute business presentation at that meeting (owner, 2026-12-07).
    * `month` ("2027-01"): the meeting's month, so lifetime totals only give presentation points from CHAMPION_2027_FROM.
    */
-  presentations: { profile_id: string | null; slot?: string | null; month?: string }[];
+  presentations: { profile_id: string | null; slot?: string | null; minutes?: number; month?: string }[];
   /** "2026-10": the month being scored. Presentation and perfect-attendance points apply from CHAMPION_2027_FROM. */
   month?: string;
   /**
@@ -156,7 +157,7 @@ export function scoreChampion(input: ChampionInput): ChampionRow[] {
     if (!row) continue;
     row.presentations++;
     const scored = p.month ? p.month >= CHAMPION_2027_FROM : newRules;
-    if (scored) row.presentationPoints += p.slot === 'presentation' ? P27.tenMinute : P27.fiveMinute;
+    if (scored) row.presentationPoints += p.minutes === 10 || p.slot === 'presentation' ? P27.tenMinute : P27.fiveMinute;
   }
   const bonus = newRules && input.perfectAttendanceBonus !== false;
 

@@ -13,7 +13,7 @@ export type Db = NonNullable<ReturnType<typeof createAdminClient>>;
 export type RecapContent = Omit<Parameters<typeof T.meetingRecapEmail>[0], 'siteUrl' | 'firstName'>;
 
 type Speaker = { slot: string; display_name: string; business: string | null; topic: string | null; topic_description: string | null };
-export type EndedMeeting = { id: string; slug: string; title: string; starts_at?: string; meeting_speakers: Speaker[] | null };
+export type EndedMeeting = { id: string; slug: string; title: string; starts_at?: string; education_minutes?: number; meeting_speakers: Speaker[] | null };
 
 const DAY = 86_400_000;
 
@@ -31,7 +31,7 @@ export async function recapShared(db: Db, now: Date) {
       .limit(3),
     db
       .from('meetings')
-      .select('starts_at, is_online, location, meeting_speakers(slot, display_name, business)')
+      .select('starts_at, is_online, location, education_minutes, meeting_speakers(slot, display_name, business)')
       .eq('category', 'Networking')
       .is('cancelled_reason', null)
       .gt('starts_at', nowIso)
@@ -56,6 +56,7 @@ export async function recapShared(db: Db, now: Date) {
         location: next.is_online || !next.location ? zoom : next.location,
         five: nextBy('education'),
         ten: nextBy('presentation'),
+        educationMinutes: next.education_minutes,
       }
     : null;
   return { events: recapEvents, next: nextInfo };
@@ -67,7 +68,7 @@ export type RecapShared = Awaited<ReturnType<typeof recapShared>>;
 export async function latestEndedMeeting(db: Db, now: Date): Promise<EndedMeeting | null> {
   const { data } = await db
     .from('meetings')
-    .select('id, slug, title, starts_at, meeting_speakers(slot, display_name, business, topic, topic_description)')
+    .select('id, slug, title, starts_at, education_minutes, meeting_speakers(slot, display_name, business, topic, topic_description)')
     .eq('category', 'Networking')
     .is('cancelled_reason', null)
     .lte('ends_at', now.toISOString())
@@ -146,6 +147,7 @@ export async function recapForMeeting(db: Db, m: EndedMeeting, shared: RecapShar
     inviters,
     five,
     ten,
+    educationMinutes: m.education_minutes,
     events: shared.events,
     next: shared.next,
   };

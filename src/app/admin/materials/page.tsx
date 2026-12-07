@@ -5,7 +5,7 @@ import { HowThisWorks } from '@/components/HowThisWorks';
 import { EmptyState } from '@/components/ui';
 import { UploadPresentationDialog } from '@/app/meetings/UploadPresentationDialog';
 import { isSuperAdmin, requireAdmin } from '@/lib/auth';
-import { slotShort } from '@/lib/content';
+import { slotShortFor, slotTitleFor } from '@/lib/content';
 import { formatMeetingDate, formatShortDate } from '@/lib/dates';
 import { loadMaterials, loadUploadMeetings, type Material } from '@/lib/data/materials';
 import { getPresentationMaterials } from '@/lib/data/presentation-materials';
@@ -76,12 +76,20 @@ export default async function AdminMaterialsPage() {
                           const items = slotMaterials.filter((x) => x.meetingId === m.id && x.afterSlide === afterOf[s.slot]);
                           return (
                             <li key={s.slot}>
-                              {slotShort[s.slot]}: {s.presenter ?? <span className="text-ink-muted">open</span>}
+                              {slotShortFor(s.slot, m)}: {s.presenter ?? <span className="text-ink-muted">open</span>}
                               {s.topic ? <em> · “{s.topic}”</em> : null}
                               {s.presenter ? (
                                 <>
                                   {' · '}
-                                  <UploadPresentationDialog mode="admin" meetingId={m.id} slot={s.slot} when={when} presenter={s.presenter} items={items} />
+                                  <UploadPresentationDialog
+                                    mode="admin"
+                                    meetingId={m.id}
+                                    slot={s.slot}
+                                    title={slotTitleFor(s.slot, m)}
+                                    when={when}
+                                    presenter={s.presenter}
+                                    items={items}
+                                  />
                                 </>
                               ) : null}
                             </li>

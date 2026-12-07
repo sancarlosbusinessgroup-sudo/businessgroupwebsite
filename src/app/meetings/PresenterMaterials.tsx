@@ -16,6 +16,7 @@ export type MyMaterial = MediaRow & { mine: boolean };
 export function PresenterMaterials({
   meetingId,
   slot,
+  short,
   userId,
   when,
   items,
@@ -24,6 +25,8 @@ export function PresenterMaterials({
 }: {
   meetingId: string;
   slot: 'education' | 'presentation';
+  /** "5-minute" / "10-minute" (the first slot can be 10 minutes, owner 2026-12-07). */
+  short?: string;
   userId: string;
   when: string;
   items: MyMaterial[];
@@ -34,7 +37,7 @@ export function PresenterMaterials({
 }) {
   const [toggled, setOpen] = useState(defaultOpen);
   const open = embedded || toggled;
-  const name = `my ${slotShort[slot]} presentation on ${when}`;
+  const name = `my ${short ?? slotShort[slot]} presentation on ${when}`;
   const presenter = { userId, slot };
   return (
     <section className="bg-canvas flex basis-full flex-col gap-3 rounded-xl p-3" aria-label={`Slides for ${name}`}>

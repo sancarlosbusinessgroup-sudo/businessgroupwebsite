@@ -14,6 +14,8 @@ export function UploadPresentationDialog(
   props: {
     meetingId: string;
     slot: 'education' | 'presentation';
+    /** The slot's title for this meeting (the first slot can be a 10-minute business presentation, owner 2026-12-07). */
+    title?: string;
     when: string;
     presenter: string;
   } & ({ mode: 'presenter'; userId: string; items: MyMaterial[] } | { mode: 'admin'; items: MediaRow[] }),
@@ -22,6 +24,8 @@ export function UploadPresentationDialog(
   const [open, setOpen] = useState(false);
   const titleId = `upload-${props.meetingId}-${props.slot}`;
   const count = props.items.length;
+  const slotTitle = props.title ?? slotTitles[props.slot];
+  const short = slotTitle.startsWith('10') ? '10-minute' : '5-minute';
 
   useEffect(() => {
     const d = ref.current;
@@ -41,7 +45,7 @@ export function UploadPresentationDialog(
         Upload presentation
         <span className="sr-only">
           {' '}
-          for the {slotTitles[props.slot]} on {props.when}
+          for the {slotTitle} on {props.when}
         </span>
         {count ? <span className="text-ink-muted font-normal no-underline"> ({count} added)</span> : null}
       </button>
@@ -61,7 +65,7 @@ export function UploadPresentationDialog(
                 Upload presentation
               </h2>
               <p className="text-ink-soft m-0">
-                {slotTitles[props.slot]} · {props.when} · {props.presenter}
+                {slotTitle} · {props.when} · {props.presenter}
               </p>
               <p className="text-ink-muted m-0 text-sm">
                 A PDF, PowerPoint, image, YouTube video or website. It shows as an “Open in a new tab” button on the presentation slide.
@@ -73,11 +77,20 @@ export function UploadPresentationDialog(
           </div>
           {open ? (
             props.mode === 'presenter' ? (
-              <PresenterMaterials meetingId={props.meetingId} slot={props.slot} userId={props.userId} when={props.when} items={props.items} embedded />
+              <PresenterMaterials
+                meetingId={props.meetingId}
+                slot={props.slot}
+                short={short}
+                userId={props.userId}
+                when={props.when}
+                items={props.items}
+                embedded
+              />
             ) : (
               <SlotMaterials
                 meetingId={props.meetingId}
                 slot={props.slot === 'education' ? 'five_minute' : 'ten_minute'}
+                name={props.title ? `${short} presentation` : undefined}
                 options={[]}
                 media={props.items}
                 compact

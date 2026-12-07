@@ -16,7 +16,7 @@ import { SpeakerTopicForm } from './SpeakerTopicForm';
 import { PresenterMaterials, type MyMaterial } from './PresenterMaterials';
 import { UploadPresentationDialog } from './UploadPresentationDialog';
 import { getPresentationMaterials } from '@/lib/data/presentation-materials';
-import { slotDescriptions, slotShort, slotTitles } from '@/lib/content';
+import { slotDescriptions, slotShortFor, slotTitleFor, slotTitles } from '@/lib/content';
 import { CorrectionForm } from './CorrectionForm';
 import { RsvpSelect } from './RsvpSelect';
 
@@ -47,7 +47,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
       .eq('profile_id', me.id),
     supabase
       .from('meeting_speakers')
-      .select('slot, meetings!inner(starts_at)')
+      .select('slot, meetings!inner(starts_at, education_minutes)')
       .eq('profile_id', me.id)
       .lt('meetings.starts_at', new Date().toISOString())
       .order('created_at', { ascending: false })
@@ -128,15 +128,17 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           {m.category === 'Networking' && !cancelled ? (
             <ul className="text-ink-soft m-0 mt-1 list-none p-0 text-sm">
               {[
-                { k: '5-minute', slot: 'education' as const, s: edu },
-                { k: '10-minute', slot: 'presentation' as const, s: main },
-              ].map(({ k, slot, s }) => {
+                { slot: 'education' as const, s: edu },
+                { slot: 'presentation' as const, s: main },
+              ].map(({ slot, s }) => {
+                // Speaker 1 can be a 10-minute business presentation at some meetings (owner, 2026-12-07).
+                const k = slotShortFor(slot, m);
                 // "Upload presentation" pop-up beside the presenter (owner, 2026-11-24): their own slot, or any slot for admins.
                 const mine = !!s && s.profile_id === me.id;
                 const upcomingSlot = start.getTime() > now.getTime();
                 const when = formatMeetingDate(start);
                 return (
-                  <li key={k}>
+                  <li key={slot}>
                     {k}: {s ? s.display_name : 'open'}
                     {s?.topic ? <em> · “{s.topic}”</em> : null}
                     {s && upcomingSlot && (mine || isAdmin) ? (
@@ -147,6 +149,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                             mode="presenter"
                             meetingId={m.id}
                             slot={slot}
+                            title={slotTitleFor(slot, m)}
                             when={when}
                             presenter={s.display_name}
                             userId={me.id}
@@ -157,6 +160,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                             mode="admin"
                             meetingId={m.id}
                             slot={slot}
+                            title={slotTitleFor(slot, m)}
                             when={when}
                             presenter={s.display_name}
                             items={adminMaterialsFor(m.id, slot)}
@@ -181,7 +185,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                       <input type="hidden" name="meetingId" value={m.id} />
                       <input type="hidden" name="slot" value={slot} />
                       <button type="submit" className="btn btn-outline btn-sm">
-                        Release my {slotShort[slot]} slot
+                        Release my {slotShortFor(slot, m)} slot
                       </button>
                     </form>
                   );
@@ -200,7 +204,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
         {m.category === 'Networking' && !cancelled && start.getTime() > now.getTime()
           ? (['education', 'presentation'] as const)
               .filter((slot) => !speakerFor(m, slot))
-              .map((slot) => <ClaimSlotForm key={slot} meetingId={m.id} slot={slot} when={formatMeetingDate(start)} />)
+              .map((slot) => <ClaimSlotForm key={slot} meetingId={m.id} slot={slot} short={slotShortFor(slot, m)} when={formatMeetingDate(start)} />)
           : null}
         {m.category === 'Networking' && !cancelled && start.getTime() > now.getTime()
           ? (['education', 'presentation'] as const)
@@ -211,6 +215,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                   key={`topic-${slot}`}
                   meetingId={m.id}
                   slot={slot}
+                  short={slotShortFor(slot, m)}
                   when={formatMeetingDate(start)}
                   topic={s?.topic ?? null}
                   description={s?.topic_description ?? null}
@@ -219,6 +224,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                   key={`slides-${slot}`}
                   meetingId={m.id}
                   slot={slot}
+                  short={slotShortFor(slot, m)}
                   userId={me.id}
                   when={formatMeetingDate(start)}
                   items={materialsFor(m.id, slot)}
@@ -277,7 +283,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           <StatTile
             label="Last spoke"
             value={lastSpoke ? formatShortDate(new Date((lastSpoke.meetings as { starts_at: string }).starts_at)).replace(/, \d{4}$/, '') : '—'}
-            sub={lastSpoke ? `${slotShort[lastSpoke.slot]} presentation` : 'Claim a slot below'}
+            sub={lastSpoke ? `${slotShortFor(lastSpoke.slot, lastSpoke.meetings as { education_minutes: number })} presentation` : 'Claim a slot below'}
           />
         </div>
 

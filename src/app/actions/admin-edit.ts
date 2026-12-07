@@ -342,6 +342,25 @@ export async function adminAssignSlot(_prev: ActionState, formData: FormData): P
   return { status: 'success', message: `Assigned to ${member.first_name} ${member.last_name}.` };
 }
 
+/**
+ * Admin → Meetings → a meeting: the first slot is a 5-minute member education talk or, at some meetings, a 10-minute
+ * business presentation (the 2027 schedule's "10-min business | special", owner 2026-12-07). The length stays with the
+ * meeting when the slot is reassigned. No email is sent.
+ */
+export async function adminSetEducationMinutes(formData: FormData): Promise<void> {
+  const meetingId = uuid.safeParse(formData.get('meetingId'));
+  const minutes = z.enum(['5', '10']).safeParse(formData.get('minutes'));
+  if (!meetingId.success || !minutes.success) return;
+  const { supabase, isAdmin } = await admin();
+  if (!isAdmin) return;
+  await supabase
+    .from('meetings')
+    .update({ education_minutes: Number(minutes.data) })
+    .eq('id', meetingId.data);
+  for (const p of [...meetingPaths, `/admin/meetings/${meetingId.data}`]) revalidatePath(p);
+  await bustPublic('meetings');
+}
+
 /** Edit the topic shown on the slides for a slot. */
 export async function adminSetSlotTopic(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formToObject(formData);

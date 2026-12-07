@@ -12,7 +12,7 @@ import { Avatar, PageHero } from '@/components/ui';
 import { getViewer, isAdmin, isApproved } from '@/lib/auth';
 import { JsonLd, eventJsonLd } from '@/components/site/JsonLd';
 import { env } from '@/lib/env';
-import { site, slotDescriptions, slotTitles } from '@/lib/content';
+import { site, slotDescriptionFor, slotTitleFor } from '@/lib/content';
 import { getCalendarItemBySlug, getSeriesDates, listPathFor } from '@/lib/data/events';
 import { formatMeetingDate, formatMeetingTime, nowMs } from '@/lib/dates';
 import { mediaUrl } from '@/lib/env';
@@ -157,8 +157,8 @@ export default async function EventDetail({ params }: Props) {
                   const s = speakerFor(m, slot);
                   return (
                     <li key={slot} className="card flex flex-col gap-2 p-4">
-                      <div className="text-teal-text text-[13px] font-bold tracking-[0.08em] uppercase">{slotTitles[slot]}</div>
-                      <p className="text-ink-soft m-0 text-[15px]">{slotDescriptions[slot]}</p>
+                      <div className="text-teal-text text-[13px] font-bold tracking-[0.08em] uppercase">{slotTitleFor(slot, m)}</div>
+                      <p className="text-ink-soft m-0 text-[15px]">{slotDescriptionFor(slot, m)}</p>
                       {s ? (
                         <div className="flex items-center gap-3">
                           <Avatar name={s.display_name} size={44} index={i} photo={mediaUrl('profile-media', s.profile?.avatar_path)} />

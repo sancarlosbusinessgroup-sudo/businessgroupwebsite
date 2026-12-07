@@ -1289,6 +1289,7 @@ export type Database = {
           category: string;
           created_at: string;
           description: string | null;
+          education_minutes: number;
           ends_at: string;
           id: string;
           is_online: boolean;
@@ -1305,6 +1306,7 @@ export type Database = {
           category?: string;
           created_at?: string;
           description?: string | null;
+          education_minutes?: number;
           ends_at: string;
           id?: string;
           is_online?: boolean;
@@ -1321,6 +1323,7 @@ export type Database = {
           category?: string;
           created_at?: string;
           description?: string | null;
+          education_minutes?: number;
           ends_at?: string;
           id?: string;
           is_online?: boolean;

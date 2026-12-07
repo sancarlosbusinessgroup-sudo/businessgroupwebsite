@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { PresenterMaterials } from '@/app/meetings/PresenterMaterials';
 import { SpeakerTopicForm } from '@/app/meetings/SpeakerTopicForm';
 import { EmptyState } from '@/components/ui';
-import { slotTitles } from '@/lib/content';
+import { slotShortFor, slotTitleFor } from '@/lib/content';
 import { formatMeetingDate, formatMeetingTime } from '@/lib/dates';
 import { getPresentationMaterials } from '@/lib/data/presentation-materials';
 import { createClient } from '@/lib/supabase/server';
@@ -18,14 +18,18 @@ export async function MyPresentations({ userId }: { userId: string }) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('meeting_speakers')
-    .select('slot, topic, topic_description, meeting:meetings!inner(id, title, starts_at, category, cancelled_reason)')
+    .select('slot, topic, topic_description, meeting:meetings!inner(id, title, starts_at, category, cancelled_reason, education_minutes)')
     .eq('profile_id', userId)
     .in('slot', ['education', 'presentation'])
     .gt('meetings.starts_at', new Date().toISOString())
     .is('meetings.cancelled_reason', null);
   if (error) throw new Error('Could not load your presentations');
   const mine = (data ?? [])
-    .map((s) => ({ ...s, slot: s.slot as 'education' | 'presentation', meeting: s.meeting as unknown as { id: string; title: string; starts_at: string } }))
+    .map((s) => ({
+      ...s,
+      slot: s.slot as 'education' | 'presentation',
+      meeting: s.meeting as unknown as { id: string; title: string; starts_at: string; education_minutes: number },
+    }))
     .sort((a, b) => a.meeting.starts_at.localeCompare(b.meeting.starts_at));
   const materials = await getPresentationMaterials(
     supabase,
@@ -54,18 +58,26 @@ export async function MyPresentations({ userId }: { userId: string }) {
             const start = new Date(s.meeting.starts_at);
             const when = formatMeetingDate(start);
             return (
-              <li key={`${s.meeting.id}-${s.slot}`} className="card flex flex-wrap gap-3 p-5" aria-label={`${slotTitles[s.slot]} on ${when}`}>
+              <li key={`${s.meeting.id}-${s.slot}`} className="card flex flex-wrap gap-3 p-5" aria-label={`${slotTitleFor(s.slot, s.meeting)} on ${when}`}>
                 <div className="basis-full">
-                  <p className="text-teal-text m-0 text-sm font-bold tracking-wide uppercase">{slotTitles[s.slot]}</p>
+                  <p className="text-teal-text m-0 text-sm font-bold tracking-wide uppercase">{slotTitleFor(s.slot, s.meeting)}</p>
                   <h3 className="font-display m-0 text-xl font-extrabold">
                     {when}, {formatMeetingTime(start)} PT
                   </h3>
                   <p className="text-ink-muted m-0 text-sm">{s.meeting.title}</p>
                 </div>
-                <SpeakerTopicForm meetingId={s.meeting.id} slot={s.slot} when={when} topic={s.topic} description={s.topic_description} />
+                <SpeakerTopicForm
+                  meetingId={s.meeting.id}
+                  slot={s.slot}
+                  short={slotShortFor(s.slot, s.meeting)}
+                  when={when}
+                  topic={s.topic}
+                  description={s.topic_description}
+                />
                 <PresenterMaterials
                   meetingId={s.meeting.id}
                   slot={s.slot}
+                  short={slotShortFor(s.slot, s.meeting)}
                   userId={userId}
                   when={when}
                   defaultOpen

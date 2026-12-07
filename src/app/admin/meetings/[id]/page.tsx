@@ -6,10 +6,10 @@ import { HowThisWorks } from '@/components/HowThisWorks';
 import { ConfirmDelete } from '@/components/ConfirmDelete';
 import { EmptyState, Notice, Pill } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
-import { slotDescriptions, slotTitles } from '@/lib/content';
+import { slotDescriptionFor, slotLabelFor, slotTitleFor } from '@/lib/content';
 import { formatMeetingDate, formatMeetingTime, isoToPacificLocal } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
-import { adminDeleteMeeting, adminRevokeSlot, adminSetRsvp } from '../../../actions/admin-edit';
+import { adminDeleteMeeting, adminRevokeSlot, adminSetEducationMinutes, adminSetRsvp } from '../../../actions/admin-edit';
 import { MeetingCancelForm } from '../../MeetingCancelForm';
 import { MeetingHideForm } from '../../MeetingHideForm';
 import { AssignSlotForm, MeetingForm, SlotTopicForm } from '../MeetingForms';
@@ -149,9 +149,28 @@ export default async function AdminMeetingPage({ params, searchParams }: { param
               return (
                 <section key={slot} className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby={`slot-${slot}-h`}>
                   <h2 id={`slot-${slot}-h`} className="h3">
-                    {slotTitles[slot]}
+                    {slotTitleFor(slot, m)}
                   </h2>
-                  <p className="text-ink-muted m-0 text-sm">{slotDescriptions[slot]}</p>
+                  <p className="text-ink-muted m-0 text-sm">{slotDescriptionFor(slot, m)}</p>
+                  {slot === 'education' && m.category === 'Networking' ? (
+                    // Speaker 1 can give a 10-minute business presentation instead (2027 schedule, owner 2026-12-07).
+                    // Keyed on the saved length so the select shows it after saving (React resets the form after the action).
+                    <form key={m.education_minutes} action={adminSetEducationMinutes} className="bg-canvas flex flex-wrap items-end gap-2 rounded-xl p-3">
+                      <input type="hidden" name="meetingId" value={m.id} />
+                      <div className="min-w-[240px] flex-1">
+                        <label className="label" htmlFor="edu-minutes">
+                          Length of this slot
+                        </label>
+                        <select id="edu-minutes" name="minutes" defaultValue={String(m.education_minutes)} className="field">
+                          <option value="5">5-minute member education</option>
+                          <option value="10">10-minute business presentation</option>
+                        </select>
+                      </div>
+                      <button type="submit" className="btn btn-outline btn-sm">
+                        Save length
+                      </button>
+                    </form>
+                  ) : null}
                   {s ? (
                     <>
                       <p className="m-0">
@@ -177,7 +196,14 @@ export default async function AdminMeetingPage({ params, searchParams }: { param
                   <AssignSlotForm meetingId={m.id} slot={slot} members={members} current={s?.display_name ?? null} />
                   {/* Owner 2026-11-23: the presenter's slides (PDF, PowerPoint, image, video, website) can be added here too. */}
                   {m.category === 'Networking' && !m.cancelled_reason ? (
-                    <SlotMaterials meetingId={m.id} slot={afterOf[slot]} options={[]} media={materials.map((x) => ({ ...x, url: x.url }))} compact />
+                    <SlotMaterials
+                      meetingId={m.id}
+                      slot={afterOf[slot]}
+                      name={slotLabelFor(slot, m)}
+                      options={[]}
+                      media={materials.map((x) => ({ ...x, url: x.url }))}
+                      compact
+                    />
                   ) : null}
                 </section>
               );

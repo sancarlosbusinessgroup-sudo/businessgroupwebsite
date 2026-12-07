@@ -10,17 +10,21 @@ import { updateSpeakerTopic } from '../actions/member';
 export function SpeakerTopicForm({
   meetingId,
   slot,
+  short,
   when,
   topic,
   description,
 }: {
   meetingId: string;
   slot: 'education' | 'presentation';
+  /** "5-minute" / "10-minute" (the first slot can be 10 minutes, owner 2026-12-07). */
+  short?: string;
   when: string;
   topic: string | null;
   description: string | null;
 }) {
   const [state, action] = useActionState(updateSpeakerTopic, idle);
+  const label = short ?? slotShort[slot];
   const id = `my-${meetingId}-${slot}`;
   const err = state.errors?.topic;
   return (
@@ -28,13 +32,13 @@ export function SpeakerTopicForm({
       action={action}
       noValidate
       className="bg-canvas flex basis-full flex-wrap items-end gap-2 rounded-xl p-3"
-      aria-label={`Topic of my ${slotShort[slot]} presentation on ${when}`}
+      aria-label={`Topic of my ${label} presentation on ${when}`}
     >
       <input type="hidden" name="meetingId" value={meetingId} />
       <input type="hidden" name="slot" value={slot} />
       <div className="min-w-0 flex-[1_1_220px]">
         <label className="label" htmlFor={`topic-${id}`}>
-          Topic <span className="text-ink-muted font-normal">(title on the slides, my {slotShort[slot]} presentation)</span>
+          Topic <span className="text-ink-muted font-normal">(title on the slides, my {label} presentation)</span>
         </label>
         <input
           id={`topic-${id}`}

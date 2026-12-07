@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { slotLabels, site } from '@/lib/content';
+import { slotLabelFor, site } from '@/lib/content';
 import type { CalendarItem } from '@/lib/data/events';
 import type { MeetingWithSpeakers, Speaker } from '@/lib/data/public';
 import { calendarEventFor } from '@/lib/calendar-links';
@@ -78,11 +78,11 @@ export function NextMeetingCard({ meeting, member, variant = 'dark' }: { meeting
       {edu || main ? (
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
           {[
-            { s: edu, label: slotLabels.education },
-            { s: main, label: slotLabels.presentation },
+            { s: edu, label: slotLabelFor('education', meeting) },
+            { s: main, label: slotLabelFor('presentation', meeting) },
           ].map(({ s, label }, i) =>
             s ? (
-              <li key={label} className={`flex items-center gap-3 rounded-xl p-3.5 ${t.item}`}>
+              <li key={i} className={`flex items-center gap-3 rounded-xl p-3.5 ${t.item}`}>
                 <Avatar name={s.display_name} size={44} index={i} photo={mediaUrl('profile-media', s.profile?.avatar_path)} />
                 <div className="min-w-0">
                   <div className={`text-xs font-bold tracking-[0.08em] uppercase ${t.label}`}>{label}</div>

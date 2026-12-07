@@ -1,7 +1,7 @@
 // Transactional email content. Pure functions (no I/O) so they are unit-tested.
 // Each returns a subject plus HTML and plain-text bodies in the site's look (logo, brand colours).
 
-import { site, slotTitles } from '../content';
+import { site, slotMinutes, slotTitleFor, slotTitles } from '../content';
 import { ABSENCE_LIMIT } from '../zoom';
 
 export type Email = { subject: string; html: string; text: string };
@@ -425,9 +425,11 @@ export function meetingReminderEmail(o: {
   joinUrl?: string | null;
   five?: string | null;
   ten?: string | null;
+  /** 10 when the first slot is a 10-minute business presentation (owner, 2026-12-07). */
+  educationMinutes?: number;
 }): Email {
   const list: [string, string][] = [['When', o.when]];
-  list.push([slotTitles.education, o.five ?? 'Open']);
+  list.push([slotTitleFor('education', { education_minutes: o.educationMinutes }), o.five ?? 'Open']);
   list.push([slotTitles.presentation, o.ten ?? 'Open']);
   return {
     subject: `Today: ${o.title}`,
@@ -462,9 +464,12 @@ export function presentationReminderEmail(o: {
   when: string;
   title: string;
   topic?: string | null;
+  /** 10 when the first slot is a 10-minute business presentation at this meeting (owner, 2026-12-07). */
+  educationMinutes?: number;
 }): Email {
-  const slotTitle = slotTitles[o.slot];
-  const minutes = o.slot === 'education' ? '5 minutes' : '10 minutes';
+  const len = { education_minutes: o.educationMinutes };
+  const slotTitle = slotTitleFor(o.slot, len);
+  const minutes = `${slotMinutes(o.slot, len)} minutes`;
   return {
     subject: `Your ${slotTitle} is in ${PRESENTER_REMINDER_DAYS} days: ${o.when}`,
     ...layout({
@@ -507,8 +512,9 @@ export function presenterMaterialEmail(o: {
   what: string;
   title?: string | null;
   setupUrl: string;
+  educationMinutes?: number;
 }): Email {
-  const slotTitle = slotTitles[o.slot];
+  const slotTitle = slotTitleFor(o.slot, { education_minutes: o.educationMinutes });
   return {
     subject: `${o.presenter} added a ${o.what} for their ${slotTitle}`,
     ...layout({
@@ -621,8 +627,15 @@ export function galleryTagOutcomeEmail(o: { siteUrl: string; toFirstName: string
 }
 
 /** An admin gave the member a presentation slot (owner, 2026-10-27). */
-export function slotAssignedEmail(o: { siteUrl: string; firstName: string; slot: keyof typeof slotTitles; when: string; topic?: string | null }): Email {
-  const title = slotTitles[o.slot];
+export function slotAssignedEmail(o: {
+  siteUrl: string;
+  firstName: string;
+  slot: keyof typeof slotTitles;
+  when: string;
+  topic?: string | null;
+  educationMinutes?: number;
+}): Email {
+  const title = slotTitleFor(o.slot, { education_minutes: o.educationMinutes });
   return {
     subject: `You’re presenting: ${title}, ${o.when}`,
     ...layout({
@@ -641,8 +654,8 @@ export function slotAssignedEmail(o: { siteUrl: string; firstName: string; slot:
 }
 
 /** An admin took the member off a presentation slot (owner, 2026-10-27). */
-export function slotRevokedEmail(o: { siteUrl: string; firstName: string; slot: keyof typeof slotTitles; when: string }): Email {
-  const title = slotTitles[o.slot];
+export function slotRevokedEmail(o: { siteUrl: string; firstName: string; slot: keyof typeof slotTitles; when: string; educationMinutes?: number }): Email {
+  const title = slotTitleFor(o.slot, { education_minutes: o.educationMinutes });
   return {
     subject: `Change to your ${title} slot, ${o.when}`,
     ...layout({
@@ -896,8 +909,10 @@ export function meetingRecapEmail(o: {
   inviters: string[];
   five?: RecapTalk | null;
   ten?: RecapTalk | null;
+  /** 10 when this meeting's first slot was a 10-minute business presentation (owner, 2026-12-07). */
+  educationMinutes?: number;
   events: RecapEvent[];
-  next?: { date: string; location: string; five?: string | null; ten?: string | null } | null;
+  next?: { date: string; location: string; five?: string | null; ten?: string | null; educationMinutes?: number } | null;
 }): Email {
   const blocks: Block[] = [];
   if (o.visitors.length) {
@@ -936,7 +951,7 @@ export function meetingRecapEmail(o: {
   });
   if (o.five || o.ten) {
     blocks.push({ h: 'Today’s presentations' });
-    if (o.five) blocks.push(talk('5-Minute Education', o.five));
+    if (o.five) blocks.push(talk(o.educationMinutes === 10 ? '10-Minute Business Presentation' : '5-Minute Education', o.five));
     if (o.ten) blocks.push(talk('10-Minute Presentation', o.ten));
   }
   blocks.push({ h: 'Please be sure to support our member-hosted events' });
@@ -954,7 +969,7 @@ export function meetingRecapEmail(o: {
     blocks.push({
       list: [
         ['Location', o.next.location],
-        ['5-Minute Educator', o.next.five ?? open],
+        [o.next.educationMinutes === 10 ? '10-Minute Business' : '5-Minute Educator', o.next.five ?? open],
         ['10-Minute Presenter', o.next.ten ?? open],
       ],
     });

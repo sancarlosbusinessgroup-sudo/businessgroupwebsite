@@ -59,7 +59,7 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
   // 1. Meeting-day reminder (regular meetings that are not cancelled).
   const { data: meetings } = await db
     .from('meetings')
-    .select('id, title, starts_at, cancelled_reason, meeting_speakers(slot, display_name)')
+    .select('id, title, starts_at, cancelled_reason, education_minutes, meeting_speakers(slot, display_name)')
     .eq('category', 'Networking')
     .is('cancelled_reason', null)
     .eq('hidden', false)
@@ -89,6 +89,7 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
             joinUrl: link?.join_url ?? null,
             five: speakers.find((x) => x.slot === 'education')?.display_name ?? null,
             ten: speakers.find((x) => x.slot === 'presentation')?.display_name ?? null,
+            educationMinutes: m.education_minutes,
           }),
         });
         report.meetingReminders += count(s);
@@ -101,7 +102,7 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
   // window centred on "7 days from now" catches each meeting exactly once.
   const { data: presenterMeetings } = await db
     .from('meetings')
-    .select('id, title, starts_at, meeting_speakers(slot, profile_id, topic)')
+    .select('id, title, starts_at, education_minutes, meeting_speakers(slot, profile_id, topic)')
     .eq('category', 'Networking')
     .is('cancelled_reason', null)
     .eq('hidden', false)
@@ -132,6 +133,7 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
           when: `${formatMeetingDate(start)} at ${formatMeetingTime(start)} PT`,
           title: p.meeting.title,
           topic: p.topic,
+          educationMinutes: p.meeting.education_minutes,
         }),
       });
       report.presentationReminders += count(s);
@@ -363,7 +365,7 @@ export async function sendMemberRecap(meetingId: string, extraEmails: string[] =
   if (!db) return null;
   const { data: m } = await db
     .from('meetings')
-    .select('id, slug, title, starts_at, meeting_speakers(slot, display_name, business, topic, topic_description)')
+    .select('id, slug, title, starts_at, education_minutes, meeting_speakers(slot, display_name, business, topic, topic_description)')
     .eq('id', meetingId)
     .maybeSingle();
   if (!m) return null;

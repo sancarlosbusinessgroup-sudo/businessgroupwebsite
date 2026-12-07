@@ -47,7 +47,7 @@ async function rankWindow(w: Window, db?: Db): Promise<{ rows: ChampionRow[]; au
     client.from('profiles').select('referred_by').not('referred_by', 'is', null).gte('approved_at', since).lt('approved_at', w.to),
     client
       .from('meetings')
-      .select('id, starts_at, attendance_imports(status), meeting_speakers(profile_id, slot)')
+      .select('id, starts_at, education_minutes, attendance_imports(status), meeting_speakers(profile_id, slot)')
       .eq('category', 'Networking')
       .is('cancelled_reason', null)
       .gte('starts_at', since)
@@ -88,7 +88,12 @@ async function rankWindow(w: Window, db?: Db): Promise<{ rows: ChampionRow[]; au
     meetingsTaken: taken.length,
     attendance: att ?? [],
     presentations: meetings.flatMap((m) =>
-      ((m.meeting_speakers ?? []) as { profile_id: string | null; slot: string | null }[]).map((s) => ({ ...s, month: monthOf(new Date(m.starts_at)) })),
+      ((m.meeting_speakers ?? []) as { profile_id: string | null; slot: string | null }[]).map((s) => ({
+        ...s,
+        // A 10-minute business presentation in the first slot scores like a 10-minute one (owner, 2026-12-07).
+        minutes: s.slot === 'presentation' || m.education_minutes === 10 ? 10 : 5,
+        month: monthOf(new Date(m.starts_at)),
+      })),
     ),
     month: w.month,
     perfectAttendanceBonus: w.perfectAttendanceBonus,

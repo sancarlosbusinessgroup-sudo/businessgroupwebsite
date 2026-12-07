@@ -317,6 +317,26 @@ export const slotDescriptions = {
   presentation: 'One member dives deeper into their business to teach the group how to refer them better.',
 } as const;
 
+/**
+ * At some meetings the first speaker gives a 10-minute business presentation instead of the 5-minute educator talk
+ * (`meetings.education_minutes` = 10; the 2027 schedule's "10-min business | special", owner 2026-12-07). The slot is
+ * still 'education' in the database; these helpers give the right length and wording for it. Pass the meeting (or
+ * anything with `education_minutes`); without one the usual 5-minute wording is used.
+ */
+export type SpeakerSlot = 'education' | 'presentation';
+type SlotLength = { education_minutes?: number | null } | null | undefined;
+export const slotMinutes = (slot: SpeakerSlot, m?: SlotLength): 5 | 10 => (slot === 'presentation' || m?.education_minutes === 10 ? 10 : 5);
+/** True when this meeting's first slot is a 10-minute business presentation. */
+export const educationIsTen = (m?: SlotLength) => m?.education_minutes === 10;
+export const slotShortFor = (slot: SpeakerSlot, m?: SlotLength) => (slotMinutes(slot, m) === 10 ? '10-minute' : '5-minute');
+export const slotLabelFor = (slot: SpeakerSlot, m?: SlotLength) => `${slotShortFor(slot, m)} presentation`;
+export const slotTitleFor = (slot: SpeakerSlot, m?: SlotLength) =>
+  slot === 'education' && educationIsTen(m) ? '10-Minute Business Presentation' : slotTitles[slot];
+export const slotDescriptionFor = (slot: SpeakerSlot, m?: SlotLength) =>
+  slot === 'education' && educationIsTen(m)
+    ? 'One member presents their business for 10 minutes, in place of the member education talk.'
+    : slotDescriptions[slot];
+
 /** "BARP Google Sheet" button on the directory (owner, 2026-10-23). Link as given by the owner. */
 export const barpSheetUrl = 'https://docs.google.com/spreadsheets/d/12kjnHPKlKJUb8sxYQTpjfK0z9Ii7FgKE3US-5RgfNrI/edit?usp=sharing';
 

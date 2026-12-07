@@ -261,14 +261,19 @@ export function SlotMaterials({
   options,
   media,
   compact = false,
+  name,
 }: {
   meetingId: string;
   slot: 'five_minute' | 'ten_minute';
   options: Option[];
   media: MediaRow[];
   compact?: boolean;
+  /** "10-minute presentation" when the first slot is a 10-minute business presentation (owner, 2026-12-07). */
+  name?: string;
 }) {
   const p = presentations.find((x) => x.slot === slot)!;
+  const title = name ?? p.title;
+  const help = name ? `Shown as “Open in a new tab” buttons on the ${name} slide.` : p.help;
   const label = (k: string) => options.find((o) => o.key === k)?.label ?? presentations.find((x) => x.slot === k)?.title ?? k;
   const Wrap = compact ? 'div' : 'section';
   return (
@@ -280,22 +285,22 @@ export function SlotMaterials({
       <div>
         {compact ? (
           <h3 id={`${meetingId}-${p.slot}-h`} className="font-display m-0 text-base font-bold">
-            Materials for the {p.title}
+            Materials for the {title}
           </h3>
         ) : (
           <h2 id={`${meetingId}-${p.slot}-h`} className="h2 m-0 text-2xl">
-            Materials for the {p.title}
+            Materials for the {title}
           </h2>
         )}
         <p className={`text-ink-muted m-0 mt-1 ${compact ? 'text-sm' : ''}`}>
           Image, PDF, PowerPoint, YouTube video or website from the presenter. Presenters can also add their own on the Meetings page or under My Presentations
-          in their profile until the meeting starts. {p.help} The presentation’s timer shows on top of these slides.
+          in their profile until the meeting starts. {help} The presentation’s timer shows on top of these slides.
         </p>
       </div>
-      <MediaList media={media.filter((m) => m.afterSlide === p.slot)} label={label} name={`Materials for the ${p.title}`} />
+      <MediaList media={media.filter((m) => m.afterSlide === p.slot)} label={label} name={`Materials for the ${title}`} />
       <div className={`grid grid-cols-1 gap-8 ${compact ? '' : 'lg:grid-cols-2'}`}>
-        <UploadForm meetingId={meetingId} options={options} fixedAfter={p.slot} name={`Upload for the ${p.title}`} />
-        <LinkForm meetingId={meetingId} options={options} fixedAfter={p.slot} name={`Video or website for the ${p.title}`} />
+        <UploadForm meetingId={meetingId} options={options} fixedAfter={p.slot} name={`Upload for the ${title}`} />
+        <LinkForm meetingId={meetingId} options={options} fixedAfter={p.slot} name={`Video or website for the ${title}`} />
       </div>
     </Wrap>
   );

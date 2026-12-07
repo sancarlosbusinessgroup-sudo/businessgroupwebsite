@@ -4,7 +4,7 @@ import { AdminNav } from '@/components/AdminNav';
 import { HowThisWorks } from '@/components/HowThisWorks';
 import { EmptyState, Notice, Pill } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
-import { slotTitles } from '@/lib/content';
+import { educationIsTen, slotTitles } from '@/lib/content';
 import { formatMeetingDate, formatMeetingTime, isoToPacificLocal } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { MeetingCancelForm } from '../MeetingCancelForm';
@@ -23,7 +23,7 @@ export default async function AdminMeetingsPage({ searchParams }: { searchParams
   const showPast = past === '1';
   let q = supabase
     .from('meetings')
-    .select('id, slug, title, starts_at, ends_at, cancelled_reason, hidden, meeting_speakers(slot, display_name), meeting_links(join_url)')
+    .select('id, slug, title, starts_at, ends_at, cancelled_reason, hidden, education_minutes, meeting_speakers(slot, display_name), meeting_links(join_url)')
     .order('starts_at', { ascending: !showPast });
   q = showPast ? q.lt('ends_at', now.toISOString()).limit(40) : q.gt('ends_at', now.toISOString()).limit(120);
   const { data: meetings, error } = await q;
@@ -89,7 +89,7 @@ export default async function AdminMeetingsPage({ searchParams }: { searchParams
                         </span>
                         <span className="text-ink-muted text-sm">{m.title}</span>
                         <span className="text-ink-muted text-sm">
-                          5-min: {by('education') ?? <em>open</em>} · 10-min: {by('presentation') ?? <em>open</em>}
+                          {educationIsTen(m) ? '10-min business' : '5-min'}: {by('education') ?? <em>open</em>} · 10-min: {by('presentation') ?? <em>open</em>}
                         </span>
                       </div>
                       <div className="border-line flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-t pt-3">

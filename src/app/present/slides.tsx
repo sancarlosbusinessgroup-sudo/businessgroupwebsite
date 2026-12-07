@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import type { CSSProperties, ReactNode } from 'react';
 import { initials } from '@/components/ui';
-import { leaderboardMetrics, site } from '@/lib/content';
+import { educationIsTen, leaderboardMetrics, site, slotLabelFor, slotShortFor } from '@/lib/content';
 import type { DeckData, SlideMedia, SpeakerCard } from '@/lib/data/slides';
 import { formatMeetingDate, formatMeetingTime, formatMoney } from '@/lib/dates';
 import { env, mediaUrl } from '@/lib/env';
@@ -457,6 +457,14 @@ export function buildSlides(d: DeckData): DeckSlide[] {
   const shown = new Set<string>(d.slides);
 
   const slug = d.meeting.slug;
+  const firstIsTen = educationIsTen(d.meeting);
+  // Agenda and slide-list names follow the first slot's length too.
+  const labelOf = (k: SlideKey) =>
+    firstIsTen && k === 'five_minute'
+      ? '10-minute business presentation'
+      : firstIsTen && k === 'five_qa'
+        ? 'Questions for the business presentation'
+        : slideLabel(k);
   const presenterMaterials = (after: string) => d.media.filter((x) => x.afterSlide === after);
 
   const addMedia = (after: string) => {
@@ -472,14 +480,14 @@ export function buildSlides(d: DeckData): DeckSlide[] {
   };
 
   const add = (key: SlideKey, render: (ctx: Ctx) => ReactNode, suffix = '') =>
-    specs.push({ id: key + (suffix ? `-${suffix}` : ''), label: slideLabel(key) + (suffix ? ` (${suffix})` : ''), render });
+    specs.push({ id: key + (suffix ? `-${suffix}` : ''), label: labelOf(key) + (suffix ? ` (${suffix})` : ''), render });
 
   /** Standard page with the slide's agenda time and any extra text the admins added. */
   const page = (key: SlideKey, o: { title?: string; center?: boolean; photo?: boolean; body: ReactNode; aside?: ReactNode }, suffix = '') =>
     add(
       key,
       (ctx) => (
-        <Page ctx={ctx} title={o.title ?? slideLabel(key)} center={o.center} photo={o.photo} aside={o.aside}>
+        <Page ctx={ctx} title={o.title ?? labelOf(key)} center={o.center} photo={o.photo} aside={o.aside}>
           {o.body}
           {d.notes[key] ? <Note text={d.notes[key]} /> : null}
         </Page>
@@ -531,7 +539,7 @@ export function buildSlides(d: DeckData): DeckSlide[] {
                   <li key={k} className="flex items-center gap-[1.4cqw] text-[1.85cqw]">
                     <span className="h-[1.3cqw] w-[1.3cqw] flex-none rounded-full border-[0.35cqw] border-[#1f7fd0]" aria-hidden="true" />
                     <span className="font-display w-[5cqw] flex-none font-extrabold text-[#1f7fd0] tabular-nums">{slideTime(k)}</span>
-                    <span className="text-[#1c2b4a]">{slideLabel(k)}</span>
+                    <span className="text-[#1c2b4a]">{labelOf(k)}</span>
                   </li>
                 ))}
             </ol>
@@ -1064,9 +1072,12 @@ export function buildSlides(d: DeckData): DeckSlide[] {
         break;
       }
       case 'five_minute':
+        // At some meetings the first slot is a 10-minute business presentation (2027 schedule, owner 2026-12-07).
         page(key, {
-          title: '5-Minute Educational Presentation',
-          aside: d.timers.five_minute ? <SlideTimer id="five_minute" seconds={300} label="5-minute presentation" /> : undefined,
+          title: firstIsTen ? '10-Minute Business Presentation' : '5-Minute Educational Presentation',
+          aside: d.timers.five_minute ? (
+            <SlideTimer id="five_minute" seconds={firstIsTen ? 600 : 300} label={`${slotShortFor('education', d.meeting)} presentation`} />
+          ) : undefined,
           body: (
             <>
               <TopicBanner s={d.five} />
@@ -1080,7 +1091,7 @@ export function buildSlides(d: DeckData): DeckSlide[] {
         page(key, {
           title: d.five ? `Questions for ${d.five.display_name.split(' ')[0]}` : 'Questions',
           aside: d.timers.five_qa ? <SlideTimer seconds={60} label="1 minute of questions" /> : <Badge name="help" size={15} />,
-          body: <Lead>One minute of questions for the 5-minute presentation. Keep them short so everyone gets a turn.</Lead>,
+          body: <Lead>One minute of questions for the {slotShortFor('education', d.meeting)} presentation. Keep them short so everyone gets a turn.</Lead>,
         });
         break;
       case 'ten_minute':
@@ -1209,11 +1220,11 @@ export function buildSlides(d: DeckData): DeckSlide[] {
                 <ul className="m-0 mt-[0.6cqw] flex list-none flex-col gap-[1.2cqw] p-0" aria-label="Presenting next meeting">
                   {(
                     [
-                      ['5-minute presentation', d.next.five],
+                      [slotLabelFor('education', d.next), d.next.five],
                       ['10-minute presentation', d.next.ten],
                     ] as const
-                  ).map(([slotLabel, s]) => (
-                    <li key={slotLabel} className="flex items-center gap-[1.4cqw]">
+                  ).map(([slotLabel, s], i) => (
+                    <li key={i} className="flex items-center gap-[1.4cqw]">
                       {s ? (
                         <span className="rounded-[1.2cqw] shadow-[0_0.4cqw_1.2cqw_rgba(18,52,110,0.25)]">
                           <Face name={s.display_name} path={s.avatar_path} size={7.5} square />
@@ -1252,7 +1263,7 @@ export function buildSlides(d: DeckData): DeckSlide[] {
     if (!isPresenterSlide(anchor)) addMedia(anchor);
     else {
       // The presentation slide is hidden for this meeting: its materials keep their open-in-a-new-tab buttons on a slide of their own.
-      const name = anchor === 'five_minute' ? '5-minute presentation' : '10-minute presentation';
+      const name = anchor === 'five_minute' ? slotLabelFor('education', d.meeting) : '10-minute presentation';
       specs.push({
         id: `materials-${anchor}`,
         label: `Materials for the ${name}`,
