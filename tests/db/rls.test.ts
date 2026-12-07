@@ -26,7 +26,7 @@ describe('visitors (anon)', () => {
     });
   });
 
-  it('cannot read contact details, Zoom links, attendance, referrals or one-on-ones', async () => {
+  it('cannot read contact details, Zoom links, attendance, referrals or one-to-ones', async () => {
     await as(anon, async (q) => {
       for (const t of ['member_contacts', 'meeting_links', 'attendance', 'referrals', 'one_on_ones', 'one_on_one_feedback', 'guest_requests']) {
         expect(await q(`select * from ${t}`), t).toEqual([]);
@@ -110,7 +110,7 @@ describe('pending applicants', () => {
     await expect(as(user(ids.pending), (q) => q(`update profiles set role = 'admin' where id = $1`, [ids.pending]))).rejects.toThrow(/not allowed/);
   });
 
-  it('cannot see member contacts, Zoom links or one-on-ones', async () => {
+  it('cannot see member contacts, Zoom links or one-to-ones', async () => {
     await as(user(ids.pending), async (q) => {
       expect(await q(`select * from meeting_links`)).toEqual([]);
       expect(await q(`select * from one_on_ones`)).toEqual([]);
@@ -165,14 +165,14 @@ describe('approved members', () => {
     });
   });
 
-  it('cannot read other members private one-on-one ratings', async () => {
+  it('cannot read other members private one-to-one ratings', async () => {
     await as(user(ids.member), async (q) => {
       const rows = await q(`select author_id from one_on_one_feedback`);
       expect(rows.every((r) => r.author_id === ids.member)).toBe(true);
     });
   });
 
-  it('cannot report a one-on-one older than 14 days', async () => {
+  it('cannot report a one-to-one older than 14 days', async () => {
     await expect(
       as(user(ids.member), (q) => q(`insert into one_on_ones (reporter_id, partner_id, met_on) values ($1,$2,current_date - 20)`, [ids.member, ids.member3])),
     ).rejects.toThrow(/14 days/);

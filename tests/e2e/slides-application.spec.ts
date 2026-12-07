@@ -118,7 +118,7 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(visitors.getByRole('list', { name: 'How to become a member' }).getByRole('listitem')).toHaveText([
       /1\s*Attend as a guest/,
       /2\s*Receive all application forms/,
-      /3\s*Have a one-on-one with the Membership Committee/,
+      /3\s*Have a one-to-one with the Membership Committee/,
       /4\s*Application approved/,
       /5\s*We help you grow your business by referral/,
     ]);

@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Locator, type Pag
 import { STACK, db, login, serviceKey, trackConsole, users, closeFilingNotice } from './support';
 
 // Live activity sync (owner, 2026-11-25). Several signed-in sessions at once, as at a live meeting: one member reports
-// (referrals, one-on-ones, closed business, visitors brought, edits and deletes) and, WITHOUT any reload, the admin's
+// (referrals, one-to-ones, closed business, visitors brought, edits and deletes) and, WITHOUT any reload, the admin's
 // Member Activity and Member Stats, another member's dashboard leaderboard and the open meeting slides (on the slide being
 // shown) update from the same database. Each watching page gets a marker that a full page reload would wipe out.
 
@@ -88,7 +88,7 @@ test.beforeAll(async ({ browser }) => {
   }
 });
 
-/** Removes what this file filed, so later files (e.g. member.spec's one-on-one between the same two members today) start clean. */
+/** Removes what this file filed, so later files (e.g. member.spec's one-to-one between the same two members today) start clean. */
 async function remove(path: string) {
   const key = await serviceKey();
   await fetch(`${STACK}/rest/v1/${path}`, { method: 'DELETE', headers: { apikey: key, Authorization: `Bearer ${key}` } });
@@ -173,17 +173,17 @@ test('an edit (marked closed business with a value) updates the statistics slide
   for (const p of [activity, stats, deck]) await stillSamePage(p);
 });
 
-test('one-on-ones: counted as soon as reported; a second report of the same day doesn’t double it', async () => {
+test('one-to-ones: counted as soon as reported; a second report of the same day doesn’t double it', async () => {
   await showSlide(deck, 'Statistics');
   const slideOoo = await num(statTile(deck, 'One-to-ones'));
   const statsOoo = await num(statsCell(stats, 'Morgan Member', 0));
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 
-  // Riley reports a one-on-one with Morgan: listed and counted at once (no confirmation since 2026-12-03).
+  // Riley reports a one-to-one with Morgan: listed and counted at once (no confirmation since 2026-12-03).
   await member2.page.goto('/one-on-ones');
   const form = member2.page.locator('form[aria-labelledby="report-h"]');
   await form.getByLabel('Who did you meet with?').selectOption({ label: 'Morgan Member · Test Member Studio' });
-  await form.getByRole('button', { name: 'Report one-on-one' }).click();
+  await form.getByRole('button', { name: 'Report one-to-one' }).click();
   await expect(member2.page.getByText(/One-on-one reported/)).toBeVisible();
   await closeFilingNotice(member2.page);
   const row = activity.getByRole('listitem').filter({ hasText: 'Riley Second with Morgan Member' }).first();
@@ -191,12 +191,12 @@ test('one-on-ones: counted as soon as reported; a second report of the same day 
   await expect(statTile(deck, 'One-to-ones')).toHaveText(String(slideOoo + 1));
   await expect(statsCell(stats, 'Morgan Member', 0)).toHaveText(String(statsOoo + 1));
 
-  // Morgan reports the same one-on-one (same day): not saved twice, still counted once each.
+  // Morgan reports the same one-to-one (same day): not saved twice, still counted once each.
   await member.page.goto('/one-on-ones');
   const mine = member.page.locator('form[aria-labelledby="report-h"]');
   await mine.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
-  await mine.getByRole('button', { name: 'Report one-on-one' }).click();
-  await expect(member.page.getByText(/had already reported this one-on-one, so it wasn’t saved twice/)).toBeVisible();
+  await mine.getByRole('button', { name: 'Report one-to-one' }).click();
+  await expect(member.page.getByText(/had already reported this one-to-one, so it wasn’t saved twice/)).toBeVisible();
   await closeFilingNotice(member.page);
   await expect(row).toContainText('Confirmed');
   type Pair = { reporter: { first_name: string } | null; partner: { first_name: string } | null };
@@ -209,7 +209,7 @@ test('one-on-ones: counted as soon as reported; a second report of the same day 
 
   // A third report of the same day isn't saved either.
   await mine.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
-  await mine.getByRole('button', { name: 'Report one-on-one' }).click();
+  await mine.getByRole('button', { name: 'Report one-to-one' }).click();
   await expect(member.page.getByText(/wasn’t saved twice/).first()).toBeVisible();
   await closeFilingNotice(member.page);
   await expect(statTile(deck, 'One-to-ones')).toHaveText(String(slideOoo + 1));

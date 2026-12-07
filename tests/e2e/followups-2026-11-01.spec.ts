@@ -107,7 +107,7 @@ test('guest survey: the emailed link opens a short form; answers reach the admin
       .getByLabel('Maybe')
       .check();
     await visitor.getByLabel('What was the most interesting part of the meeting?').fill('The 10-minute presentation');
-    await visitor.getByLabel('Who would you like to have a one-on-one with?').fill('Morgan Member');
+    await visitor.getByLabel('Who would you like to have a one-to-one with?').fill('Morgan Member');
     await expectAccessible(visitor);
     await visitor.getByRole('button', { name: 'Send my answers' }).click();
     await expect(visitor.getByText('Thank you, Sue! Your answers have been sent to the group.')).toBeVisible();

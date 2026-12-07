@@ -210,7 +210,7 @@ export function OneOnOneEditForm({ o }: { o: OneOnOneRow }) {
   const v = state.values ?? {};
   const prefix = `oo-${o.id}`;
   return (
-    <form action={action} onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-3" aria-label={`One-on-one with ${o.other}`}>
+    <form action={action} onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-3" aria-label={`One-to-one with ${o.other}`}>
       <input type="hidden" name="id" value={o.id} />
       {state.status === 'success' ? <Notice tone="success">{state.message}</Notice> : null}
       {state.status === 'error' && state.message ? <Notice tone="error">{state.message}</Notice> : null}

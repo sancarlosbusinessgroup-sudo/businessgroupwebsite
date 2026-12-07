@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PASSWORD, STACK, expectAccessible, login, serviceKey, users } from './support';
 
-// Owner requests 2026-10-23 (after Phase D): one-on-one history, referral page wording, password show/hide and change.
+// Owner requests 2026-10-23 (after Phase D): one-to-one history, referral page wording, password show/hide and change.
 
 async function rest(path: string, method = 'GET', body?: unknown) {
   const key = await serviceKey();
@@ -19,11 +19,11 @@ const idOf = async (email: string) => (await rest(`member_contacts?email=eq.${em
 
 test.describe.configure({ mode: 'serial' });
 
-test('one-on-ones page lists every one-on-one I have had (history table)', async ({ page }) => {
+test('one-to-ones page lists every one-to-one I have had (history table)', async ({ page }) => {
   const me = await idOf(users.member);
   const partner = (await rest(`profiles?first_name=eq.Priya&last_name=eq.Raman&select=id`))[0]?.id as string;
   const other = (await rest(`profiles?first_name=eq.Daniel&last_name=eq.Cho&select=id`))[0]?.id as string;
-  // One-on-ones can only be reported for the last 14 days, so use recent dates.
+  // One-to-ones can only be reported for the last 14 days, so use recent dates.
   const ago = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
   const label = (d: string) =>
     new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles' });
@@ -34,8 +34,8 @@ test('one-on-ones page lists every one-on-one I have had (history table)', async
   ];
   try {
     await login(page, users.member, undefined, '/one-on-ones');
-    const hist = page.getByRole('region', { name: 'My one-on-one history' });
-    const table = hist.getByRole('table', { name: 'All my one-on-ones, newest first' });
+    const hist = page.getByRole('region', { name: 'My one-to-one history' });
+    const table = hist.getByRole('table', { name: 'All my one-to-ones, newest first' });
     const r1 = table
       .getByRole('row')
       .filter({ hasText: label(d1) })
@@ -50,7 +50,7 @@ test('one-on-ones page lists every one-on-one I have had (history table)', async
     await expect(r2).toContainText('Daniel Cho');
     // Saved by the other member without confirmed_at: confirmed on insert since 2026-12-03.
     await expect(r2).toContainText('Confirmed');
-    await expect(hist.getByText(/\d+ one-on-ones? with \d+ (member|different members)/)).toBeVisible();
+    await expect(hist.getByText(/\d+ one-to-ones? with \d+ (member|different members)/)).toBeVisible();
     await expectAccessible(page);
   } finally {
     for (const o of made) await rest(`one_on_ones?id=eq.${o.id}`, 'DELETE');
@@ -206,7 +206,7 @@ test('My profile: remove photo (with a confirm step); the uploaded file is delet
   expect(file.status).not.toBe(200);
 });
 
-test('members delete referral slips and one-on-ones they filed (with a confirm step); admins delete any from Member activity', async ({ page }) => {
+test('members delete referral slips and one-to-ones they filed (with a confirm step); admins delete any from Member activity', async ({ page }) => {
   const me = await idOf(users.member);
   const other = await idOf(users.member2);
   const today = new Date().toISOString().slice(0, 10);
@@ -229,7 +229,7 @@ test('members delete referral slips and one-on-ones they filed (with a confirm s
   await expect.poll(async () => (await rest(`referrals?id=eq.${slip?.id}&select=id`)).length).toBe(0);
 
   await page.goto('/one-on-ones');
-  await page.getByRole('button', { name: /^Delete one-on-one on .* with Theo Marchetti$/ }).click();
+  await page.getByRole('button', { name: /^Delete one-to-one on .* with Theo Marchetti$/ }).click();
   await page.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Theo Marchetti' })).toHaveCount(0);
   await expect.poll(async () => (await rest(`one_on_ones?id=eq.${ooo?.id}&select=id`)).length).toBe(0);

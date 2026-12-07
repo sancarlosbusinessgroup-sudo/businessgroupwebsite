@@ -14,7 +14,7 @@ import { describeRange, periodChoices, pickPeriod } from '@/lib/periods';
 export const metadata: Metadata = { title: 'Leaderboard' };
 
 /**
- * Report Activity → Leaderboard (owner, 2026-11-25): the group's totals and the top members for one-on-ones, referrals
+ * Report Activity → Leaderboard (owner, 2026-11-25): the group's totals and the top members for one-to-ones, referrals
  * and visitors brought, for this month or any month, this quarter, this year or all time. Updates by itself as members
  * report (live activity sync). Closed business: ranked by count; dollars only as the group total (owner, 2026-12-05).
  */
@@ -55,7 +55,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               </h2>
               <GroupTotalsTiles totals={totals} label={period.label} />
               <p className="text-ink-muted m-0 mt-2 text-sm">
-                Closed business counts in the month it closed. Members are ranked by how many; dollar amounts show only as the group’s total. One-on-ones count as soon as they’re reported, once for each member.
+                Closed business counts in the month it closed. Members are ranked by how many; dollar amounts show only as the group’s total. One-to-ones count as soon as they’re reported, once for each member.
               </p>
             </section>
             <div className="min-w-0 flex-[3_1_520px]">

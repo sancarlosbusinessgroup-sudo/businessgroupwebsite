@@ -105,7 +105,7 @@ export async function getDeckData(slug: string): Promise<DeckData | null> {
   const prevStart = prevRes.data?.starts_at ?? new Date(Date.parse(start) - 14 * 86400000).toISOString();
   const meetingDay = localDateKey(new Date(start));
   // "Since the last meeting" (owner, 2026-11-24): from the end of the last held meeting to the end of this one, so
-  // one-on-ones, referrals and closed business reported before and during this meeting show after Refresh / R.
+  // one-to-ones, referrals and closed business reported before and during this meeting show after Refresh / R.
   const cycleWindow = { from: prevRes.data?.ends_at ?? prevStart, to: meeting.ends_at };
 
   // Photos for today's presenters and the next meeting's (shown on the closing slide).

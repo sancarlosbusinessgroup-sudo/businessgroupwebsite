@@ -19,7 +19,7 @@ export function OnboardingForm({ done }: { done: boolean }) {
         name="shareContacts"
         defaultChecked={done}
         error={errors.shareContacts}
-        label="I agree that other members can see my email and phone number so they can pass me referrals and set up one-on-ones."
+        label="I agree that other members can see my email and phone number so they can pass me referrals and set up one-to-ones."
       />
       <Checkbox
         name="agreed"

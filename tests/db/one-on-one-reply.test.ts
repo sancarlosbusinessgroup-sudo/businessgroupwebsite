@@ -9,7 +9,7 @@ async function actAs(c: pg.Client, id: string) {
   await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: id, role: 'authenticated' })]);
 }
 
-describe('one-on-one request messages', () => {
+describe('one-to-one request messages', () => {
   it('the invitee sends a message (the request stays open), the requester reads it; nobody else can send one', async () => {
     await withClient(async (c) => {
       await c.query('begin');

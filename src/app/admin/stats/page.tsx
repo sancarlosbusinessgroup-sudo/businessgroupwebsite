@@ -41,7 +41,7 @@ export default async function AdminStatsPage({ searchParams }: { searchParams: P
         <h1 className="font-display m-0 text-[clamp(28px,3.4vw,40px)] font-extrabold">Member Stats</h1>
         <AdminNav current="/admin/stats" />
         <HowThisWorks tab="/admin/stats">
-          Per-member counts are visible to admins only. Members see the leaderboard and group totals. One-on-ones count for both members as soon as one of them
+          Per-member counts are visible to admins only. Members see the leaderboard and group totals. One-to-ones count for both members as soon as one of them
           reports it; referrals and closed business count for the member who gave the referral. Business given and received add up the dollar value of closed
           business.
         </HowThisWorks>
@@ -156,7 +156,7 @@ export default async function AdminStatsPage({ searchParams }: { searchParams: P
             </div>
           )}
           <p className="text-ink-muted m-0 text-sm">
-            Column totals add up each member’s count, so a confirmed one-on-one appears twice (once for each member). Referrals received and closed business
+            Column totals add up each member’s count, so a confirmed one-to-one appears twice (once for each member). Referrals received and closed business
             received are the same referrals seen from the receiving side.
           </p>
         </section>

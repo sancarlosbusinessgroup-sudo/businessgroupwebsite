@@ -1,6 +1,6 @@
 // BARP Champion scoring. Pure functions: the data is loaded in lib/data/champion.ts.
-// Owner, 2026-10-30: just three things score, one point each: a referral given, a one-on-one done, a meeting
-// attended. (Was referral 5, closed +10, one-on-one 3, visitor 4/+10, meeting 2/substitute 1, presentation 3.)
+// Owner, 2026-10-30: just three things score, one point each: a referral given, a one-to-one done, a meeting
+// attended. (Was referral 5, closed +10, one-to-one 3, visitor 4/+10, meeting 2/substitute 1, presentation 3.)
 // Owner meeting 2026-10-30: a visitor brought (a guest who attended) is worth a point too.
 // Owner, 2026-12-05: a closed business (credited to the member who gave the referral) is worth a point too. Its dollar
 // value never earns points and is never shown with a name (only the giver, the receiver and the Super Admins see it).
@@ -30,7 +30,7 @@ export type ChampionInput = {
   referrals: { from_id: string | null }[];
   /** Referrals marked closed business in the month (closed_at in the month), by giver. */
   closed: { from_id: string | null; amount: number | null }[];
-  /** Confirmed one-on-ones met in the month. */
+  /** Confirmed one-to-ones met in the month. */
   oneOnOnes: { reporter_id: string | null; partner_id: string | null }[];
   /** Invited guests who attended a meeting in the month, by inviting member. */
   visitors: { referrer_id: string | null }[];
@@ -123,7 +123,7 @@ export function scoreChampion(input: ChampionInput): ChampionRow[] {
       row.closedAmount += Number(r.amount ?? 0);
     }
   }
-  // One-on-ones count once per pair per month, for both members.
+  // One-to-ones count once per pair per month, for both members.
   const pairs = new Set<string>();
   for (const o of input.oneOnOnes) {
     if (!o.reporter_id || !o.partner_id) continue;
@@ -258,7 +258,7 @@ export function championPeriods(held: HeldMeeting[]): ChampionPeriod[] {
 }
 
 /**
- * One-on-ones only have a date (met_on). A period counts the days after the previous meeting's day, up to and including
+ * One-to-ones only have a date (met_on). A period counts the days after the previous meeting's day, up to and including
  * this meeting's day: [gte, lt).
  */
 export function oneOnOneDays(period: { from: string | null; to: string }): { gte: string | null; lt: string } {

@@ -22,7 +22,7 @@ export async function getGroupTotals(range: DateRange): Promise<GroupTotals> {
 
 /**
  * Group totals between two moments (owner, 2026-11-24), for the slides' "since the last meeting": referrals, closed
- * business and visitors by time; one-on-ones by date (the day after the first moment through the day of the second).
+ * business and visitors by time; one-to-ones by date (the day after the first moment through the day of the second).
  */
 export async function getGroupTotalsWindow(range: { from: string; to: string }): Promise<GroupTotals> {
   const supabase = await createClient();
@@ -136,11 +136,11 @@ export async function getOneOnOnes(opts: { meId?: string; days: number; limit: n
     .limit(opts.limit);
   if (opts.meId) q = q.or(`reporter_id.eq.${opts.meId},partner_id.eq.${opts.meId}`);
   const { data, error } = await q;
-  if (error) fail('one-on-ones', error);
+  if (error) fail('one-to-ones', error);
   return data;
 }
 
-/** Every one-on-one I took part in, newest first (owner, 2026-10-23: one-on-one history). */
+/** Every one-to-one I took part in, newest first (owner, 2026-10-23: one-to-one history). */
 export async function getMyOneOnOneHistory(meId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -151,7 +151,7 @@ export async function getMyOneOnOneHistory(meId: string) {
     .or(`reporter_id.eq.${meId},partner_id.eq.${meId}`)
     .order('met_on', { ascending: false })
     .limit(1000);
-  if (error) fail('one-on-one history', error);
+  if (error) fail('one-to-one history', error);
   return data;
 }
 
@@ -170,7 +170,7 @@ export type OneOnOneRequest = {
   invitee: { first_name: string; last_name: string; business_name: string; slug: string } | null;
 };
 
-/** One-on-one requests I sent or received in the last 60 days (RLS: only the two members and admins). */
+/** One-to-one requests I sent or received in the last 60 days (RLS: only the two members and admins). */
 export async function getOneOnOneRequests(meId: string): Promise<{ incoming: OneOnOneRequest[]; outgoing: OneOnOneRequest[] }> {
   const supabase = await createClient();
   const since = new Date(Date.now() - 60 * 86400000).toISOString();
@@ -183,7 +183,7 @@ export async function getOneOnOneRequests(meId: string): Promise<{ incoming: One
     .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(50);
-  if (error) fail('one-on-one requests', error);
+  if (error) fail('one-to-one requests', error);
   const rows = data as OneOnOneRequest[];
   return { incoming: rows.filter((r) => r.invitee_id === meId), outgoing: rows.filter((r) => r.requester_id === meId) };
 }

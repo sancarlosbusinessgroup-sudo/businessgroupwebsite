@@ -6,7 +6,7 @@ import { expectAccessible, login, users } from './support';
 test.describe('next-meeting bar on phones', () => {
   test.use({ viewport: { width: 375, height: 740 } });
 
-  test('logged out: the date and "Log In"; logged in: the date, "Join in Zoom", and Referrals / One-on-ones below; not on the slides (owner, 2026-10-24)', async ({
+  test('logged out: the date and "Log In"; logged in: the date, "Join in Zoom", and Referrals / One-to-ones below; not on the slides (owner, 2026-10-24)', async ({
     page,
   }) => {
     await page.goto('/');
@@ -28,7 +28,7 @@ test.describe('next-meeting bar on phones', () => {
     const zoom = await bar.getByRole('button', { name: 'Join in Zoom' }).boundingBox();
     const referrals = bar.getByRole('link', { name: 'Referrals' });
     await expect(referrals).toHaveAttribute('href', '/referrals');
-    await expect(bar.getByRole('link', { name: 'One-on-ones' })).toHaveAttribute('href', '/one-on-ones');
+    await expect(bar.getByRole('link', { name: 'One-to-ones' })).toHaveAttribute('href', '/one-on-ones');
     // The two buttons sit on a second row below the date and Zoom button, still fixed to the bottom.
     const ref = await referrals.boundingBox();
     expect((ref?.y ?? 0) > (zoom?.y ?? 0) + (zoom?.height ?? 0) - 1).toBe(true);

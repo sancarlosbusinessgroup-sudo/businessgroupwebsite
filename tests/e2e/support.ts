@@ -87,7 +87,7 @@ export function trackConsole(page: Page): string[] {
 }
 
 /**
- * Closes the "counts now / waits for confirmation" pop-up that opens after filing a referral, one-on-one, closed
+ * Closes the "counts now / waits for confirmation" pop-up that opens after filing a referral, one-to-one, closed
  * business or visitor (owner, 2026-11-26), so a test can go on using the page. Checks it opened.
  */
 export async function closeFilingNotice(page: Page) {

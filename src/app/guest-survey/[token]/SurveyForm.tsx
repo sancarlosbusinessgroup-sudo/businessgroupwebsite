@@ -61,7 +61,7 @@ export function SurveyForm({ token, firstName }: { token: string; firstName: str
       />
       <TextField
         name="oneOnOneWith"
-        label="Who would you like to have a one-on-one with?"
+        label="Who would you like to have a one-to-one with?"
         maxLength={300}
         defaultValue={v.oneOnOneWith}
         error={errors.oneOnOneWith}

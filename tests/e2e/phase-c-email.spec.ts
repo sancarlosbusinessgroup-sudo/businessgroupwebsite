@@ -140,34 +140,34 @@ test.describe('email notifications', () => {
     expect(await emailsTo(users.member2, new RegExp(prospect), 2500)).toHaveLength(0);
   });
 
-  test('one-on-ones: a request emails the invitee, the answer emails the requester; a report sends no email (counts at once since 2026-12-03)', async ({ page }) => {
+  test('one-to-ones: a request emails the invitee, the answer emails the requester; a report sends no email (counts at once since 2026-12-03)', async ({ page }) => {
     const note = `Email test coffee ${Date.now()}`;
     await login(page, users.member2, undefined, '/one-on-ones');
-    const form = page.getByRole('form', { name: 'Request a one-on-one' });
+    const form = page.getByRole('form', { name: 'Request a one-to-one' });
     await form.getByLabel('Who would you like to meet?').selectOption({ label: 'Ada Admin · Test Admin Co' });
     await form.getByLabel('Message').fill(note);
     await form.getByRole('button', { name: 'Send request' }).click();
     await expect(page.getByText('Request sent.', { exact: false })).toBeVisible();
-    const [req] = await emailsTo(users.admin, /^Riley Second would like a one-on-one/);
+    const [req] = await emailsTo(users.admin, /^Riley Second would like a one-to-one/);
     expect(req?.textContent).toContain(note);
 
     await page.getByRole('button', { name: 'Log out' }).click();
     await login(page, users.admin, undefined, '/one-on-ones');
-    const item = page.getByRole('region', { name: 'One-on-one requests for you' }).getByRole('listitem').filter({ hasText: note });
+    const item = page.getByRole('region', { name: 'One-to-one requests for you' }).getByRole('listitem').filter({ hasText: note });
     await item.getByRole('button', { name: 'Accept' }).click();
-    expect(await emailsTo(users.member2, /^Ada Admin accepted your one-on-one request/)).toHaveLength(1);
+    expect(await emailsTo(users.member2, /^Ada Admin accepted your one-to-one request/)).toHaveLength(1);
 
     await page.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
-    await page.getByRole('button', { name: 'Report one-on-one' }).click();
+    await page.getByRole('button', { name: 'Report one-to-one' }).click();
     await expect(page.getByText(/One-on-one reported/)).toBeVisible();
     await closeFilingNotice(page);
-    expect(await emailsTo(users.member2, /^Please confirm your one-on-one with Ada Admin/, 2500)).toHaveLength(0);
+    expect(await emailsTo(users.member2, /^Please confirm your one-to-one with Ada Admin/, 2500)).toHaveLength(0);
   });
 
-  test('one-on-one request: the invitee can Accept, Decline or Send a message; the message reaches the requester (owner, 2026-10-24)', async ({ page }) => {
+  test('one-to-one request: the invitee can Accept, Decline or Send a message; the message reaches the requester (owner, 2026-10-24)', async ({ page }) => {
     const note = `Message test coffee ${Date.now()}`;
     await login(page, users.member2, undefined, '/one-on-ones');
-    const form = page.getByRole('form', { name: 'Request a one-on-one' });
+    const form = page.getByRole('form', { name: 'Request a one-to-one' });
     await form.getByLabel('Who would you like to meet?').selectOption({ label: 'Ada Admin · Test Admin Co' });
     await form.getByLabel('Message').fill(note);
     await form.getByRole('button', { name: 'Send request' }).click();
@@ -175,7 +175,7 @@ test.describe('email notifications', () => {
 
     await page.getByRole('button', { name: 'Log out' }).click();
     await login(page, users.admin, undefined, '/one-on-ones');
-    const item = page.getByRole('region', { name: 'One-on-one requests for you' }).getByRole('listitem').filter({ hasText: note });
+    const item = page.getByRole('region', { name: 'One-to-one requests for you' }).getByRole('listitem').filter({ hasText: note });
     await expect(item.getByRole('button', { name: 'Accept' })).toBeVisible();
     await expect(item.getByRole('button', { name: 'Decline' })).toBeVisible();
     await item.getByRole('button', { name: 'Send a message' }).click();
@@ -187,11 +187,11 @@ test.describe('email notifications', () => {
     await box.getByRole('button', { name: 'Send message' }).click();
     await expect(item.getByText('Message sent.')).toBeVisible();
     await expectAccessible(page);
-    const [mail] = await emailsTo(users.member2, /^Ada Admin sent you a message about your one-on-one request/);
+    const [mail] = await emailsTo(users.member2, /^Ada Admin sent you a message about your one-to-one request/);
     expect(mail?.textContent).toContain(reason);
     // The request stays open after a message; then the invitee declines.
     await item.getByRole('button', { name: 'Decline' }).click();
-    const [declined] = await emailsTo(users.member2, /^Ada Admin declined your one-on-one request/);
+    const [declined] = await emailsTo(users.member2, /^Ada Admin declined your one-to-one request/);
     expect(declined?.textContent).toContain(reason);
 
     // The requester sees the message with the request.

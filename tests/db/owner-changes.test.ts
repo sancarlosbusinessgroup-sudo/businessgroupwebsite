@@ -83,7 +83,7 @@ describe('cancelled meetings', () => {
   });
 });
 
-describe('one-on-one requests', () => {
+describe('one-to-one requests', () => {
   it('a member asks another; only the two of them (and admins) see it; the invitee accepts', async () => {
     await tx(async (c) => {
       await actAs(c, ids.member);

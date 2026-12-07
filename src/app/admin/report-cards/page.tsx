@@ -73,7 +73,7 @@ export default async function ReportCardsPage({ searchParams }: { searchParams: 
                       <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 p-4">
                         <strong className="text-heading min-w-[200px]">{m.name}</strong>
                         <span className="text-ink-muted text-sm">
-                          Attendance {pct == null ? '—' : `${pct}%`} · {m.card.oneOnOnes} one-on-ones · {m.card.referralsGiven} referrals · {m.card.visitors}{' '}
+                          Attendance {pct == null ? '—' : `${pct}%`} · {m.card.oneOnOnes} one-to-ones · {m.card.referralsGiven} referrals · {m.card.visitors}{' '}
                           visitors
                         </span>
                         {sum ? (

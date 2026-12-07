@@ -4,7 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { COUNTED_BADGE, filingNotices, WAITING_BADGE, type FilingKind } from '@/lib/filing-notices';
 import type { ActionState } from '@/lib/validation';
 
-// Pop-up after filing a referral, one-on-one, closed business or visitor (owner, 2026-11-26): says whether it already
+// Pop-up after filing a referral, one-to-one, closed business or visitor (owner, 2026-11-26): says whether it already
 // counts in the stats, leaderboards and slides, or waits for the other member's confirmation.
 //
 // One host for the whole site (in the root layout), fed by the forms' actions. It can't live inside a form: marking a

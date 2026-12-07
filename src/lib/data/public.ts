@@ -221,7 +221,7 @@ export const getMemberCount = shared('getMemberCount', ['directory'], async (): 
 
 /**
  * Rolling 12-month activity for the public stats banner (owner meeting 2026-10-30): referrals passed and confirmed
- * one-on-ones. Counts only, read with the service role (visitors can't read these tables); null if that key is missing.
+ * one-to-ones. Counts only, read with the service role (visitors can't read these tables); null if that key is missing.
  */
 export const getYearActivity = shared(
   'getYearActivity',

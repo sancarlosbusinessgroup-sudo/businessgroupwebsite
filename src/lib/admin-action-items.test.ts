@@ -73,7 +73,7 @@ describe('Items that Need Immediate Action (owner, 2026-11-24)', () => {
     expect(one({ status: 'visited', zoomSentAt: daysAgo(9) })!.title).toBe('Send Gina Guest the application form');
     expect(one({ status: 'visited', applyInviteAt: daysAgo(1) })).toBeUndefined();
     const app = [{ id: 'p1', name: 'Gina Guest', email: 'GINA@example.test', created_at: daysAgo(1) }];
-    expect(one({ status: 'applied' }, app)!.title).toBe('Finish Gina Guest’s one-on-ones');
+    expect(one({ status: 'applied' }, app)!.title).toBe('Finish Gina Guest’s one-to-ones');
     expect(one({ status: 'applied', one_on_ones_done_at: daysAgo(0) }, app)).toMatchObject({
       title: 'Approve Gina Guest’s application',
       href: '/admin/guests#application-p1',

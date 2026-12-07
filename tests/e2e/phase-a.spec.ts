@@ -69,7 +69,7 @@ test.describe('members', () => {
     await expect(page.getByRole('heading', { name: 'Leaderboard' })).toBeVisible();
     const board = page.getByRole('region', { name: 'Leaderboard' });
     // Owner, 2026-12-05: closed business is ranked by count next to names; dollar amounts never are.
-    for (const m of ['One-on-ones', 'Referrals', 'Closed business', 'Visitors brought']) {
+    for (const m of ['One-to-ones', 'Referrals', 'Closed business', 'Visitors brought']) {
       await expect(board.getByRole('heading', { name: m })).toBeVisible();
     }
     await expect(board.getByText(/\$\d/)).toHaveCount(0);
@@ -119,10 +119,10 @@ test.describe('members', () => {
     expect((await db('directory_downloads?select=id')).length).toBe(before + 2);
   });
 
-  test('one-on-one form has no star rating', async ({ page }) => {
+  test('one-to-one form has no star rating', async ({ page }) => {
     await page.goto('/one-on-ones');
     await expect(page.getByRole('radio', { name: /stars?$/ })).toHaveCount(0);
-    await expect(page.getByText('How was the one-on-one?')).toHaveCount(0);
+    await expect(page.getByText('How was the one-to-one?')).toHaveCount(0);
   });
 
   test('members cannot open admin stats or the CSV export', async ({ page }) => {
@@ -173,7 +173,7 @@ test.describe('admins', () => {
     const csv = await download(page, 'Download CSV');
     expect(csv.name).toMatch(/^member-stats-.*\.csv$/);
     expect(csv.text).toContain(
-      'First name,Last name,Business,One-on-ones,Referrals given,Referrals received,Closed business,Closed business received,Business given ($),Business received ($),Visitors brought',
+      'First name,Last name,Business,One-to-ones,Referrals given,Referrals received,Closed business,Closed business received,Business given ($),Business received ($),Visitors brought',
     );
     expect(csv.text).toContain('Lindqvist');
   });

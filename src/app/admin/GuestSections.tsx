@@ -489,7 +489,7 @@ function SurveyAnswers({ survey }: { survey: Survey | Survey[] | null }) {
         ) : null}
         {s.one_on_one_with ? (
           <div>
-            <dt className="font-semibold">One-on-one with</dt>
+            <dt className="font-semibold">One-to-one with</dt>
             <dd className="m-0">{s.one_on_one_with}</dd>
           </div>
         ) : null}

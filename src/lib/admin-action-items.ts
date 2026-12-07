@@ -179,15 +179,15 @@ export function buildActionItems(d: ActionInput): ActionItem[] {
               ...base,
               key: `guest-${g.id}`,
               title: `Approve ${g.name}’s application`,
-              detail: `Stage: applied ${short(app.created_at)}, one-on-ones with the Membership Committee done. Approve (or decline) the application.`,
+              detail: `Stage: applied ${short(app.created_at)}, one-to-ones with the Membership Committee done. Approve (or decline) the application.`,
               href: `/admin/guests#application-${app.id}`,
               tone: 'amber',
             }
           : {
               ...base,
               key: `guest-${g.id}`,
-              title: `Finish ${g.name}’s one-on-ones`,
-              detail: `Stage: applied ${short(app.created_at)}. Mark the Membership Committee one-on-ones done when they are complete, then approve.`,
+              title: `Finish ${g.name}’s one-to-ones`,
+              detail: `Stage: applied ${short(app.created_at)}. Mark the Membership Committee one-to-ones done when they are complete, then approve.`,
               tone: 'teal',
             },
       );

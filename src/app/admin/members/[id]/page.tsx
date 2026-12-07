@@ -171,10 +171,10 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
 
             <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="oo-h">
               <h2 id="oo-h" className="h3">
-                One-on-ones ({ooRes.data?.length ?? 0})
+                One-to-ones ({ooRes.data?.length ?? 0})
               </h2>
               {!ooRes.data?.length ? (
-                <EmptyState title="No one-on-ones yet" />
+                <EmptyState title="No one-to-ones yet" />
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-4 p-0">
                   {ooRes.data.map((o) => {
@@ -190,7 +190,7 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
                           </span>
                         </p>
                         <OneOnOneEditForm o={{ id: o.id, met_on: o.met_on, confirmed_at: o.confirmed_at, other, reported }} />
-                        <ConfirmDelete action={adminDeleteOneOnOne} id={o.id} what={`one-on-one with ${other}`} className="self-start" />
+                        <ConfirmDelete action={adminDeleteOneOnOne} id={o.id} what={`one-to-one with ${other}`} className="self-start" />
                       </li>
                     );
                   })}
@@ -200,7 +200,7 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
 
             <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="req-h">
               <h2 id="req-h" className="h3">
-                One-on-one requests ({reqRes.data?.length ?? 0})
+                One-to-one requests ({reqRes.data?.length ?? 0})
               </h2>
               {!reqRes.data?.length ? (
                 <EmptyState title="No requests" />

@@ -95,18 +95,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <div className="min-w-0 flex-[3_1_520px]">
               <NextMeetingCard meeting={next} member />
             </div>
-            {/* One-on-ones count when reported (owner, 2026-12-03); this only shows if an older report still waits. */}
+            {/* One-to-ones count when reported (owner, 2026-12-03); this only shows if an older report still waits. */}
             {pending.length ? (
               <section className="card min-w-0 flex-[2_1_320px] p-5" aria-labelledby="pending-h">
                 <h2 id="pending-h" className="h3">
                   Pending confirmations
                 </h2>
-                <p className="text-ink-muted m-0 mb-2.5 text-sm">Confirm one-on-ones someone else reported with you.</p>
+                <p className="text-ink-muted m-0 mb-2.5 text-sm">Confirm one-to-ones someone else reported with you.</p>
                 <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                   {pending.map((p) => (
                     <li key={p.id} className="border-line flex items-center justify-between gap-2.5 rounded-xl border p-3">
                       <div className="text-[15px]">
-                        <strong>{personName(p.reporter)} had a one-on-one with you</strong>
+                        <strong>{personName(p.reporter)} had a one-to-one with you</strong>
                         <div className="text-ink-muted text-[13px]">{formatShortDate(new Date(p.met_on + 'T12:00:00Z'))}</div>
                       </div>
                       <form action={confirmOneOnOne}>
@@ -132,7 +132,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 </h2>
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
                   {[
-                    { href: '/one-on-ones', t: 'One-on-one', d: 'Log a meeting with another member' },
+                    { href: '/one-on-ones', t: 'One-to-one', d: 'Log a meeting with another member' },
                     { href: '/referrals', t: 'Referral slip', d: 'Pass business to another member' },
                     { href: '/closed-business', t: 'Closed business', d: 'Mark a referral you received as closed business' },
                     { href: '/meetings', t: 'Sign up to speak', d: '5-min education or 10-min presentation' },
@@ -173,13 +173,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   Full leaderboard and totals →
                 </Link>
                 {recent.length === 0 ? (
-                  <p className="text-ink-muted m-0 mt-2 text-[15px]">No one-on-ones reported in the last 30 days.</p>
+                  <p className="text-ink-muted m-0 mt-2 text-[15px]">No one-to-ones reported in the last 30 days.</p>
                 ) : (
                   <ul className="m-0 mt-2 list-none p-0">
                     {recent.map((o) => (
                       <li key={o.id} className="border-line-soft flex justify-between gap-3 border-t py-3 text-[15px]">
                         <span>
-                          <strong>{personName(o.reporter)}</strong> had a one-on-one with {personName(o.partner)}
+                          <strong>{personName(o.reporter)}</strong> had a one-to-one with {personName(o.partner)}
                         </span>
                         <span className="text-ink-muted flex-none">{formatShortDate(new Date(o.met_on + 'T12:00:00Z')).replace(/, \d{4}$/, '')}</span>
                       </li>

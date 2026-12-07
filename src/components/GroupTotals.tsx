@@ -7,7 +7,7 @@ import { LiveNumber } from './LiveNumber';
  */
 export function GroupTotalsTiles({ totals, label }: { totals: GroupTotals; label: string }) {
   const tiles = [
-    { k: 'One-on-ones', v: totals.one_on_ones },
+    { k: 'One-to-ones', v: totals.one_on_ones },
     { k: 'Referrals', v: totals.referrals },
     { k: 'Closed business', v: totals.closed_deals },
     { k: 'Visitors', v: totals.visitors },

@@ -23,9 +23,9 @@ export function ReportForm({ members, today, defaultPartner }: Props) {
     <form action={action} onSubmit={onSubmit} noValidate className="card flex flex-col gap-[18px] p-6" aria-labelledby="report-h">
       <div>
         <h2 id="report-h" className="font-display m-0 text-[22px]">
-          Report a one-on-one
+          Report a one-to-one
         </h2>
-        <p className="text-ink-muted m-0 text-sm">For a one-on-one that already happened. Your signed-in account is recorded as the reporter.</p>
+        <p className="text-ink-muted m-0 text-sm">For a one-to-one that already happened. Your signed-in account is recorded as the reporter.</p>
       </div>
       {state.status === 'success' ? <Notice tone="success">{state.message}</Notice> : null}
       {state.status === 'error' && state.message ? <Notice tone="error">{state.message}</Notice> : null}
@@ -66,7 +66,7 @@ export function ReportForm({ members, today, defaultPartner }: Props) {
       />
       <div className="border-line-soft flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <span className="text-ink-muted text-sm">Private details stay out of group summaries.</span>
-        <SubmitButton pendingText="Reporting…">Report one-on-one</SubmitButton>
+        <SubmitButton pendingText="Reporting…">Report one-to-one</SubmitButton>
       </div>
     </form>
   );

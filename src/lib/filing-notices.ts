@@ -1,5 +1,5 @@
 // Pop-up after filing activity (owner, 2026-11-26): tells the member that what they just filed already counts in the
-// stats, leaderboards and meeting slides. Since 2026-12-03 nothing waits for another member: one-on-ones count when
+// stats, leaderboards and meeting slides. Since 2026-12-03 nothing waits for another member: one-to-ones count when
 // reported, and the receiver of a referral gets no email (the slip shows up live on their pages).
 
 export type FilingKind = 'referral' | 'one_on_one_counted' | 'one_on_one_already_reported' | 'closed_business_filed' | 'closed_business_marked' | 'visitor';
@@ -24,13 +24,13 @@ export const filingNotices: Record<FilingKind, FilingNotice> = {
     next: 'The member you referred sees it on their Referrals page and will update the slip as they follow up.',
   },
   one_on_one_counted: {
-    title: 'Your one-on-one is confirmed!',
+    title: 'Your one-to-one is confirmed!',
     counted: true,
     body: 'It is already included in the group’s stats, the leaderboards and the meeting slides, once for each of you.',
-    next: 'The other member doesn’t need to do anything. You can see it in your one-on-one history.',
+    next: 'The other member doesn’t need to do anything. You can see it in your one-to-one history.',
   },
   one_on_one_already_reported: {
-    title: 'Your one-on-one is confirmed!',
+    title: 'Your one-to-one is confirmed!',
     counted: true,
     body: 'The other member had already reported it. It counts in the stats and leaderboards, once for each of you.',
   },

@@ -56,7 +56,7 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
       "Open a member to edit their profile, contact phone, category, status, photo and logo, and to fix anything they filed. Every change you make to someone else's record is kept in the change history.",
     steps: [
       'Lists every member account. Open a member to change their profile, phone, category, status, photo and logo.',
-      'From a member’s page you can also fix or delete the referrals, one-on-ones, events and gallery photos they filed.',
+      'From a member’s page you can also fix or delete the referrals, one-to-ones, events and gallery photos they filed.',
       'Only Viv, Ced, Rachanee and Shermaine can make someone an admin or remove the admin role. Nobody can change their own role.',
       'Admins can’t change a member’s sign-in email; members change it themselves in My profile.',
       'Every change you make to someone else’s record is saved in Change history.',
@@ -90,9 +90,9 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
   },
   '/admin/activity': {
     summary:
-      'Referral slips, one-on-ones and member events, newest first. Delete a duplicate or a mistake here; it is removed for everyone and from the stats.',
+      'Referral slips, one-to-ones and member events, newest first. Delete a duplicate or a mistake here; it is removed for everyone and from the stats.',
     steps: [
-      'Every referral slip, one-on-one and member event, newest first.',
+      'Every referral slip, one-to-one and member event, newest first.',
       'Delete a duplicate or a mistake here. It is removed for everyone and from the stats, leaderboard and BARP Champion points.',
       'To edit (rather than delete) something a member filed, open that member on the Members tab.',
       'Directory downloads: who downloaded the member directory, and when.',
@@ -103,7 +103,7 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
       'A BARP Champion at every meeting: the ranking of points earned since the previous meeting, the automatic pick, and where you confirm it or choose someone else with a reason. Lifetime points are shown too.',
     steps: [
       'Each meeting has its own champion (owner, 2026-11-23): points earned from the end of the previous meeting to the end of this one. Points reported during the meeting count.',
-      'Points: 1 for each referral given, 1 for each one-on-one done (once per pair of members), 1 for attending the meeting, 1 for each visitor brought who attended and 1 for each closed business (to the member who gave the referral; the dollar value earns nothing extra). From January 2027 also 1 for a 5-minute presentation and 2 for a 10-minute presentation.',
+      'Points: 1 for each referral given, 1 for each one-to-one done (once per pair of members), 1 for attending the meeting, 1 for each visitor brought who attended and 1 for each closed business (to the member who gave the referral; the dollar value earns nothing extra). From January 2027 also 1 for a 5-minute presentation and 2 for a 10-minute presentation.',
       'To qualify, a member must attend the meeting (a substitute counts) once its attendance is taken. Ties go to more closed business (by value), then more referrals.',
       'The slide shows the leader live: press Refresh (or R) on the slides to include points reported during the meeting.',
       'After the meeting the top qualifying member is recorded automatically, once the attendance is in (or a day later). You can confirm the pick earlier or choose someone else with a reason.',
@@ -113,10 +113,10 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
   },
   '/admin/report-cards': {
     summary:
-      'A report card per member for each quarter, for coaching check-ins: attendance, lateness, one-on-ones, referrals, visitors and presentations, compared with the goals you set.',
+      'A report card per member for each quarter, for coaching check-ins: attendance, lateness, one-to-ones, referrals, visitors and presentations, compared with the goals you set.',
     steps: [
       'Pick a quarter. The website started tracking in October 2026, so Q4 2026 is the first one.',
-      'Set the group’s quarterly goals (one-on-ones, referrals, visitors, attendance %). Leave a goal blank for no goal. Goals apply to every quarter shown.',
+      'Set the group’s quarterly goals (one-to-ones, referrals, visitors, attendance %). Leave a goal blank for no goal. Goals apply to every quarter shown.',
       'Meetings count only once their attendance was taken, and only those after the member joined. “Left early” follows the corrections made on Attendance.',
       'Closed business shows as counts only, never dollars.',
       'Download one member’s card as a PDF from their row, or every card in one PDF.',
@@ -124,11 +124,11 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
   },
   '/admin/stats': {
     summary:
-      'Per-member counts for any period: one-on-ones, referrals, closed business and visitors. Admins only; members see the leaderboard and group totals.',
+      'Per-member counts for any period: one-to-ones, referrals, closed business and visitors. Admins only; members see the leaderboard and group totals.',
     steps: [
-      'Per-member counts for the period you choose: one-on-ones, referrals given and received, closed business given and received with its dollar value, and visitors brought.',
+      'Per-member counts for the period you choose: one-to-ones, referrals given and received, closed business given and received with its dollar value, and visitors brought.',
       'Only admins see these numbers. Members see the leaderboard and group totals on their dashboard.',
-      'A one-on-one counts for both members as soon as one of them reports it. Referrals and closed business count for the member who gave the referral.',
+      'A one-to-one counts for both members as soon as one of them reports it. Referrals and closed business count for the member who gave the referral.',
       'Sort by any column, and download the table as a CSV file for a spreadsheet.',
     ],
   },

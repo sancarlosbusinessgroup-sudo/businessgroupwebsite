@@ -193,8 +193,8 @@ test.describe('members invite a guest', () => {
     await expect(report).toHaveAttribute('aria-expanded', 'true');
     await expect(nav.getByRole('link', { name: 'Referrals', exact: true })).toBeVisible();
     // Moving down into the list keeps it open.
-    await nav.getByRole('link', { name: 'One-on-ones', exact: true }).hover();
-    await expect(nav.getByRole('link', { name: 'One-on-ones', exact: true })).toBeVisible();
+    await nav.getByRole('link', { name: 'One-to-ones', exact: true }).hover();
+    await expect(nav.getByRole('link', { name: 'One-to-ones', exact: true })).toBeVisible();
     await page.mouse.move(5, 700);
     await expect(report).toHaveAttribute('aria-expanded', 'false');
     await expect(nav.getByRole('link', { name: 'Referrals', exact: true })).toBeHidden();

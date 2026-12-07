@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PASSWORD, STACK, expectAccessible, login, serviceKey, users } from './support';
 
-// Owner decisions 2026-10-23 (evening): private one-on-one notes shown to their author, BARP Champion, account deletion.
+// Owner decisions 2026-10-23 (evening): private one-to-one notes shown to their author, BARP Champion, account deletion.
 
 async function rest(path: string, method = 'GET', body?: unknown) {
   const key = await serviceKey();
@@ -20,12 +20,12 @@ const profileBy = async (first: string, last: string) =>
 
 test.describe.configure({ mode: 'serial' });
 
-test('the private note on a one-on-one report is shown only to the member who wrote it', async ({ page }) => {
+test('the private note on a one-to-one report is shown only to the member who wrote it', async ({ page }) => {
   await login(page, users.member, undefined, '/one-on-ones');
   await page.getByLabel('Who did you meet with?').selectOption({ label: 'Grace Nakamura · Laurel Street Chiropractic' });
   await page.getByLabel(/^Private note/).fill('Follow up about the January workshop');
-  await page.getByRole('button', { name: 'Report one-on-one' }).click();
-  const hist = page.getByRole('region', { name: 'My one-on-one history' });
+  await page.getByRole('button', { name: 'Report one-to-one' }).click();
+  const hist = page.getByRole('region', { name: 'My one-to-one history' });
   await expect(hist.getByText('My private note: Follow up about the January workshop')).toBeVisible();
   const me = await idOf(users.member);
   await rest(`one_on_ones?reporter_id=eq.${me}&partner_id=eq.${(await profileBy('Grace', 'Nakamura')).id}`, 'DELETE');

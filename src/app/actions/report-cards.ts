@@ -14,7 +14,7 @@ const goal = (max: number, label: string) =>
     .transform((v) => (v === '' ? null : Number(v)));
 
 const goalsSchema = z.object({
-  one_on_ones: goal(200, 'One-on-ones'),
+  one_on_ones: goal(200, 'One-to-ones'),
   referrals: goal(200, 'Referrals'),
   visitors: goal(200, 'Visitors'),
   attendance_pct: goal(100, 'Attendance'),

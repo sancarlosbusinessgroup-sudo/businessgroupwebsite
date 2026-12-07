@@ -15,7 +15,7 @@ export function DeleteAccountForm() {
         Delete my account
       </h2>
       <p className="text-ink-muted m-0 text-sm">
-        This removes your login, profile, photo, logo, contact details and meeting RSVPs for good, and you leave the directory. Referral slips and one-on-ones
+        This removes your login, profile, photo, logo, contact details and meeting RSVPs for good, and you leave the directory. Referral slips and one-to-ones
         you shared with other members stay in their history as “Former member”. This can’t be undone.
       </p>
       {!open ? (

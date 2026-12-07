@@ -1,7 +1,7 @@
 import { localDateKey } from './dates';
 
 // Member report cards (owner, 2026-11-24): a quarterly check-in sheet per member for the Member Coach, from what the
-// website tracks (attendance, one-on-ones, referrals, visitors, presentations), against goals admins set. Tracking on
+// website tracks (attendance, one-to-ones, referrals, visitors, presentations), against goals admins set. Tracking on
 // the website started in October 2026, so the first quarter with data is Q4 2026.
 
 export const FIRST_QUARTER = '2026-Q4';
@@ -96,7 +96,7 @@ export function reportCardLines(c: ReportCardInput, goals: Goals, opts: { closed
     { key: 'left_early', label: 'Left early', value: String(c.leftEarly), goal: null, met: null },
     {
       key: 'one_on_ones',
-      label: 'One-on-ones (confirmed)',
+      label: 'One-to-ones (confirmed)',
       value: String(c.oneOnOnes),
       goal: goals.one_on_ones == null ? null : String(goals.one_on_ones),
       met: vs(c.oneOnOnes, goals.one_on_ones),

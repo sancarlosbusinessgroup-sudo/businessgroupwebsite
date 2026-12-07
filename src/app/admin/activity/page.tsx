@@ -73,7 +73,7 @@ export default async function AdminActivityPage() {
         <h1 className="font-display m-0 text-[clamp(28px,3.4vw,40px)] font-extrabold">Member Activity</h1>
         <AdminNav current="/admin/activity" />
         <HowThisWorks tab="/admin/activity">
-          Referral slips (including closed business), one-on-ones, visitors brought and member events, newest first. The lists update by themselves as members
+          Referral slips (including closed business), one-to-ones, visitors brought and member events, newest first. The lists update by themselves as members
           report. Delete a duplicate or a mistake here; it is removed for everyone and from the stats. Directory downloads are at the bottom.
         </HowThisWorks>
 
@@ -106,10 +106,10 @@ export default async function AdminActivityPage() {
 
         <section className="card flex flex-col gap-3 p-5" aria-labelledby="ooo-h">
           <h2 id="ooo-h" className="font-display m-0 text-xl font-extrabold">
-            One-on-ones ({ooos.length})
+            One-to-ones ({ooos.length})
           </h2>
           {ooos.length === 0 ? (
-            <EmptyState title="No one-on-ones yet" />
+            <EmptyState title="No one-to-ones yet" />
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
               {ooos.map((o) => (
@@ -123,7 +123,7 @@ export default async function AdminActivityPage() {
                   <ConfirmDelete
                     action={deleteOneOnOne}
                     id={o.id}
-                    what={`one-on-one on ${day(o.met_on)} between ${nm(o.reporter as Person)} and ${nm(o.partner as Person)}`}
+                    what={`one-to-one on ${day(o.met_on)} between ${nm(o.reporter as Person)} and ${nm(o.partner as Person)}`}
                   />
                 </li>
               ))}

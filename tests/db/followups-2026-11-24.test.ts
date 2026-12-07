@@ -43,7 +43,7 @@ describe('group_totals_window (slides: since the last meeting)', () => {
         const [r] = await q(`select group_totals_window(now() - interval '14 days', now() + interval '1 hour') as t`);
         const t = r!.t as Record<string, number>;
         expect(t.referrals).toBe(1);
-        // Since 2026-12-03 a one-on-one is confirmed when it is saved (trigger), so both count.
+        // Since 2026-12-03 a one-to-one is confirmed when it is saved (trigger), so both count.
         expect(t.one_on_ones).toBe(2);
       },
     );
@@ -215,8 +215,8 @@ describe('report_card_goals', () => {
   });
 });
 
-describe('one-on-ones count when reported (owner, 2026-12-03)', () => {
-  it('a member reporting a one-on-one saves it already confirmed, whatever they send', async () => {
+describe('one-to-ones count when reported (owner, 2026-12-03)', () => {
+  it('a member reporting a one-to-one saves it already confirmed, whatever they send', async () => {
     await as(user(ids.member), async (q) => {
       const rows = await q(
         `insert into one_on_ones (reporter_id, partner_id, met_on) values ($1, $2, (now() at time zone 'America/Los_Angeles')::date - 3) returning confirmed_at`,

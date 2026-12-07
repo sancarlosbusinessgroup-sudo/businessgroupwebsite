@@ -21,7 +21,7 @@ import { createClient } from '../supabase/server';
 
 type Db = SupabaseClient<Database>;
 
-/** A scoring window. `ooGte`/`ooLt`: the one-on-one dates counted ([gte, lt)); `month` turns on the 2027 rules. */
+/** A scoring window. `ooGte`/`ooLt`: the one-to-one dates counted ([gte, lt)); `month` turns on the 2027 rules. */
 type Window = { from: string | null; to: string; ooGte: string | null; ooLt: string; month?: string; perfectAttendanceBonus?: boolean };
 
 /**

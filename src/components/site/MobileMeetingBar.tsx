@@ -18,8 +18,8 @@ type Props = {
 /**
  * Phones only: a bar fixed to the bottom of the screen with the next meeting's date (owner, 2026-10-24).
  * Logged out: "Log In". Logged in: "Join in Zoom" (which checks members in during the meeting), and a second row
- * with "Referrals" and "One-on-ones". When live chat is on, a round chat button sits beside Log In (visitors) or
- * beside One-on-ones (members), replacing the floating chat bubble on phones. Hidden on the meeting slides.
+ * with "Referrals" and "One-to-ones". When live chat is on, a round chat button sits beside Log In (visitors) or
+ * beside One-to-ones (members), replacing the floating chat bubble on phones. Hidden on the meeting slides.
  */
 export function MobileMeetingBar({ meetingId, when, member, chatEnabled }: Props) {
   const pathname = usePathname();
@@ -82,7 +82,7 @@ export function MobileMeetingBar({ meetingId, when, member, chatEnabled }: Props
                 Referrals
               </Link>
               <Link href="/one-on-ones" className="btn btn-ghost-band btn-sm w-full">
-                One-on-ones
+                One-to-ones
               </Link>
             </nav>
             {chatButton}

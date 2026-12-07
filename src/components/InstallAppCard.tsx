@@ -46,7 +46,7 @@ export function InstallAppCard() {
         Add BARP to your phone
       </h2>
       <p className="text-ink-muted m-0 text-[15px]">
-        Get a BARP icon on your home screen that opens full screen, with shortcuts to report a referral or a one-on-one.
+        Get a BARP icon on your home screen that opens full screen, with shortcuts to report a referral or a one-to-one.
       </p>
       {state === 'ios' ? (
         <ol className="text-ink-soft m-0 flex list-decimal flex-col gap-1 pl-5 text-[15px]">

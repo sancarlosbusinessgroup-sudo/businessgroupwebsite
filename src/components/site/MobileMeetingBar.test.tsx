@@ -26,9 +26,9 @@ describe('MobileMeetingBar', () => {
     expect(openLiveChat).toHaveBeenCalledOnce();
   });
 
-  it('members: the chat button sits to the right of "One-on-ones" in the second row', () => {
+  it('members: the chat button sits to the right of "One-to-ones" in the second row', () => {
     render(<MobileMeetingBar meetingId="m-1" when={when} member chatEnabled />);
-    const oneOnOnes = screen.getByRole('link', { name: 'One-on-ones' });
+    const oneOnOnes = screen.getByRole('link', { name: 'One-to-ones' });
     const chat = screen.getByRole('button', { name: 'Chat with support' });
     expect(oneOnOnes.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Join in Zoom' })).toBeInTheDocument();

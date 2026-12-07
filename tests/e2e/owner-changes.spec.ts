@@ -51,7 +51,7 @@ test.describe('home and header', () => {
     await expect(invite.getByRole('link', { name: /LinkedIn/ })).toHaveCount(0);
   });
 
-  test('members: "Report Activity" opens a submenu with Referrals and One-on-ones @responsive', async ({ page }) => {
+  test('members: "Report Activity" opens a submenu with Referrals and One-to-ones @responsive', async ({ page }) => {
     await login(page, users.member);
     await page.goto('/dashboard');
     if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole('button', { name: 'Menu' }).click();
@@ -66,22 +66,22 @@ test.describe('home and header', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toBeFocused();
     await toggle.click();
-    await nav.getByRole('link', { name: 'One-on-ones', exact: true }).click();
+    await nav.getByRole('link', { name: 'One-to-ones', exact: true }).click();
     await expect(page).toHaveURL('/one-on-ones');
     if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole('button', { name: 'Menu' }).click();
     await nav.getByRole('button', { name: 'Report Activity' }).click();
-    await expect(nav.getByRole('link', { name: 'One-on-ones', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'One-to-ones', exact: true })).toHaveAttribute('aria-current', 'page');
     await nav.getByRole('link', { name: 'Referrals', exact: true }).click();
     await expect(page).toHaveURL('/referrals');
   });
 });
 
-test.describe('one-on-ones', () => {
-  test('the page has a report form and a request form; a requested one-on-one is accepted by the other member', async ({ page }) => {
+test.describe('one-to-ones', () => {
+  test('the page has a report form and a request form; a requested one-to-one is accepted by the other member', async ({ page }) => {
     const errors = trackConsole(page);
     await login(page, users.member, undefined, '/one-on-ones');
-    await expect(page.getByRole('heading', { name: 'Report a one-on-one' })).toBeVisible();
-    const form = page.getByRole('form', { name: 'Request a one-on-one' });
+    await expect(page.getByRole('heading', { name: 'Report a one-to-one' })).toBeVisible();
+    const form = page.getByRole('form', { name: 'Request a one-to-one' });
     await form.getByRole('button', { name: 'Send request' }).click();
     await expect(form.getByText('Choose who you would like to meet')).toBeVisible();
     await form.getByLabel('Who would you like to meet?').selectOption({ label: 'Riley Second · Second Test Bakery' });
@@ -95,7 +95,7 @@ test.describe('one-on-ones', () => {
     await page.getByRole('button', { name: 'Log out' }).click();
     await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
     await login(page, users.member2, undefined, '/one-on-ones');
-    const incoming = page.getByRole('region', { name: 'One-on-one requests for you' });
+    const incoming = page.getByRole('region', { name: 'One-to-one requests for you' });
     const item = incoming.getByRole('listitem').filter({ hasText: 'Morgan Member' }).first();
     await expect(item.getByText('“Coffee next week to swap referral ideas?”')).toBeVisible();
     await item.getByRole('button', { name: 'Accept' }).click();
@@ -264,12 +264,12 @@ test.describe('banners, directory, profile and support (second request of the da
     await expect(card.getByText('AL', { exact: true })).toBeVisible();
   });
 
-  test('member profile: bridge photo banner, name in white, no one-on-one or referral buttons', async ({ page }) => {
+  test('member profile: bridge photo banner, name in white, no one-to-one or referral buttons', async ({ page }) => {
     await page.goto('/members/harbor-lane-realty');
     const name = page.getByRole('heading', { level: 1, name: 'Avery Lindqvist' });
     expect(await name.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 255, 255)');
     await expect(page.locator('img[src*="hero-bridge"]')).toBeAttached();
-    await expect(page.getByRole('link', { name: 'Request a one-on-one' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Request a one-to-one' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Refer business' })).toHaveCount(0);
     await expectAccessible(page);
   });

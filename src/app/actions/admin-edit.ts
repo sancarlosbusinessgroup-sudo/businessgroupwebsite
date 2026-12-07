@@ -1,7 +1,7 @@
 'use server';
 
 // Admins editing what members own: profiles, contact phone, meetings and presentation slots, gallery captions,
-// referrals, one-on-ones, one-on-one requests and RSVPs (owner, 2026-10-27).
+// referrals, one-to-ones, one-to-one requests and RSVPs (owner, 2026-10-27).
 // The database enforces every rule (RLS is_admin(), the owner-only role guard, the audit-log triggers); the checks
 // here keep side effects (emails) from running for anyone who isn't an admin.
 
@@ -447,7 +447,7 @@ export async function adminDeleteGalleryPhoto(formData: FormData): Promise<void>
   revalidatePath('/');
 }
 
-// --- Activity records (referrals, one-on-ones, requests) ----------------------
+// --- Activity records (referrals, one-to-ones, requests) ----------------------
 
 /** Correct a referral slip: prospect name, status, amount, notes. */
 export async function adminUpdateReferral(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -485,7 +485,7 @@ export async function adminDeleteReferral(formData: FormData): Promise<void> {
   for (const who of [data?.from_id, data?.to_id]) if (who) revalidatePath(`/admin/members/${who}`);
 }
 
-/** Correct a one-on-one: the date, and whether it counts as confirmed. */
+/** Correct a one-to-one: the date, and whether it counts as confirmed. */
 export async function adminUpdateOneOnOne(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formToObject(formData);
   const parsed = adminOneOnOneSchema.safeParse(values);
@@ -502,7 +502,7 @@ export async function adminUpdateOneOnOne(_prev: ActionState, formData: FormData
     .select('reporter_id, partner_id');
   if (error || !data?.length) {
     const dup = error && /one_on_ones_pair_day_uidx|duplicate key/.test(error.message);
-    return { status: 'error', message: dup ? 'These two already have a one-on-one on that date.' : GENERIC, values };
+    return { status: 'error', message: dup ? 'These two already have a one-to-one on that date.' : GENERIC, values };
   }
   for (const p of ['/one-on-ones', '/dashboard', '/admin/activity', '/admin/stats']) revalidatePath(p);
   for (const who of [data[0]?.reporter_id, data[0]?.partner_id]) if (who) revalidatePath(`/admin/members/${who}`);
@@ -519,7 +519,7 @@ export async function adminDeleteOneOnOne(formData: FormData): Promise<void> {
   for (const who of [data?.reporter_id, data?.partner_id]) if (who) revalidatePath(`/admin/members/${who}`);
 }
 
-/** Close or reopen a one-on-one request on a member's behalf. */
+/** Close or reopen a one-to-one request on a member's behalf. */
 export async function adminSetOneOnOneRequest(formData: FormData): Promise<void> {
   const id = uuid.safeParse(formData.get('id'));
   const status = z.enum(['pending', ...oneOnOneRequestStatuses]).safeParse(formData.get('status'));

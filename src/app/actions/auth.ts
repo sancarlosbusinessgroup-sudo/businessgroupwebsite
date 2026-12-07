@@ -224,7 +224,7 @@ export async function chooseOwnPassword(_prev: ActionState, formData: FormData):
 }
 
 /** My profile → Delete my account (owner chose "Option A", 2026-10-23): the person and their personal data are deleted;
- *  referral slips and one-on-ones shared with others stay as "Former member". */
+ *  referral slips and one-to-ones shared with others stay as "Former member". */
 export async function deleteMyAccount(_prev: ActionState, formData: FormData): Promise<ActionState> {
   if (String(formData.get('confirm') ?? '').trim() !== 'DELETE') return { status: 'error', errors: { confirm: 'Type DELETE in capitals to confirm' } };
   const supabase = await createClient();

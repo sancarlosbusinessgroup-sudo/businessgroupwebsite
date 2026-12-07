@@ -271,12 +271,12 @@ export function referralStatusEmail(o: {
 
 export function oneOnOneConfirmEmail(o: { siteUrl: string; toFirstName: string; reporterName: string; date: string }): Email {
   return {
-    subject: `Please confirm your one-on-one with ${o.reporterName}`,
+    subject: `Please confirm your one-to-one with ${o.reporterName}`,
     ...layout({
       siteUrl: o.siteUrl,
       preheader: 'One click to confirm.',
-      heading: `Confirm your one-on-one, ${o.toFirstName}`,
-      blocks: [{ p: `${o.reporterName} reported a one-on-one with you on ${o.date}. Please confirm it so it counts for both of you.` }],
+      heading: `Confirm your one-to-one, ${o.toFirstName}`,
+      blocks: [{ p: `${o.reporterName} reported a one-to-one with you on ${o.date}. Please confirm it so it counts for both of you.` }],
       cta: { label: 'Confirm it', href: `${o.siteUrl}/one-on-ones` },
       footer: prefsFooter(o.siteUrl),
     }),
@@ -292,13 +292,13 @@ export function oneOnOneRequestEmail(o: {
   message?: string | null;
 }): Email {
   return {
-    subject: `${o.requesterName} would like a one-on-one`,
+    subject: `${o.requesterName} would like a one-to-one`,
     ...layout({
       siteUrl: o.siteUrl,
-      preheader: 'Accept or decline on your One-on-ones page.',
+      preheader: 'Accept or decline on your One-to-ones page.',
       heading: `${o.requesterName} would like to meet, ${o.toFirstName}`,
       blocks: [
-        { p: `${o.requesterName} (${o.business}) asked for a one-on-one with you${o.date ? ` and suggested ${o.date}` : ''}.` },
+        { p: `${o.requesterName} (${o.business}) asked for a one-to-one with you${o.date ? ` and suggested ${o.date}` : ''}.` },
         ...(o.message ? [{ quote: o.message }] : []),
       ],
       cta: { label: 'Accept or decline', href: `${o.siteUrl}/one-on-ones` },
@@ -316,35 +316,35 @@ export function oneOnOneAnswerEmail(o: {
   message?: string | null;
 }): Email {
   return {
-    subject: o.accepted ? `${o.inviteeName} accepted your one-on-one request` : `${o.inviteeName} declined your one-on-one request`,
+    subject: o.accepted ? `${o.inviteeName} accepted your one-to-one request` : `${o.inviteeName} declined your one-to-one request`,
     ...layout({
       siteUrl: o.siteUrl,
       preheader: o.accepted ? 'Time to set a date.' : 'Maybe another time.',
-      heading: o.accepted ? 'Your one-on-one is on' : 'One-on-one request declined',
+      heading: o.accepted ? 'Your one-to-one is on' : 'One-to-one request declined',
       blocks: [
         {
           p: o.accepted
-            ? `${o.inviteeName} accepted your request, ${o.toFirstName}. Reach out to set a time, then report it on the One-on-ones page once you’ve met.`
+            ? `${o.inviteeName} accepted your request, ${o.toFirstName}. Reach out to set a time, then report it on the One-to-ones page once you’ve met.`
             : `${o.inviteeName} can’t meet right now, ${o.toFirstName}. There are plenty of other members to get to know.`,
         },
         ...(o.message ? [{ p: `Their message:` }, { quote: o.message }] : []),
       ],
-      cta: { label: 'Open One-on-ones', href: `${o.siteUrl}/one-on-ones` },
+      cta: { label: 'Open One-to-ones', href: `${o.siteUrl}/one-on-ones` },
       footer: prefsFooter(o.siteUrl),
     }),
   };
 }
 
-/** The invitee pressed "Send a message" on a one-on-one request, e.g. to explain why they need to decline (owner, 2026-10-24). */
+/** The invitee pressed "Send a message" on a one-to-one request, e.g. to explain why they need to decline (owner, 2026-10-24). */
 export function oneOnOneMessageEmail(o: { siteUrl: string; toFirstName: string; inviteeName: string; message: string }): Email {
   return {
-    subject: `${o.inviteeName} sent you a message about your one-on-one request`,
+    subject: `${o.inviteeName} sent you a message about your one-to-one request`,
     ...layout({
       siteUrl: o.siteUrl,
       preheader: `A note from ${o.inviteeName} about your request.`,
       heading: `A message from ${o.inviteeName}`,
-      blocks: [{ p: `${o.inviteeName} replied to your one-on-one request, ${o.toFirstName}:` }, { quote: o.message }],
-      cta: { label: 'Open One-on-ones', href: `${o.siteUrl}/one-on-ones` },
+      blocks: [{ p: `${o.inviteeName} replied to your one-to-one request, ${o.toFirstName}:` }, { quote: o.message }],
+      cta: { label: 'Open One-to-ones', href: `${o.siteUrl}/one-on-ones` },
       footer: prefsFooter(o.siteUrl),
     }),
   };
@@ -686,7 +686,7 @@ export function guestSurveyEmail(o: { siteUrl: string; firstName: string; link: 
       heading: `How was the meeting, ${o.firstName}?`,
       blocks: [
         { p: 'We’d love to hear what you thought. It’s five short questions and takes about a minute.' },
-        { p: 'Are you coming back? Interested in joining? What was most interesting? Who would you like a one-on-one with?' },
+        { p: 'Are you coming back? Interested in joining? What was most interesting? Who would you like a one-to-one with?' },
       ],
       cta: { label: 'Answer the survey', href: o.link },
       footer: `You get this email because you visited ${site.name}.`,
@@ -712,7 +712,7 @@ export function guestSurveyAnswerEmail(o: {
     ['Coming back?', answerLabel(o.comingBack)],
     ['Interested in joining?', answerLabel(o.interestedInJoining)],
     ['Most interesting part', o.mostInteresting || '—'],
-    ['Would like a one-on-one with', o.oneOnOneWith || '—'],
+    ['Would like a one-to-one with', o.oneOnOneWith || '—'],
   ];
   if (o.comments) list.push(['Anything else', o.comments]);
   return {
@@ -762,7 +762,7 @@ export function adminDigestEmail(o: {
     subject: `Weekly digest: ${o.week}`,
     ...layout({
       siteUrl: o.siteUrl,
-      preheader: `${o.referrals} referrals, ${o.oneOnOnes} one-on-ones, ${o.pending} pending applicants.`,
+      preheader: `${o.referrals} referrals, ${o.oneOnOnes} one-to-ones, ${o.pending} pending applicants.`,
       heading: `This week at ${site.name}`,
       blocks: [
         {
@@ -770,7 +770,7 @@ export function adminDigestEmail(o: {
             ['Pending applicants', String(o.pending)],
             ['New guest requests', String(o.guests)],
             ['Referrals filed', String(o.referrals)],
-            ['One-on-ones confirmed', String(o.oneOnOnes)],
+            ['One-to-ones confirmed', String(o.oneOnOnes)],
             ['Closed business', `${o.closedDeals} (${o.closedAmount})`],
             ...(o.nextMeeting ? ([['Next meeting', o.nextMeeting]] as [string, string][]) : []),
             ...(o.openSlots ? ([['Open speaker slots', o.openSlots]] as [string, string][]) : []),
@@ -917,12 +917,12 @@ export function meetingRecapEmail(o: {
   });
   blocks.push({ links: [['Main meeting presentation', o.slidesHref]] });
   blocks.push({ h: 'Please report your networking activity' });
-  blocks.push({ p: 'Passed a referral or had a one-on-one? It takes under a minute, and it feeds the leaderboard and group totals we show at each meeting.' });
+  blocks.push({ p: 'Passed a referral or had a one-to-one? It takes under a minute, and it feeds the leaderboard and group totals we show at each meeting.' });
   blocks.push({ button: ['Report my activity', `${o.siteUrl}/dashboard`] });
   blocks.push({
     links: [
       ['Report a referral', `${o.siteUrl}/referrals`],
-      ['Report a one-on-one', `${o.siteUrl}/one-on-ones`],
+      ['Report a one-to-one', `${o.siteUrl}/one-on-ones`],
       ['Help & how-to', `${o.siteUrl}/support`],
     ],
   });
@@ -988,7 +988,7 @@ export function accountDeletedEmail(o: { siteUrl: string; toFirstName: string; n
       blocks: [
         { p: `Hi ${o.toFirstName}, ${o.name} (${o.business}) deleted their account on the website today. Their profile, photo and contact details are gone.` },
         {
-          p: 'Referral slips and one-on-ones they shared with other members are kept and now show as "Former member". If they were on the Management list or held a presentation slot, please update those.',
+          p: 'Referral slips and one-to-ones they shared with other members are kept and now show as "Former member". If they were on the Management list or held a presentation slot, please update those.',
         },
       ],
       cta: { label: 'Open Admin', href: `${o.siteUrl}/admin` },
@@ -1111,7 +1111,7 @@ export function managementRecapEmail(o: ManagementRecap & { siteUrl: string; fir
     const eyebrow = v.signedIn ? 'Signed in at the meeting' : v.zoomOnly ? 'In Zoom only (not signed up on the website)' : undefined;
     blocks.push({ item: { eyebrow, title: v.name, lines } });
   }
-  if (o.visitors.length) blocks.push({ p: 'Next steps for each visitor are on Admin → Guest invite requests: Invite to apply, one-on-ones, then Approved.' });
+  if (o.visitors.length) blocks.push({ p: 'Next steps for each visitor are on Admin → Guest invite requests: Invite to apply, one-to-ones, then Approved.' });
 
   const notes: string[] = [];
   for (const m of o.atLimit) notes.push(`${m.name} has missed ${m.missed} meetings in the last 6 months (the limit is ${ABSENCE_LIMIT}).`);
@@ -1119,7 +1119,7 @@ export function managementRecapEmail(o: ManagementRecap & { siteUrl: string; fir
     notes.push(`${o.unmatchedZoom} Zoom ${o.unmatchedZoom === 1 ? 'name needs' : 'names need'} matching to a member or visitor on Admin → Attendance.`);
   if (o.pendingApplications)
     notes.push(`${o.pendingApplications} membership ${o.pendingApplications === 1 ? 'application is' : 'applications are'} waiting for approval.`);
-  if (o.guestsAwaitingOneOnOnes.length) notes.push(`One-on-ones with the Membership Committee not done yet: ${o.guestsAwaitingOneOnOnes.join(', ')}.`);
+  if (o.guestsAwaitingOneOnOnes.length) notes.push(`One-to-ones with the Membership Committee not done yet: ${o.guestsAwaitingOneOnOnes.join(', ')}.`);
   if (o.next) {
     notes.push(
       o.next.openSlots.length

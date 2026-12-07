@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { anon, as, ids, user, withClient, type Query } from './helpers';
 
 // Migration 20261125000002_live_activity.sql (owner, 2026-11-25): activity counters that open pages watch to update
-// live, plus duplicate guards for one-on-ones and referral slips.
+// live, plus duplicate guards for one-to-ones and referral slips.
 
 type Versions = Record<'referrals' | 'one_on_ones' | 'visitors' | 'attendance' | 'champion', number>;
 const versions = async (q: Query): Promise<Versions> =>
@@ -59,7 +59,7 @@ describe('activity_versions: bumped on every report, edit and delete', () => {
     });
   });
 
-  it('one-on-ones: report, confirm, delete', async () => {
+  it('one-to-ones: report, confirm, delete', async () => {
     await as(user(ids.member), async (q) => {
       const v0 = await versions(q);
       const [o] = (await q(`insert into public.one_on_ones (reporter_id, partner_id, met_on) values ($1, $2, current_date - 40) returning id`, [
@@ -118,7 +118,7 @@ describe('activity_versions: bumped on every report, edit and delete', () => {
 });
 
 describe('duplicate guards', () => {
-  it('the same two members on the same day is one one-on-one, whoever reports it', async () => {
+  it('the same two members on the same day is one one-to-one, whoever reports it', async () => {
     await as(user(ids.member), async (q) => {
       await q(`insert into public.one_on_ones (reporter_id, partner_id, met_on) values ($1, $2, current_date - 50)`, [ids.member, ids.member3]);
       expect(
@@ -143,7 +143,7 @@ describe('duplicate guards', () => {
     });
   });
 
-  it('another day is a different one-on-one', async () => {
+  it('another day is a different one-to-one', async () => {
     await as(user(ids.member), async (q) => {
       await q(`insert into public.one_on_ones (reporter_id, partner_id, met_on) values ($1, $2, current_date - 60)`, [ids.member, ids.member3]);
       await q(`insert into public.one_on_ones (reporter_id, partner_id, met_on) values ($1, $2, current_date - 61)`, [ids.member, ids.member3]);

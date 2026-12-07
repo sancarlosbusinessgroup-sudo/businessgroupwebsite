@@ -5,7 +5,7 @@ import { filingNotices, type FilingKind } from './filing-notices';
 // (leaderboard_window / group_totals_window). Since 2026-12-03 nothing waits for another member.
 describe('filing notices', () => {
   const kinds = Object.keys(filingNotices) as FilingKind[];
-  it('covers referrals, one-on-ones (both cases), closed business (both ways) and visitors', () => {
+  it('covers referrals, one-to-ones (both cases), closed business (both ways) and visitors', () => {
     expect(kinds.sort()).toEqual([
       'closed_business_filed',
       'closed_business_marked',
@@ -35,9 +35,9 @@ describe('the pop-up does not repeat the page’s own saved messages word for wo
     const pageMessages = [
       'referral slip sent',
       'closed business filed',
-      'one-on-one reported',
+      'one-to-one reported',
       'is logged as your visitor',
-      'had already reported this one-on-one',
+      'had already reported this one-to-one',
     ];
     for (const n of Object.values(filingNotices)) for (const m of pageMessages) expect(`${n.title} ${n.body} ${n.next ?? ''}`.toLowerCase()).not.toContain(m);
   });

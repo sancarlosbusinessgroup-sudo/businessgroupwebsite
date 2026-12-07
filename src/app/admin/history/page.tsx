@@ -19,8 +19,8 @@ const tableLabels: Record<string, string> = {
   member_events: 'Member event',
   gallery_photos: 'Gallery photo',
   referrals: 'Referral',
-  one_on_ones: 'One-on-one',
-  one_on_one_requests: 'One-on-one request',
+  one_on_ones: 'One-to-one',
+  one_on_one_requests: 'One-to-one request',
   rsvps: 'RSVP',
 };
 const actionLabels = { insert: 'Added', update: 'Changed', delete: 'Removed' } as const;

@@ -35,7 +35,7 @@ export const memberNav: readonly NavItem[] = [
     label: 'Report Activity',
     children: [
       { href: '/referrals', label: 'Referrals' },
-      { href: '/one-on-ones', label: 'One-on-ones' },
+      { href: '/one-on-ones', label: 'One-to-ones' },
       { href: '/closed-business', label: 'Closed Businesses' },
       // Owner meeting 2026-10-30: members log the visitors they brought.
       { href: '/visitors-brought', label: 'Visitors brought' },
@@ -77,7 +77,7 @@ export const memberGuideVideos = {
     { file: '03-dashboard', title: 'Your Dashboard', duration: '1:09', text: 'Next meeting, leaderboard, your weekly ask and your invite link.' },
     { file: '04-meetings', title: 'Meetings and attendance', duration: '1:47', text: 'RSVP, join on Zoom, sign up to speak, upload slides, attendance.' },
     { file: '05-referrals', title: 'Giving a referral', duration: '1:03', text: 'Send a referral slip and update the ones you received.' },
-    { file: '06-one-on-ones', title: 'One-on-ones', duration: '1:06', text: 'Accept requests, report a one-on-one and request one.' },
+    { file: '06-one-on-ones', title: 'One-to-ones', duration: '1:06', text: 'Accept requests, report a one-to-one and request one.' },
     { file: '07-closed-business', title: 'Closed business', duration: '0:39', text: 'Mark a referral you received as closed business.' },
     { file: '08-visitors-brought', title: 'Visitors you brought', duration: '0:41', text: 'Log a guest you brought to a meeting.' },
     { file: '09-invite-guest', title: 'Inviting a guest', duration: '0:49', text: 'Invite someone to an upcoming meeting.' },
@@ -170,13 +170,13 @@ export const adminLinks = [
   {
     href: '/admin/activity',
     label: 'Member Activity',
-    blurb: 'Referral slips, one-on-ones, member events and directory downloads. Delete duplicates or mistakes.',
+    blurb: 'Referral slips, one-to-ones, member events and directory downloads. Delete duplicates or mistakes.',
   },
-  { href: '/admin/stats', label: 'Member Stats', blurb: 'Per-member counts for any period: one-on-ones, referrals, closed business and visitors.' },
+  { href: '/admin/stats', label: 'Member Stats', blurb: 'Per-member counts for any period: one-to-ones, referrals, closed business and visitors.' },
   {
     href: '/admin/report-cards',
     label: 'Report Cards',
-    blurb: 'A quarterly check-in sheet per member for coaching: attendance, one-on-ones, referrals and visitors against the group’s goals.',
+    blurb: 'A quarterly check-in sheet per member for coaching: attendance, one-to-ones, referrals and visitors against the group’s goals.',
   },
   { href: '/admin/champion', label: 'BARP Champion', blurb: 'The points ranking for each meeting’s champion. Confirm the pick or choose someone else.' },
   { href: '/admin/leadership', label: 'Management', blurb: 'Who is listed in the Management section of the About page and on the Management Team slide.' },
@@ -211,7 +211,7 @@ export const values = [
 export const metrics = [
   { title: 'Referrals', text: 'Members share leads, introductions and opportunities. A referral is any warm connection that may help another business grow.' },
   {
-    title: 'One-on-ones',
+    title: 'One-to-ones',
     text: "Friendly, focused meetings between members to learn how to refer each other's business, services, goals and ideal prospects, and to deepen relationships.",
   },
   { title: 'Closed business', text: "When a referral turns into closed business, it's counted. It shows how conversations have become real results." },
@@ -253,8 +253,8 @@ export const visitTips = [
 export const joinSteps = [
   { title: 'Get invited', text: 'Through a member, or request an invite below.' },
   { title: 'Visit up to twice as a guest', text: 'Attend up to two meetings, then submit your application.' },
-  { title: '3 one-on-ones', text: 'With three Membership Committee members, then the committee reviews your application.' },
-  { title: 'Connect & grow', text: 'Keep having one-on-ones with your fellow referral partners and grow your business by referral.' },
+  { title: '3 one-to-ones', text: 'With three Membership Committee members, then the committee reviews your application.' },
+  { title: 'Connect & grow', text: 'Keep having one-to-ones with your fellow referral partners and grow your business by referral.' },
 ];
 
 /** Agreement terms from the Member Application Form. */
@@ -290,7 +290,7 @@ export const referralStatusLabels = {
  * shown only as a group total, never next to names (admins still see who on Member stats).
  */
 export const leaderboardMetrics = [
-  { key: 'one_on_ones', label: 'One-on-ones' },
+  { key: 'one_on_ones', label: 'One-to-ones' },
   { key: 'referrals', label: 'Referrals' },
   // Owner, 2026-12-05: closed business is ranked by how many (never by dollars; dollars are a group total only).
   { key: 'closed_deals', label: 'Closed business' },
@@ -338,7 +338,7 @@ export const supportIntro = [
 export const supportTopics = [
   { title: 'Logging in', text: 'First-time sign-in, forgotten passwords and email codes.' },
   { title: 'Your profile', text: 'Your photo, business details, website and weekly ask.' },
-  { title: 'Reporting activity', text: 'Referral slips, dollar values and one-on-one reports or requests.' },
+  { title: 'Reporting activity', text: 'Referral slips, dollar values and one-to-one reports or requests.' },
   { title: 'Meetings & events', text: 'The meeting schedule, Zoom links, speaker slots and member events.' },
   { title: 'Visiting & joining', text: 'Requesting a guest invite and the membership application.' },
   { title: 'Something not working', text: 'A page that looks wrong, an error message or a button that does nothing.' },
@@ -354,8 +354,8 @@ export const supportFaq = [
     a: 'Log in, open My profile and choose “Change photo”. Your photo is shown on your directory card and profile. To take it off, choose “Remove photo”.',
   },
   {
-    q: 'How do I report a referral or a one-on-one?',
-    a: 'Log in and open Report Activity in the menu. Choose Referrals to file a referral slip, One-on-ones to report or request a one-on-one, or Closed Businesses to mark a referral as closed business or file closed business you forgot to report.',
+    q: 'How do I report a referral or a one-to-one?',
+    a: 'Log in and open Report Activity in the menu. Choose Referrals to file a referral slip, One-to-ones to report or request a one-to-one, or Closed Businesses to mark a referral as closed business or file closed business you forgot to report.',
   },
   { q: 'Where is the Zoom link?', a: 'Members find it on the Meetings page (“Open Zoom link”). It is shared with logged-in members only.' },
   {

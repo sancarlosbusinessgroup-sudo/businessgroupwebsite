@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STACK, expectAccessible, login, serviceKey, trackConsole, users } from './support';
 
-// Pop-up after filing (owner, 2026-11-26): after a referral, one-on-one, closed business or visitor is filed, a pop-up
+// Pop-up after filing (owner, 2026-11-26): after a referral, one-to-one, closed business or visitor is filed, a pop-up
 // says whether it already counts in the stats, leaderboards and slides, or waits for the other member's confirmation.
 
 test.describe.configure({ mode: 'serial' });
@@ -52,7 +52,7 @@ test('referral: "Counted now" pop-up, accessible, and it opens again for the nex
   expect(errors).toEqual([]);
 });
 
-test('one-on-one: "Counted now" at once (no confirmation since 2026-12-03); the other member reporting it too also gets "Counted now"', async ({ browser }) => {
+test('one-to-one: "Counted now" at once (no confirmation since 2026-12-03); the other member reporting it too also gets "Counted now"', async ({ browser }) => {
   // Use a past date nobody else in the tests uses for this pair.
   const day = new Date(Date.now() - 9 * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
   const a = await browser.newContext();
@@ -62,8 +62,8 @@ test('one-on-one: "Counted now" at once (no confirmation since 2026-12-03); the 
   const fa = pa.locator('form[aria-labelledby="report-h"]');
   await fa.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
   await fa.getByLabel('Activity date').fill(day);
-  await fa.getByRole('button', { name: 'Report one-on-one' }).click();
-  await expectNotice(pa, 'Counted now', /^Your one-on-one is confirmed!$/);
+  await fa.getByRole('button', { name: 'Report one-to-one' }).click();
+  await expectNotice(pa, 'Counted now', /^Your one-to-one is confirmed!$/);
   await expect(notice(pa)).toContainText('doesn’t need to do anything');
   await gotIt(pa);
 
@@ -74,11 +74,11 @@ test('one-on-one: "Counted now" at once (no confirmation since 2026-12-03); the 
   const fb = pb.locator('form[aria-labelledby="report-h"]');
   await fb.getByLabel('Who did you meet with?').selectOption({ label: 'Morgan Member · Test Member Studio' });
   await fb.getByLabel('Activity date').fill(day);
-  await fb.getByRole('button', { name: 'Report one-on-one' }).click();
-  await expectNotice(pb, 'Counted now', /^Your one-on-one is confirmed!$/);
+  await fb.getByRole('button', { name: 'Report one-to-one' }).click();
+  await expectNotice(pb, 'Counted now', /^Your one-to-one is confirmed!$/);
   await gotIt(pb);
 
-  // Clean up: remove this pair's one-on-one on that day.
+  // Clean up: remove this pair's one-to-one on that day.
   const key = await serviceKey();
   await fetch(`${STACK}/rest/v1/one_on_ones?met_on=eq.${day}`, { method: 'DELETE', headers: { apikey: key, Authorization: `Bearer ${key}` } });
   await Promise.all([a.close(), b.close()]);

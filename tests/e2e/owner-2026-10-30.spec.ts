@@ -122,7 +122,7 @@ test('every admin tab: short description under the menu, "Read more" drops down 
     await expect(how.locator('li').first()).toBeHidden();
   }
   await page.goto('/admin/champion');
-  await expect(page.getByText(/1 point for each referral given, 1 for each one-on-one done/).first()).toBeVisible();
+  await expect(page.getByText(/1 point for each referral given, 1 for each one-to-one done/).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Member recap' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Management recap' })).toBeVisible();
 });

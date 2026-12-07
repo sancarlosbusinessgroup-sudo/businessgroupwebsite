@@ -273,7 +273,7 @@ export async function updateReferral(_prev: ActionState, formData: FormData): Pr
   return { status: 'success', message: 'Saved.', values, ...(newlyClosed ? { filing: 'closed_business_marked' as const } : {}) };
 }
 
-// --- One-on-ones ------------------------------------------------------------
+// --- One-to-ones ------------------------------------------------------------
 
 export async function reportOneOnOne(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formToObject(formData);
@@ -295,12 +295,12 @@ export async function reportOneOnOne(_prev: ActionState, formData: FormData): Pr
   }
   revalidatePath('/one-on-ones');
   revalidatePath('/dashboard');
-  return { status: 'success', message: 'One-on-one reported. Thanks for keeping your activity current!', filing: 'one_on_one_counted' };
+  return { status: 'success', message: 'One-to-one reported. Thanks for keeping your activity current!', filing: 'one_on_one_counted' };
 }
 
 /**
- * The same two members already have a one-on-one on that day (owner, 2026-11-25: no double counting). If the other
- * member reported it, it already counts once for each of them (since 2026-12-03 one-on-ones count when reported);
+ * The same two members already have a one-to-one on that day (owner, 2026-11-25: no double counting). If the other
+ * member reported it, it already counts once for each of them (since 2026-12-03 one-to-ones count when reported);
  * an older one still waiting for confirmation is confirmed now.
  */
 async function sameDayOneOnOne(
@@ -325,13 +325,13 @@ async function sameDayOneOnOne(
     revalidatePath('/dashboard');
     return {
       status: 'success',
-      message: 'The other member had already reported this one-on-one, so it wasn’t saved twice. It counts once for each of you.',
+      message: 'The other member had already reported this one-to-one, so it wasn’t saved twice. It counts once for each of you.',
       filing: 'one_on_one_already_reported',
     };
   }
   return {
     status: 'error',
-    message: 'This one-on-one is already reported for that day, so it wasn’t saved twice. You can see it in your one-on-one history.',
+    message: 'This one-to-one is already reported for that day, so it wasn’t saved twice. You can see it in your one-to-one history.',
     values,
   };
 }
@@ -446,7 +446,7 @@ export async function removeProfileMedia(input: { kind: 'avatar' | 'logo' }): Pr
 }
 
 // --- Deleting what you filed (owner, 2026-10-23) ------------------------------
-// Members delete the referral slips and one-on-ones they filed; admins delete any. The database enforces who may.
+// Members delete the referral slips and one-to-ones they filed; admins delete any. The database enforces who may.
 
 export async function deleteReferral(formData: FormData): Promise<void> {
   const id = z.uuid().safeParse(formData.get('id'));
@@ -545,7 +545,7 @@ export async function respondGalleryTag(_prev: ActionState, formData: FormData):
   return { status: 'success', message: approve ? 'Thanks! You approved this photo.' : 'Got it: this photo won’t be shown.' };
 }
 
-// --- One-on-one requests ------------------------------------------------------
+// --- One-to-one requests ------------------------------------------------------
 
 export async function requestOneOnOne(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formToObject(formData);
@@ -570,9 +570,9 @@ export async function requestOneOnOne(_prev: ActionState, formData: FormData): P
         : GENERIC;
     return { status: 'error', message, values };
   }
-  after(() => safely('one-on-one request', () => onOneOnOneRequested(requestId)));
+  after(() => safely('one-to-one request', () => onOneOnOneRequested(requestId)));
   revalidatePath('/one-on-ones');
-  return { status: 'success', message: 'Request sent. They will see it on their One-on-ones page.' };
+  return { status: 'success', message: 'Request sent. They will see it on their One-to-ones page.' };
 }
 
 export async function respondOneOnOneRequest(formData: FormData): Promise<void> {
@@ -583,7 +583,7 @@ export async function respondOneOnOneRequest(formData: FormData): Promise<void> 
   if (!user) return;
   const { error } = await supabase.rpc('respond_one_on_one_request', { p_id: id.data, p_status: status.data });
   const reqId = id.data;
-  if (!error) after(() => safely('one-on-one answer', () => onOneOnOneAnswered(reqId)));
+  if (!error) after(() => safely('one-to-one answer', () => onOneOnOneAnswered(reqId)));
   revalidatePath('/one-on-ones');
 }
 
@@ -604,7 +604,7 @@ export async function replyOneOnOneRequest(_prev: ActionState, formData: FormDat
   const { data: repliedAt, error } = await supabase.rpc('reply_one_on_one_request', { p_id: id.data, p_message: message.data });
   if (error || !repliedAt) return { status: 'error', message: 'The message could not be sent. Please refresh the page and try again.', values };
   const reqId = id.data;
-  after(() => safely('one-on-one message', () => onOneOnOneMessage(reqId, repliedAt)));
+  after(() => safely('one-to-one message', () => onOneOnOneMessage(reqId, repliedAt)));
   revalidatePath('/one-on-ones');
   return { status: 'success' };
 }

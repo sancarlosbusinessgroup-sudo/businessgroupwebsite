@@ -276,14 +276,14 @@ test.describe('guest steps', () => {
 test('report cards: goals, a member’s card and the PDF', async ({ page }) => {
   await login(page, users.admin, undefined, '/admin/report-cards');
   await expect(page.getByRole('heading', { level: 1, name: 'Report Cards' })).toBeVisible();
-  await page.getByLabel('One-on-ones').fill('6');
+  await page.getByLabel('One-to-ones').fill('6');
   await page.getByLabel('Attendance (%)').fill('75');
   await page.getByRole('button', { name: 'Save goals' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Goals saved.' })).toBeVisible();
   const card = page.getByRole('listitem').filter({ has: page.getByText('Morgan Member', { exact: true }) });
   await card.getByText('Morgan Member', { exact: true }).click();
   const table = card.getByRole('table', { name: /Report card for Morgan Member/ });
-  await expect(table.getByRole('row').filter({ hasText: 'One-on-ones (confirmed)' })).toContainText('6');
+  await expect(table.getByRole('row').filter({ hasText: 'One-to-ones (confirmed)' })).toContainText('6');
   const href = await card.getByRole('link', { name: /Download Morgan Member’s card/ }).getAttribute('href');
   const pdf = await page.request.get(href!);
   expect(pdf.headers()['content-type']).toBe('application/pdf');

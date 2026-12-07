@@ -73,8 +73,8 @@ test('Leaderboard page: the changed tile counts up, glows teal with "+1", then s
   await expectTealGlow(tile);
   await expect(tile.locator('.live-delta')).toHaveText('+1');
   await expect(tile.locator('dd')).toHaveText(`${before + 1}+1`);
-  // Only what changed is highlighted: one-on-ones did not change.
-  await expect(totalsTile(page, 'One-on-ones').locator('[data-live-flash]')).toHaveCount(0);
+  // Only what changed is highlighted: one-to-ones did not change.
+  await expect(totalsTile(page, 'One-to-ones').locator('[data-live-flash]')).toHaveCount(0);
   // Morgan's referrals count on the leaderboard glows too.
   await expect(page.getByRole('list', { name: 'Referrals leaders' }).locator('li', { hasText: 'Morgan Member' }).locator('[data-live-flash]')).toBeAttached();
   await expect(page.locator('[data-live-status]')).toHaveText(/^Live · updated \d{1,2}:\d{2} [AP]M$/);

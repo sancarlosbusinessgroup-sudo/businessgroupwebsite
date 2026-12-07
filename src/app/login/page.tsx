@@ -11,7 +11,7 @@ const features = [
   { t: 'No membership fees', d: `${site.name} has no dues. We just ask for full participation.` },
   { t: 'Local San Carlos & Peninsula focus', d: 'Connections that are relevant to your local market.' },
   { t: 'Community beyond business', d: 'Friendly and collaborative, inside and outside of meetings.' },
-  { t: 'Accountability through tracking', d: 'One-on-ones, referrals and closed business keep results real.' },
+  { t: 'Accountability through tracking', d: 'One-to-ones, referrals and closed business keep results real.' },
 ];
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; notice?: string }> }) {
@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="eyebrow m-0">{site.name} member growth dashboard</p>
           <h1 className="font-display m-0 text-[clamp(32px,4vw,46px)] leading-[1.08] font-extrabold">More than networking. A system for business growth.</h1>
           <p className="text-ink-soft m-0">
-            Log in to find meeting links, track referrals, one-on-ones and closed business, and see the relationships helping your business grow.
+            Log in to find meeting links, track referrals, one-to-ones and closed business, and see the relationships helping your business grow.
           </p>
           <ul className="m-0 flex list-none flex-col gap-4 p-0">
             {features.map((f) => (

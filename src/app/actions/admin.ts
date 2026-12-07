@@ -294,7 +294,7 @@ export async function sendZoomLink(_prev: ActionState, formData: FormData): Prom
   }
 }
 
-/** Admin "Done?" in the guest list's One-on-ones column: the guest's one-on-ones with leadership are done (or undo). */
+/** Admin "Done?" in the guest list's One-to-ones column: the guest's one-to-ones with leadership are done (or undo). */
 export async function setGuestOneOnOnes(formData: FormData): Promise<void> {
   const id = z.uuid().safeParse(formData.get('id'));
   if (!id.success) return;
@@ -305,7 +305,7 @@ export async function setGuestOneOnOnes(formData: FormData): Promise<void> {
     .from('guest_requests')
     .update({ one_on_ones_done_at: done ? new Date().toISOString() : null })
     .eq('id', id.data);
-  // Guest board (owner, 2026-11-24): the panel interview (one-on-ones with the Membership Committee).
+  // Guest board (owner, 2026-11-24): the panel interview (one-to-ones with the Membership Committee).
   const { data: auth } = await supabase.auth.getUser();
   if (auth.user) await logGuestEvent(supabase, id.data, auth.user.id, 'interview', done ? 'done' : 'not done yet');
   if (done) await advanceGuest(supabase, id.data, 'interview');

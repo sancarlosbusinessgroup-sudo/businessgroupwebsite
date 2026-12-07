@@ -18,7 +18,7 @@ describe('guest phone and website', () => {
     ).rejects.toThrow(/check constraint/);
   });
 
-  it('a new guest request never arrives with its one-on-ones already marked done (only admins mark it later)', async () => {
+  it('a new guest request never arrives with its one-to-ones already marked done (only admins mark it later)', async () => {
     await withClient(async (c) => {
       await c.query('begin');
       try {

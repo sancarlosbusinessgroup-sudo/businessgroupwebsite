@@ -72,7 +72,7 @@ export default async function AdminChampionPage({ searchParams }: { searchParams
         <AdminNav current="/admin/champion" />
         <HowThisWorks tab="/admin/champion">
           A champion at every meeting: the member with the most points earned since the previous meeting, up to the end of this meeting, so points reported
-          during the meeting count. {P.referral} point for each referral given, {P.oneOnOne} for each one-on-one done (once per pair), {P.meeting} for attending
+          during the meeting count. {P.referral} point for each referral given, {P.oneOnOne} for each one-to-one done (once per pair), {P.meeting} for attending
           the meeting, {P.visitor} for each visitor brought who attended and {P.closed} for each closed business (to the member who gave the referral). From January 2027 also {P27.fiveMinute} for a 5-minute presentation and{' '}
           {P27.tenMinute} for a 10-minute presentation. To qualify, a member attends the meeting (a substitute counts) once its attendance is taken. Ties go to
           more closed business, then more referrals. Lifetime points keep adding up and never reset.
@@ -161,7 +161,7 @@ export default async function AdminChampionPage({ searchParams }: { searchParams
                     {!lifetimeView ? <th scope="col">Lifetime points</th> : null}
                     <th scope="col">Referrals</th>
                     {superAdmin ? <th scope="col">Closed business</th> : null}
-                    <th scope="col">One-on-ones</th>
+                    <th scope="col">One-to-ones</th>
                     <th scope="col">Visitors</th>
                     <th scope="col">Meetings</th>
                     <th scope="col">Presentations</th>

@@ -28,7 +28,7 @@ const base: ChampionInput = {
 };
 
 describe('BARP Champion scoring', () => {
-  it('gives one point per referral, one-on-one, meeting attended, visitor brought and closed business', () => {
+  it('gives one point per referral, one-to-one, meeting attended, visitor brought and closed business', () => {
     const rows = scoreChampion({
       ...base,
       referrals: [{ from_id: 'a' }, { from_id: 'a' }],
@@ -45,10 +45,10 @@ describe('BARP Champion scoring', () => {
       ],
       presentations: [{ profile_id: 'b' }],
     });
-    // One point each for a referral, a one-on-one and a meeting attended (owner, 2026-10-30), a visitor brought
+    // One point each for a referral, a one-to-one and a meeting attended (owner, 2026-10-30), a visitor brought
     // (owner meeting 2026-10-30, Part 3) and a closed business (owner, 2026-12-05; its dollar value earns nothing).
-    // Ana: 2 referrals + 1 closed business + 1 one-on-one + 1 meeting = 5 (the substitute earns nothing)
-    // Bob: 1 one-on-one + 2 meetings + 1 visitor = 4 (joined and presentation earn nothing)
+    // Ana: 2 referrals + 1 closed business + 1 one-to-one + 1 meeting = 5 (the substitute earns nothing)
+    // Bob: 1 one-to-one + 2 meetings + 1 visitor = 4 (joined and presentation earn nothing)
     expect(rows.map((r) => [r.name, r.points])).toEqual([
       ['Ana', 5],
       ['Bob', 4],
@@ -95,7 +95,7 @@ describe('BARP Champion scoring', () => {
     expect(jan[1]).toMatchObject({ presentationPoints: 1, perfectAttendance: false });
   });
 
-  it('counts a one-on-one once per pair per month', () => {
+  it('counts a one-to-one once per pair per month', () => {
     const rows = scoreChampion({
       ...base,
       oneOnOnes: [
@@ -165,7 +165,7 @@ describe('per-meeting champion (owner, 2026-11-23)', () => {
     expect(periods[2]).toMatchObject({ from: '2026-12-07T17:30:00.000Z', to: '2027-01-04T17:30:00.000Z', startsAt: '2027-01-04T16:15:00.000Z' });
   });
 
-  it('one-on-ones count from the day after the previous meeting to the meeting day itself', () => {
+  it('one-to-ones count from the day after the previous meeting to the meeting day itself', () => {
     expect(oneOnOneDays({ from: '2026-11-09T17:30:00Z', to: '2026-12-07T17:30:00Z' })).toEqual({ gte: '2026-11-10', lt: '2026-12-08' });
     expect(oneOnOneDays({ from: null, to: '2026-12-07T17:30:00Z' })).toEqual({ gte: null, lt: '2026-12-08' });
     expect(meetingDateLabel('2026-12-07T16:15:00Z')).toBe('Dec 7, 2026');

@@ -24,7 +24,7 @@ import { ReplyToRequest } from './ReplyToRequest';
 import { ReportForm } from './ReportForm';
 import { RequestForm } from './RequestForm';
 
-export const metadata: Metadata = { title: 'One-on-ones' };
+export const metadata: Metadata = { title: 'One-to-ones' };
 
 const day = (d: string) => formatShortDate(new Date(d + 'T12:00:00Z'));
 
@@ -78,24 +78,24 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
             ← Back to dashboard
           </Link>
           <p className="eyebrow m-0 mt-3">Networking activity</p>
-          <h1 className="font-display m-0 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold">One-on-one reporting</h1>
-          <p className="text-ink-muted m-0 mt-1">Report a one-on-one that already happened, or request one with a member you&apos;d like to get to know.</p>
+          <h1 className="font-display m-0 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold">One-to-one reporting</h1>
+          <p className="text-ink-muted m-0 mt-1">Report a one-to-one that already happened, or request one with a member you&apos;d like to get to know.</p>
           <nav aria-label="On this page" className="mt-3 flex flex-wrap gap-2">
             <a className="chip no-underline" href="#report-h">
-              Report a one-on-one
+              Report a one-to-one
             </a>
             <a className="chip no-underline" href="#request-h">
-              Request a one-on-one
+              Request a one-to-one
             </a>
             <a className="chip no-underline" href="#hist-h">
-              My one-on-one history
+              My one-to-one history
             </a>
           </nav>
         </div>
 
         <div className="flex flex-wrap items-start gap-5">
           <div className="flex min-w-0 flex-[3_1_560px] flex-col gap-5">
-            {/* One-on-ones count when reported (owner, 2026-12-03); this only shows if an older report still waits. */}
+            {/* One-to-ones count when reported (owner, 2026-12-03); this only shows if an older report still waits. */}
             {pending.length ? (
               <section className="card flex flex-col gap-2.5 p-5" aria-labelledby="pc-h">
                 <h2 id="pc-h" className="font-display m-0 text-[15px] tracking-[0.06em] uppercase">
@@ -107,7 +107,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
                     <li key={p.id} className="border-line-soft flex items-center justify-between gap-2.5 border-t py-2.5">
                       <div>
                         <strong>
-                          {personName(p.reporter)} had a one-on-one with {me.first_name} {me.last_name}.
+                          {personName(p.reporter)} had a one-to-one with {me.first_name} {me.last_name}.
                         </strong>
                         <div className="text-ink-muted text-[13px]">{day(p.met_on)}</div>
                       </div>
@@ -125,7 +125,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
             {incoming.length ? (
               <section className="card border-teal flex flex-col gap-2.5 border-2 p-5" aria-labelledby="inc-h">
                 <h2 id="inc-h" className="font-display m-0 text-[15px] tracking-[0.06em] uppercase">
-                  One-on-one requests for you
+                  One-to-one requests for you
                 </h2>
                 <ul className="m-0 list-none p-0">
                   {incoming.map((r) => (
@@ -200,7 +200,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
             ) : null}
             <section className="card flex flex-col gap-2.5 p-[18px]" aria-labelledby="mine-h">
               <h2 id="mine-h" className="h3">
-                My one-on-ones
+                My one-to-ones
               </h2>
               <p className="text-ink-muted m-0 text-sm">Past 30 days</p>
               {mine.length === 0 ? (
@@ -213,7 +213,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
                         {day(o.met_on).toUpperCase()} · {o.confirmed_at ? 'CONFIRMED' : 'AWAITING CONFIRMATION'}
                       </span>
                       <strong>
-                        {personName(o.reporter)} had a one-on-one with {personName(o.partner)}.
+                        {personName(o.reporter)} had a one-to-one with {personName(o.partner)}.
                       </strong>
                     </li>
                   ))}
@@ -233,7 +233,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
                     <li key={o.id} className="border-line flex flex-col gap-0.5 rounded-xl border px-3.5 py-3 text-[15px]">
                       <span className="text-teal-text text-xs font-bold">{day(o.met_on).toUpperCase()}</span>
                       <strong>
-                        {personName(o.reporter)} had a one-on-one with {personName(o.partner)}.
+                        {personName(o.reporter)} had a one-to-one with {personName(o.partner)}.
                       </strong>
                       {dupes.has(o.id) ? <span className="text-amber text-[13px]">Potential duplicate</span> : null}
                     </li>
@@ -252,18 +252,18 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
         <section className="card flex flex-col gap-3 p-5" aria-labelledby="hist-h">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="hist-h" className="font-display m-0 text-[22px] font-extrabold">
-              My one-on-one history
+              My one-to-one history
             </h2>
             <span className="text-ink-muted text-sm">
-              {history.length} {history.length === 1 ? 'one-on-one' : 'one-on-ones'} with {people.size} {people.size === 1 ? 'member' : 'different members'}
+              {history.length} {history.length === 1 ? 'one-to-one' : 'one-to-ones'} with {people.size} {people.size === 1 ? 'member' : 'different members'}
             </span>
           </div>
           {history.length === 0 ? (
-            <EmptyState title="No one-on-ones yet">Report your first one-on-one above and it will show here.</EmptyState>
+            <EmptyState title="No one-to-ones yet">Report your first one-to-one above and it will show here.</EmptyState>
           ) : (
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="One-on-one history table">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="One-to-one history table">
               <table className="data-table">
-                <caption className="sr-only">All my one-on-ones, newest first</caption>
+                <caption className="sr-only">All my one-to-ones, newest first</caption>
                 <thead>
                   <tr>
                     <th scope="col">Date</th>
@@ -306,7 +306,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
                             <ConfirmDelete
                               action={deleteOneOnOne}
                               id={o.id}
-                              what={`one-on-one on ${day(o.met_on)} with ${other?.first_name ?? ''} ${other?.last_name ?? ''}`}
+                              what={`one-to-one on ${day(o.met_on)} with ${other?.first_name ?? ''} ${other?.last_name ?? ''}`}
                             />
                           ) : null}
                         </td>

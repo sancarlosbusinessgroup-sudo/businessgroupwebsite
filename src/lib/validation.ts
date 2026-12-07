@@ -156,7 +156,7 @@ export const guestSurveySchema = z.object({
   comingBack: yesMaybeNo('Are you coming back?'),
   interestedInJoining: yesMaybeNo('Are you interested in joining?'),
   mostInteresting: optionalText(1000, 'Most interesting part'),
-  oneOnOneWith: optionalText(300, 'One-on-one with'),
+  oneOnOneWith: optionalText(300, 'One-to-one with'),
   comments: optionalText(1000, 'Anything else'),
 });
 
@@ -309,7 +309,7 @@ export const referralUpdateSchema = z.object({
   closedOn: pastDate(),
 });
 
-/** Asking another member for a one-on-one that hasn't happened yet. */
+/** Asking another member for a one-to-one that hasn't happened yet. */
 export const oneOnOneRequestSchema = (now: Date = new Date()) =>
   z.object({
     inviteeId: uuid('Choose who you would like to meet'),
@@ -673,9 +673,9 @@ export const adminReferralSchema = z.object({
   closedOn: pastDate(),
 });
 
-/** An admin correcting a one-on-one (any date, confirmed or not). */
+/** An admin correcting a one-to-one (any date, confirmed or not). */
 export const adminOneOnOneSchema = z.object({
-  id: uuid('Missing one-on-one'),
+  id: uuid('Missing one-to-one'),
   metOn: z.string({ error: 'Choose the date' }).regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the date'),
   confirmed: checkbox,
 });

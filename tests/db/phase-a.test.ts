@@ -59,7 +59,7 @@ describe('removed in phase A', () => {
   });
 });
 
-describe('one-on-one confirmation', () => {
+describe('one-to-one confirmation', () => {
   it('the partner confirms without a rating', async () => {
     await tx(async (c) => {
       const { rows } = await c.query(`insert into one_on_ones (reporter_id, partner_id, met_on) values ($1,$2,current_date) returning id`, [
@@ -132,13 +132,13 @@ describe('stats', () => {
     return { member: pick(ids.member), member3: pick(ids.member3), all: rows };
   };
 
-  it('admin stats count one-on-ones (confirmed, for both), referrals and closed deals (giver), received deals and visitors', async () => {
+  it('admin stats count one-to-ones (confirmed, for both), referrals and closed deals (giver), received deals and visitors', async () => {
     await tx(async (c) => {
       // Per-member closed business figures are for Super Admins only (owner, 2026-12-04).
       await c.query(`update profiles set is_owner = true where id = $1`, [ids.admin]);
       const from = (await c.query(`select ${today}::text as d`)).rows[0]?.d as string;
       const before = await statsFor(c, from);
-      // confirmed + unconfirmed one-on-one today
+      // confirmed + unconfirmed one-to-one today
       await c.query(`insert into one_on_ones (reporter_id, partner_id, met_on, confirmed_at) values ($1,$2,${today},now())`, [ids.member, ids.member3]);
       await c.query(`insert into one_on_ones (reporter_id, partner_id, met_on) values ($1,$2,${today})`, [ids.member, ids.member3]);
       // two referrals member -> member3, one becomes a closed deal
@@ -200,7 +200,7 @@ describe('stats', () => {
     await expect(as(user(ids.pending), (q) => q(`select group_totals()`))).rejects.toThrow(/members only/);
   });
 
-  it('group totals count each confirmed one-on-one once', async () => {
+  it('group totals count each confirmed one-to-one once', async () => {
     await tx(async (c) => {
       // Per-member closed business figures are for Super Admins only (owner, 2026-12-04).
       await c.query(`update profiles set is_owner = true where id = $1`, [ids.admin]);

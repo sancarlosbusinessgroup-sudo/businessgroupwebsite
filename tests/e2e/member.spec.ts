@@ -13,7 +13,7 @@ test.describe('member area', () => {
       ['/meetings', 'Meetings & attendance'],
       ['/referrals', 'Referral tracker'],
       ['/referrals?tab=business', 'Referral tracker'],
-      ['/one-on-ones', 'One-on-one reporting'],
+      ['/one-on-ones', 'One-to-one reporting'],
       ['/profile', 'Morgan Member'],
       ['/profile?tab=edit', 'My profile'],
       ['/gallery', 'Gallery'],
@@ -98,16 +98,16 @@ test.describe('member area', () => {
     await expect(page.getByText('An admin will review your attendance')).toBeVisible();
   });
 
-  test('report a one-on-one: invalid then valid, appears in my list, counted at once for the partner too (no confirming)', async ({ page }) => {
+  test('report a one-to-one: invalid then valid, appears in my list, counted at once for the partner too (no confirming)', async ({ page }) => {
     await page.goto('/one-on-ones');
-    await page.getByRole('button', { name: 'Report one-on-one' }).click();
+    await page.getByRole('button', { name: 'Report one-to-one' }).click();
     await expect(page.getByText('Choose who you met with')).toBeVisible();
     await page.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
     await page.getByLabel('Private note').fill('Great fit for catering referrals.');
-    await page.getByRole('button', { name: 'Report one-on-one' }).click();
+    await page.getByRole('button', { name: 'Report one-to-one' }).click();
     await expect(page.getByText(/One-on-one reported/)).toBeVisible();
     await closeFilingNotice(page);
-    await expect(page.getByText('Morgan Member had a one-on-one with Riley Second.').first()).toBeVisible();
+    await expect(page.getByText('Morgan Member had a one-to-one with Riley Second.').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Log out' }).click();
     await login(page, users.member2, undefined, '/one-on-ones');

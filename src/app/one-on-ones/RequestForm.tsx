@@ -9,7 +9,7 @@ import { requestOneOnOne } from '../actions/member';
 
 type Props = { members: { id: string; label: string }[]; today: string };
 
-/** Ask another member for a one-on-one that hasn't happened yet. */
+/** Ask another member for a one-to-one that hasn't happened yet. */
 export function RequestForm({ members, today }: Props) {
   const [state, action] = useActionState(requestOneOnOne, idle);
   const { clientErrors, onSubmit } = useClientValidation(oneOnOneRequestSchema());
@@ -27,10 +27,10 @@ export function RequestForm({ members, today }: Props) {
     >
       <div>
         <h2 id="request-h" className="font-display m-0 text-[22px]">
-          Request a one-on-one
+          Request a one-to-one
         </h2>
         <p className="text-ink-muted m-0 text-sm">
-          For a one-on-one that hasn&apos;t happened yet. The member sees your request on this page and can accept it.
+          For a one-to-one that hasn&apos;t happened yet. The member sees your request on this page and can accept it.
         </p>
       </div>
       {state.status === 'success' ? <Notice tone="success">{state.message}</Notice> : null}

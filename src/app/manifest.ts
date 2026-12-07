@@ -23,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'Report a referral', url: '/referrals', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
-      { name: 'Report a one-on-one', url: '/one-on-ones', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Report a one-to-one', url: '/one-on-ones', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Meetings', url: '/meetings', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
     ],
   };

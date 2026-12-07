@@ -8,7 +8,7 @@ import { idle } from '@/lib/validation';
 
 const fields: { key: keyof Goals; label: string; max: number; unit?: string }[] = [
   { key: 'attendance_pct', label: 'Attendance', max: 100, unit: '%' },
-  { key: 'one_on_ones', label: 'One-on-ones', max: 200 },
+  { key: 'one_on_ones', label: 'One-to-ones', max: 200 },
   { key: 'referrals', label: 'Referrals given', max: 200 },
   { key: 'visitors', label: 'Visitors brought', max: 200 },
 ];

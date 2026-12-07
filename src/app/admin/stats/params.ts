@@ -4,7 +4,7 @@ import { isPeriod, periodRange, type Period } from '@/lib/periods';
 export type StatsSearch = { period?: string; from?: string; to?: string; sort?: string; dir?: string; q?: string; closed?: string };
 
 export const statColumns = [
-  { key: 'one_on_ones', label: 'One-on-ones' },
+  { key: 'one_on_ones', label: 'One-to-ones' },
   { key: 'referrals_given', label: 'Referrals given' },
   { key: 'referrals_received', label: 'Referrals received' },
   { key: 'closed_deals', label: 'Closed business', closed: true },

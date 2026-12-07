@@ -211,7 +211,7 @@ describe('member forms', () => {
     expect(referralUpdateSchema.safeParse({ id, status: 'closed' }).success).toBe(false);
     expect(referralUpdateSchema.safeParse({ id, status: 'sent' }).success).toBe(false);
   });
-  it('one-on-one date may be any past date, not the future', () => {
+  it('one-to-one date may be any past date, not the future', () => {
     const now = new Date('2026-10-15T12:00:00Z');
     const schema = oneOnOneSchema(now);
     const partnerId = '00000000-0000-4000-8000-000000000001';
@@ -371,7 +371,7 @@ describe('phase B forms', () => {
     expect(slideSettingsSchema.safeParse({ order_welcome: '1' }).success).toBe(false);
   });
 
-  it('one-on-one request: a member is required; the suggested date is optional but not in the past', () => {
+  it('one-to-one request: a member is required; the suggested date is optional but not in the past', () => {
     const now = new Date('2026-10-15T12:00:00Z');
     const schema = oneOnOneRequestSchema(now);
     const inviteeId = '00000000-0000-4000-8000-000000000001';

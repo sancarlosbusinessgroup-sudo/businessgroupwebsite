@@ -566,7 +566,7 @@ export function buildSlides(d: DeckData): DeckSlide[] {
         const steps: [IconName, string][] = [
           ['userPlus', 'Attend as a guest'],
           ['clipboard', 'Receive all application forms'],
-          ['chat', 'Have a one-on-one with the Membership Committee'],
+          ['chat', 'Have a one-to-one with the Membership Committee'],
           ['badgeCheck', 'Application approved'],
           ['trendingUp', 'We help you grow your business by referral'],
         ];
@@ -967,7 +967,7 @@ export function buildSlides(d: DeckData): DeckSlide[] {
               ['share', pts.referrals, 'referrals'],
               // Closed business by count, never dollars (owner, 2026-12-05).
               ['badgeCheck', pts.closed, 'closed business'],
-              ['chat', pts.oneOnOnes, 'one-on-ones'],
+              ['chat', pts.oneOnOnes, 'one-to-ones'],
               ['userPlus', pts.visitors, 'visitors'],
               ['calendar', pts.meetings, 'meetings'],
             ] as [IconName, number | undefined, string][]

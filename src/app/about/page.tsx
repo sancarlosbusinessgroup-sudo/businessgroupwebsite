@@ -140,7 +140,7 @@ export default async function AboutPage() {
             ))}
           </ul>
           <p className="text-on-band-muted m-0">
-            <strong className="text-on-band">Why it matters:</strong> consistent one-on-ones, referrals and follow-through build the trust that turns
+            <strong className="text-on-band">Why it matters:</strong> consistent one-to-ones, referrals and follow-through build the trust that turns
             introductions into business for every member.
           </p>
         </div>

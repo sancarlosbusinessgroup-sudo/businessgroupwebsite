@@ -34,7 +34,7 @@ describe('BARP Champion awards', () => {
 });
 
 describe('deleting a member account keeps shared history', () => {
-  it('referral slips and one-on-ones stay, with the deleted person shown as empty', async () => {
+  it('referral slips and one-to-ones stay, with the deleted person shown as empty', async () => {
     await withClient(async (c) => {
       await c.query('begin');
       try {

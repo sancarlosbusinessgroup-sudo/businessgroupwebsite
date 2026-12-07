@@ -114,7 +114,7 @@ export default async function VisitPage({ searchParams }: { searchParams: Promis
           <p className="eyebrow m-0">How to join</p>
           <h2 className="h2">From guest to member in four steps</h2>
           <p className="text-ink-soft m-0">
-            Members attend meetings, schedule one-on-ones, refer business when it makes sense (no quotas), and track their activity so we know how we&apos;re
+            Members attend meetings, schedule one-to-ones, refer business when it makes sense (no quotas), and track their activity so we know how we&apos;re
             growing.
           </p>
         </div>
