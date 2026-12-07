@@ -205,6 +205,31 @@ export function isCanvaUrl(url: string | null | undefined): boolean {
   }
 }
 
+/** Slides whose added materials open in a new tab from the slide itself instead of showing as slides of their own (owner, 2026-12-07). */
+export const PRESENTER_SLIDES = ['five_minute', 'ten_minute'] as const;
+
+export function isPresenterSlide(key: string): boolean {
+  return (PRESENTER_SLIDES as readonly string[]).includes(key);
+}
+
+/**
+ * Where a presentation material opens in a new tab: a link as it was given (a Canva design without the embed
+ * switch), a file or YouTube video through the members-only material page, which makes a fresh link each time.
+ */
+export function materialHref(meetingSlug: string, m: { id: string; kind: string; url: string | null }): string | null {
+  if (m.kind === 'link') return m.url ? m.url.replace(/\?embed$/, '') : null;
+  return `/present/${encodeURIComponent(meetingSlug)}/material/${encodeURIComponent(m.id)}`;
+}
+
+/** Short name of a material's type, as shown under its name. */
+export function materialKindLabel(m: { kind: string; url: string | null; pageCount?: number }): string {
+  if (m.kind === 'link') return isCanvaUrl(m.url) ? 'Canva presentation' : 'Website';
+  if (m.kind === 'pdf') return m.pageCount && m.pageCount > 1 ? `PDF · ${m.pageCount} pages` : 'PDF';
+  if (m.kind === 'powerpoint') return 'PowerPoint';
+  if (m.kind === 'youtube') return 'YouTube video';
+  return 'Image';
+}
+
 /** Canva's short share links (canva.link/…), which the server follows to the design link. */
 export function isCanvaShortLink(input: string): boolean {
   try {
@@ -231,18 +256,19 @@ export function parseWebsite(input: string): string | null {
 
 // --- Timers that can be switched off per meeting -------------------------------------------------
 
-/** Where timers appear: the timed slides, plus the presenters' own added slides (after the 5 / 10-minute slide). */
-export const TIMER_KEYS = ['infomercials', 'five_minute', 'five_materials', 'five_qa', 'ten_minute', 'ten_materials', 'ten_qa'] as const;
+/**
+ * Where timers appear: the timed slides. The presenters' added materials no longer have slides of their own (they open in a
+ * new tab from the presentation slide, owner 2026-12-07), so their timer switches are gone; a saved one is ignored.
+ */
+export const TIMER_KEYS = ['infomercials', 'five_minute', 'five_qa', 'ten_minute', 'ten_qa'] as const;
 export type TimerKey = (typeof TIMER_KEYS)[number];
 export type TimerSettings = Record<TimerKey, boolean>;
 
 export const timerLabels: Record<TimerKey, string> = {
   infomercials: '30-second infomercial and 30-second reporting',
   five_minute: '5-minute presentation slide',
-  five_materials: 'Slides added for the 5-minute presentation',
   five_qa: 'Questions for the 5-minute presentation',
   ten_minute: '10-minute presentation slide',
-  ten_materials: 'Slides added for the 10-minute presentation',
   ten_qa: 'Questions for the 10-minute presentation',
 };
 

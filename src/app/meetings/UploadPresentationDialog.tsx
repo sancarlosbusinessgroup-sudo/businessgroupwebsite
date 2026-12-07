@@ -64,7 +64,7 @@ export function UploadPresentationDialog(
                 {slotTitles[props.slot]} · {props.when} · {props.presenter}
               </p>
               <p className="text-ink-muted m-0 text-sm">
-                A PDF, PowerPoint, image, YouTube video or website. It shows in the meeting slides right after the presentation slide.
+                A PDF, PowerPoint, image, YouTube video or website. It shows as an “Open in a new tab” button on the presentation slide.
               </p>
             </div>
             <button type="button" className="btn btn-outline btn-sm flex-none" onClick={() => setOpen(false)}>

@@ -209,8 +209,8 @@ export function LinkForm({
 }
 
 const presentations = [
-  { slot: 'five_minute', title: '5-minute presentation', help: 'Shown right after the 5-minute presentation slide, before the 1-minute questions.' },
-  { slot: 'ten_minute', title: '10-minute presentation', help: 'Shown right after the 10-minute presentation slide, before the 5-minute questions.' },
+  { slot: 'five_minute', title: '5-minute presentation', help: 'Shown as “Open in a new tab” buttons on the 5-minute presentation slide.' },
+  { slot: 'ten_minute', title: '10-minute presentation', help: 'Shown as “Open in a new tab” buttons on the 10-minute presentation slide.' },
 ] as const;
 
 function MediaList({ media, label, name }: { media: MediaRow[]; label: (k: string) => string; name: string }) {

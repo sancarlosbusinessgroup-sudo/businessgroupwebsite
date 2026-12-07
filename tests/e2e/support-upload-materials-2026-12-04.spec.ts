@@ -88,7 +88,7 @@ test('a Super Admin uploads a member’s presentation from Presentation Material
   }
 });
 
-test('a pasted Canva link is stored as Canva’s embed link and shows full size in the slide straight away', async ({ page }) => {
+test('a pasted Canva link is stored as Canva’s embed link and opens Canva in a new tab from the presentation slide (owner, 2026-12-07)', async ({ page }) => {
   const stamp = Date.now();
   const start = new Date(stamp + 21 * 86400000);
   const [m] = await rest('meetings', 'POST', {
@@ -121,16 +121,18 @@ test('a pasted Canva link is stored as Canva’s embed link and shows full size 
     const rows = await db<{ url: string }>(`meeting_slide_links?select=url&meeting_id=eq.${meetingId}`);
     expect(rows).toEqual([{ url: embed }]);
 
-    // In the deck: no "Show the website here" step, the presentation frame loads by itself.
+    // In the deck: a button on the 10-minute presentation slide that opens the design in Canva, in a new tab.
     await page.goto(`/present/canva-${stamp}`);
     const deck = page.getByRole('region', { name: 'Meeting slides' });
     await page.keyboard.press('Home');
-    for (let i = 0; i < 40 && !(await deck.getByRole('heading', { name: title }).isVisible()); i++) await page.keyboard.press('ArrowRight');
-    await expect(deck.getByRole('heading', { name: title })).toBeVisible();
-    await expect(deck.locator(`iframe[src="${embed}"]`)).toBeAttached();
-    await expect(deck.getByRole('button', { name: /Show the website here/ })).toHaveCount(0);
-    await expect(deck.getByRole('button', { name: /Open in Canva/ }).first()).toBeVisible();
-    await expect(deck.getByText('Click the presentation, then use the arrow keys').first()).toBeVisible();
+    const heading = deck.getByRole('heading', { name: '10-Minute Presentation' });
+    for (let i = 0; i < 40 && !(await heading.isVisible()); i++) await page.keyboard.press('ArrowRight');
+    await expect(heading).toBeVisible();
+    const open = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: new RegExp(title) });
+    await expect(open).toContainText('Canva presentation');
+    await expect(open).toHaveAttribute('href', 'https://www.canva.com/design/DAGtest1234/AbcToken_99/view');
+    await expect(open).toHaveAttribute('target', '_blank');
+    await expect(deck.locator('iframe')).toHaveCount(0);
   } finally {
     await rest(`meeting_slide_links?meeting_id=eq.${meetingId}`, 'DELETE');
     await rest(`meetings?id=eq.${meetingId}`, 'DELETE');

@@ -91,7 +91,7 @@ export async function addMyMaterialFile(input: z.input<typeof fileInput>): Promi
   };
 }
 
-/** A YouTube video or any https website, shown in the slides right after the member's presentation. */
+/** A YouTube video or any https website, opened in a new tab from the member's presentation slide. */
 export async function addMyMaterialLink(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formToObject(formData);
   const meeting = z.uuid().safeParse(values.meetingId);

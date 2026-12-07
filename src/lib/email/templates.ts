@@ -488,7 +488,7 @@ export function presentationReminderEmail(o: {
             : 'Please add your topic on the Meetings page so it can appear in the meeting reminder, on the slides and in the recap.',
         },
         {
-          p: 'If you want to show slides, a PDF, a PowerPoint, an image, a video or a website during your presentation, add it under your slot on the Meetings page, or under My Presentations in your profile, before the meeting starts. It goes into the meeting slides right after your presentation slide.',
+          p: 'If you want to show slides, a PDF, a PowerPoint, an image, a video or a website during your presentation, add it under your slot on the Meetings page, or under My Presentations in your profile, before the meeting starts. Your presentation slide in the meeting slides gets an “Open in a new tab” button for it, so you can open it while you present.',
         },
       ],
       cta: { label: o.topic ? 'Open Meetings' : 'Add your topic', href: `${o.siteUrl}/meetings` },
@@ -513,11 +513,11 @@ export function presenterMaterialEmail(o: {
     subject: `${o.presenter} added a ${o.what} for their ${slotTitle}`,
     ...layout({
       siteUrl: o.siteUrl,
-      preheader: `It shows in the slides right after their presentation, ${o.when}.`,
+      preheader: `It opens in a new tab from their presentation slide, ${o.when}.`,
       heading: 'New presentation material',
       blocks: [
         {
-          p: `Hi ${o.toFirstName}, ${o.presenter} added material for their presentation. It shows in the meeting slides right after their presentation slide.`,
+          p: `Hi ${o.toFirstName}, ${o.presenter} added material for their presentation. Their presentation slide shows an “Open in a new tab” button for it.`,
         },
         {
           list: [

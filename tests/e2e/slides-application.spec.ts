@@ -184,7 +184,7 @@ test.describe('meeting slides follow the new agenda', () => {
     expect(errors).toEqual([]);
   });
 
-  test('admins add materials (PDF, website, YouTube) for the 5- and 10-minute presentations; the presentation timer carries on over them', async ({ page }) => {
+  test('admins add materials (PDF, website, YouTube) for the 5- and 10-minute presentations; they open in a new tab from the presentation slide (owner, 2026-12-07)', async ({ page }) => {
     await login(page, users.admin, undefined, '/present/next');
     const deck = page.getByRole('region', { name: 'Meeting slides' });
     await deck.getByRole('link', { name: 'Customize slides' }).click();
@@ -213,43 +213,36 @@ test.describe('meeting slides follow the new agenda', () => {
     await expectAccessible(page);
     // The question slides are optional since 2026-10-23: switch them on to check their timers.
     await showQuestionSlides(page);
-    await setTimers(page, ['five_minute', 'five_materials', 'five_qa', 'ten_minute', 'ten_materials', 'ten_qa']);
+    await setTimers(page, ['five_minute', 'five_qa', 'ten_minute', 'ten_qa']);
 
     await page.getByRole('link', { name: 'Open the slides' }).click();
     await goToSlide(deck, page, '5-Minute Educational Presentation');
-    await deck.getByRole('button', { name: /Start timer \(5-minute presentation\)/ }).click();
-    await expect(deck.getByRole('timer', { name: /5-minute presentation/ })).not.toHaveText('5:00', { timeout: 3000 });
-
-    // The same countdown keeps running on top of the presenter's own slides.
-    await page.keyboard.press('ArrowRight');
-    await expect(deck.getByRole('img', { name: 'Umbrella insurance deck, page 1' })).toBeVisible();
-    const small = deck.getByRole('timer', { name: /5-minute presentation/ });
-    await expect(small).toBeVisible();
-    await expect(small).not.toHaveText('5:00');
-    await deck.getByRole('button', { name: /Pause \(5-minute presentation\)/ }).click();
-    const paused = await small.textContent();
-    await page.keyboard.press('ArrowRight');
-    await expect(deck.getByRole('img', { name: 'Umbrella insurance deck, page 2' })).toBeVisible();
-    await page.keyboard.press('ArrowRight');
-    await expect(deck.getByRole('heading', { name: 'Client video page' })).toBeVisible();
-    await expect(deck.getByRole('timer', { name: /5-minute presentation/ })).toHaveText(paused ?? '');
+    await expect(deck.getByRole('timer', { name: /5-minute presentation/ })).toBeVisible();
+    // The materials are buttons on the presentation slide that open in a new tab, not slides of their own.
+    const fiveLinks = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true });
+    const pdf = fiveLinks.getByRole('link', { name: /Umbrella insurance deck/ });
+    await expect(pdf).toContainText('PDF · 2 pages');
+    await expect(pdf).toContainText('Open in a new tab');
+    await expect(pdf).toHaveAttribute('target', '_blank');
+    await expect(pdf).toHaveAttribute('href', /^\/present\/[^/]+\/material\/[0-9a-f-]{36}$/);
+    // The members-only page sends the browser to the file itself.
+    expect((await page.request.get((await pdf.getAttribute('href'))!)).status()).toBe(200);
+    const web = fiveLinks.getByRole('link', { name: /Client video page/ });
+    await expect(web).toHaveAttribute('href', site);
+    await expect(web).toHaveAttribute('target', '_blank');
+    await expect(web).toContainText('Website');
     await expect(deck.locator('iframe')).toHaveCount(0);
-    await expect(deck.getByRole('button', { name: /Open in a new window/ })).toBeVisible();
-    await deck.getByRole('button', { name: /Show the website here/ }).click();
-    await expect(deck.locator(`iframe[src="${site}"]`)).toBeAttached();
+    // The next slide is the questions: no added slides in between.
     await page.keyboard.press('ArrowRight');
     await expect(deck.getByRole('timer', { name: /1 minute of questions/ })).toBeVisible();
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowLeft');
-    await expect(deck.getByRole('heading', { name: '5-Minute Educational Presentation' })).toBeVisible();
-    await expect(deck.getByRole('timer', { name: /5-minute presentation/ })).toHaveText(paused ?? '');
+    await expect(deck.getByRole('heading', { name: 'Umbrella insurance deck' })).toHaveCount(0);
 
     await goToSlide(deck, page, '10-Minute Presentation');
-    await page.keyboard.press('ArrowRight');
-    await expect(deck.getByRole('button', { name: 'Play video: Client story' })).toBeVisible();
-    await expect(deck.getByRole('timer', { name: /10-minute presentation/ })).toHaveText('10:00');
+    const video = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: /Client story/ });
+    await expect(video).toContainText('YouTube video');
+    const res = await page.request.get((await video.getAttribute('href'))!, { maxRedirects: 0 });
+    expect(res.headers()['location']).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await expectAccessible(page);
     await page.keyboard.press('ArrowRight');
     await expect(deck.getByRole('timer', { name: /5 minutes of questions/ })).toBeVisible();
 
@@ -262,7 +255,7 @@ test.describe('meeting slides follow the new agenda', () => {
     }
   });
 
-  test('timers are off by default; admins switch them on per slide and on the presenter’s added slides, for one meeting', async ({ page }) => {
+  test('timers are off by default; admins switch them on per slide, for one meeting', async ({ page }) => {
     await login(page, users.admin, undefined, '/present/next');
     const deck = page.getByRole('region', { name: 'Meeting slides' });
     await deck.getByRole('link', { name: 'Customize slides' }).click();
@@ -273,6 +266,8 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(page.getByText('Website added.')).toBeVisible();
     const form = page.getByRole('form', { name: 'Slides to show' });
     for (const box of await form.getByRole('checkbox', { name: /^Show timer:/ }).all()) await expect(box).not.toBeChecked();
+    // No timer switch for the presenters' added materials: they open in a new tab (owner, 2026-12-07).
+    await expect(form.getByRole('checkbox', { name: /^Show timer: Slides added/ })).toHaveCount(0);
     await form.getByLabel('Show timer: 30-second infomercial and 30-second reporting').check();
     await form.getByLabel('Show timer: 5-minute presentation slide').check();
     await form.getByLabel('Show timer: Questions for the 10-minute presentation').check();
@@ -294,9 +289,7 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(timer).toHaveText('1:00');
     await goToSlide(deck, page, '5-Minute Educational Presentation');
     await expect(deck.getByRole('timer', { name: /5-minute presentation/ })).toBeVisible();
-    await page.keyboard.press('ArrowRight');
-    await expect(deck.getByRole('heading', { name: 'Demo page' })).toBeVisible();
-    await expect(deck.getByRole('timer')).toHaveCount(0);
+    await expect(deck.getByRole('link', { name: /Demo page/ })).toBeVisible();
     await page.keyboard.press('ArrowRight');
     await expect(deck.getByRole('heading', { name: /^Questions/ })).toBeVisible();
     await expect(deck.getByRole('timer')).toHaveCount(0);
@@ -473,7 +466,7 @@ test.describe('membership application', () => {
     ]);
   });
 
-  test('admins add a PowerPoint for a presentation; it plays in Microsoft’s viewer only after “Show the PowerPoint here” (owner, 2026-10-27)', async ({
+  test('admins add a PowerPoint for a presentation; it opens in Microsoft’s viewer in a new tab (owner, 2026-10-27; 2026-12-07)', async ({
     page,
   }) => {
     // Microsoft's viewer is outside the test stack: record the request instead of loading it.
@@ -507,20 +500,19 @@ test.describe('membership application', () => {
 
     try {
       await page.getByRole('link', { name: 'Open the slides' }).click();
-      await goToSlide(deck, page, 'Roof care deck');
-      await expect(deck.getByRole('button', { name: /Show the PowerPoint here/ })).toBeVisible();
+      await goToSlide(deck, page, '5-Minute Educational Presentation');
+      const open = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: /Roof care deck/ });
+      await expect(open).toContainText('PowerPoint');
+      await expect(open).toHaveAttribute('target', '_blank');
       await expect(deck.locator('iframe')).toHaveCount(0);
       expect(viewer).toEqual([]);
-      await deck.getByRole('button', { name: /Show the PowerPoint here/ }).click();
-      const frame = deck.locator('iframe[title="Roof care deck"]');
-      await expect(frame).toBeAttached();
-      const src = (await frame.getAttribute('src')) ?? '';
-      expect(src).toMatch(/^https:\/\/view\.officeapps\.live\.com\/op\/embed\.aspx\?src=/);
-      const fileUrl = decodeURIComponent(src.split('src=')[1] ?? '');
+      const res = await page.request.get((await open.getAttribute('href'))!, { maxRedirects: 0 });
+      const location = res.headers()['location'] ?? '';
+      expect(location).toMatch(/^https:\/\/view\.officeapps\.live\.com\/op\/view\.aspx\?src=/);
+      const fileUrl = decodeURIComponent(location.split('src=')[1] ?? '');
       expect(fileUrl).toMatch(/slide-media\/.+\.pptx\?token=/);
       // The private link really serves the file.
       expect((await page.request.get(fileUrl)).status()).toBe(200);
-      await expect(deck.getByRole('button', { name: /Open in a new window \(Roof care deck\)/ })).toBeVisible();
     } finally {
       await page.goto('/present/next');
       await page.getByRole('region', { name: 'Meeting slides' }).getByRole('link', { name: 'Customize slides' }).click();

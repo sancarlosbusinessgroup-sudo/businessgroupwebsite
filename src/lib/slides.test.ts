@@ -4,6 +4,9 @@ import {
   canvaEmbedUrl,
   isCanvaShortLink,
   isCanvaUrl,
+  isPresenterSlide,
+  materialHref,
+  materialKindLabel,
   PPTX_TYPE,
   PPT_TYPE,
   SLIDE_KEYS,
@@ -133,9 +136,11 @@ describe('parseWebsite', () => {
 describe('resolveTimers', () => {
   it('every timer is off unless saved as on (owner, 2026-10-22)', () => {
     expect(Object.values(resolveTimers(null)).every((v) => v === false)).toBe(true);
-    const t = resolveTimers({ five_qa: true, ten_materials: true, bogus: true, ten_qa: 'yes', infomercials: false });
+    const t = resolveTimers({ five_qa: true, ten_minute: true, ten_materials: true, bogus: true, ten_qa: 'yes', infomercials: false });
     expect(t.five_qa).toBe(true);
-    expect(t.ten_materials).toBe(true);
+    expect(t.ten_minute).toBe(true);
+    // The materials timers were removed (owner, 2026-12-07): an old saved switch is dropped.
+    expect('ten_materials' in t).toBe(false);
     expect(t.ten_qa).toBe(false);
     expect(t.infomercials).toBe(false);
   });
@@ -195,5 +200,34 @@ describe('Canva links (owner, 2026-12-04)', () => {
     expect(isCanvaShortLink('https://canva.link/abc123')).toBe(true);
     expect(isCanvaShortLink('canva.link/abc123')).toBe(true);
     expect(isCanvaShortLink('https://www.canva.com/design/x')).toBe(false);
+  });
+});
+
+describe('presenter materials open in a new tab (owner, 2026-12-07)', () => {
+  it('only the 5- and 10-minute presentation slides', () => {
+    expect(isPresenterSlide('five_minute')).toBe(true);
+    expect(isPresenterSlide('ten_minute')).toBe(true);
+    expect(isPresenterSlide('five_qa')).toBe(false);
+    expect(isPresenterSlide('statistics')).toBe(false);
+  });
+
+  it('a Canva link opens Canva itself, a website opens as given, files and videos go through the members-only page', () => {
+    const canva = canvaEmbedUrl('https://www.canva.com/design/DAGabc123/xyzTOKEN9/edit')!;
+    expect(materialHref('dec-7', { id: 'a', kind: 'link', url: canva })).toBe('https://www.canva.com/design/DAGabc123/xyzTOKEN9/view');
+    expect(materialHref('dec-7', { id: 'a', kind: 'link', url: 'https://example.com/quote?embed=1' })).toBe('https://example.com/quote?embed=1');
+    expect(materialHref('dec-7', { id: 'a', kind: 'link', url: null })).toBeNull();
+    const id = '0b6f6a3e-1111-4222-8333-944455556666';
+    for (const kind of ['pdf', 'powerpoint', 'image', 'youtube'])
+      expect(materialHref('dec-7', { id, kind, url: 'https://storage.example/signed' })).toBe(`/present/dec-7/material/${id}`);
+  });
+
+  it('names the type under the title', () => {
+    expect(materialKindLabel({ kind: 'link', url: canvaEmbedUrl('https://www.canva.com/design/DAGabc123/view') })).toBe('Canva presentation');
+    expect(materialKindLabel({ kind: 'link', url: 'https://example.com' })).toBe('Website');
+    expect(materialKindLabel({ kind: 'pdf', url: null, pageCount: 12 })).toBe('PDF · 12 pages');
+    expect(materialKindLabel({ kind: 'pdf', url: null, pageCount: 1 })).toBe('PDF');
+    expect(materialKindLabel({ kind: 'powerpoint', url: null })).toBe('PowerPoint');
+    expect(materialKindLabel({ kind: 'youtube', url: null })).toBe('YouTube video');
+    expect(materialKindLabel({ kind: 'image', url: null })).toBe('Image');
   });
 });

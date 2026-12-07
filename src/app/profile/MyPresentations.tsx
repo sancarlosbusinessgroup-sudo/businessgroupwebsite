@@ -39,8 +39,8 @@ export async function MyPresentations({ userId }: { userId: string }) {
           My Presentations
         </h2>
         <p className="text-ink-muted m-0 mt-1">
-          Your upcoming 5- and 10-minute presentations. Give each one a name, and add your slides: a PDF, PowerPoint, image, YouTube video or website. They show
-          in the meeting slides right after your presentation slide. You can add or remove them until the meeting starts. To book a slot, go to the{' '}
+          Your upcoming 5- and 10-minute presentations. Give each one a name, and add your slides: a PDF, PowerPoint, image, YouTube video or website. Your
+          presentation slide shows an “Open in a new tab” button for each. You can add or remove them until the meeting starts. To book a slot, go to the{' '}
           <Link href="/meetings">Meetings page</Link>.
         </p>
       </div>

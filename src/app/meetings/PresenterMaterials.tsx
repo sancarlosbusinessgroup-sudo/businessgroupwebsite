@@ -10,7 +10,7 @@ export type MyMaterial = MediaRow & { mine: boolean };
 
 /**
  * The presenter's own slides for their 5- or 10-minute presentation (owner, 2026-11-07): upload an image, PDF or
- * PowerPoint, or add a YouTube video or website. It shows in the meeting slides right after their presentation slide.
+ * PowerPoint, or add a YouTube video or website. It opens in a new tab from their presentation slide (owner, 2026-12-07).
  * They can remove what they added until the meeting starts; admins see, move or remove everything in Customize slides.
  */
 export function PresenterMaterials({
@@ -42,7 +42,7 @@ export function PresenterMaterials({
         <div>
           <h4 className="font-display m-0 text-base font-bold">My slides</h4>
           <p className="text-ink-muted m-0 text-sm">
-            Add a PDF, PowerPoint, image, YouTube video or website. It shows in the meeting slides right after your presentation slide. You can add or remove
+            Add a PDF, PowerPoint, image, YouTube video or website. It shows as an “Open in a new tab” button on your presentation slide. You can add or remove
             until the meeting starts.
           </p>
         </div>

@@ -6,7 +6,7 @@ import type { DeckData, SlideMedia, SpeakerCard } from '@/lib/data/slides';
 import { formatMeetingDate, formatMeetingTime, formatMoney } from '@/lib/dates';
 import { env, mediaUrl } from '@/lib/env';
 import { groupLeadership } from '@/lib/leadership';
-import { chunk, isCanvaUrl, slideLabel, slideTime, type SlideKey } from '@/lib/slides';
+import { chunk, isCanvaUrl, isPresenterSlide, materialHref, materialKindLabel, slideLabel, slideTime, type SlideKey } from '@/lib/slides';
 import { LiveNumber } from '@/components/LiveNumber';
 import type { DeckSlide } from './Deck';
 import { Icon, SilencePhone, type IconName } from './icons';
@@ -329,8 +329,9 @@ const Chip = ({ children }: { children: ReactNode }) => (
   <li className="rounded-full border border-[#d6e4f5] bg-[#f2f7fd] px-[1.5cqw] py-[0.5cqw] text-[1.8cqw] font-semibold text-[#1b4f99]">{children}</li>
 );
 
-function MediaPage({ ctx, m, page, timers }: { ctx: Ctx; m: SlideMedia; page?: number; timers: DeckData['timers'] }) {
-  const title =
+/** A material's name: the title it was given, or a name from its type. */
+function mediaTitle(m: SlideMedia, other = 'Slide'): string {
+  return (
     m.title ||
     (m.kind === 'youtube'
       ? 'Video'
@@ -340,14 +341,68 @@ function MediaPage({ ctx, m, page, timers }: { ctx: Ctx; m: SlideMedia; page?: n
           ? isCanvaUrl(m.url)
             ? 'Presentation'
             : 'Website'
-          : 'Slide');
-  // A presenter's own slides keep that presentation's timer on top (same countdown as the presentation slide).
-  const timer =
-    m.afterSlide === 'five_minute' && timers.five_materials ? (
-      <SlideTimer id="five_minute" seconds={300} label="5-minute presentation" compact />
-    ) : m.afterSlide === 'ten_minute' && timers.ten_materials ? (
-      <SlideTimer id="ten_minute" seconds={600} label="10-minute presentation" compact />
-    ) : null;
+          : other)
+  );
+}
+
+/**
+ * The presenter's materials as buttons that open each one in a new tab (owner, 2026-12-07), in place of
+ * showing them as slides. Whoever shares their screen switches to that tab while they present.
+ */
+function MaterialLinks({ items, slug }: { items: SlideMedia[]; slug: string }) {
+  if (!items.length) return null;
+  return (
+    <ul className="m-0 flex list-none flex-wrap gap-[1cqw] p-0" aria-label="Presentation materials" data-testid="material-links">
+      {items.map((m) => {
+        const href = materialHref(slug, m);
+        const title = mediaTitle(m, 'Image');
+        const inner = (
+          <>
+            <Badge name={m.kind === 'youtube' ? 'video' : m.kind === 'link' && !isCanvaUrl(m.url) ? 'share' : 'presentation'} size={2.8} />
+            <span className="flex min-w-0 flex-col">
+              <span className="font-display max-w-[20cqw] truncate text-[1.5cqw] leading-tight font-extrabold" style={{ color: NAVY }}>
+                {title}
+              </span>
+              <span className="text-[1.15cqw] font-semibold" style={{ color: MUTED }}>
+                {materialKindLabel(m)}
+              </span>
+            </span>
+          </>
+        );
+        return (
+          <li key={m.id}>
+            {href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-[1cqw] rounded-[1cqw] border border-[#c9dcf2] bg-white py-[0.6cqw] pr-[0.8cqw] pl-[0.7cqw] no-underline shadow-[0_0.3cqw_1cqw_rgba(18,52,110,0.12)] hover:border-[#1f7fd0] focus-visible:outline-[0.3cqw] focus-visible:outline-offset-[0.3cqw] focus-visible:outline-[#1f7fd0]"
+              >
+                {inner}
+                <span
+                  className="ml-[0.4cqw] flex-none rounded-full px-[1.1cqw] py-[0.45cqw] text-[1.25cqw] font-bold whitespace-nowrap text-white"
+                  style={{ background: BLUE }}
+                >
+                  Open in a new tab ↗<span className="sr-only"> (opens in a new tab)</span>
+                </span>
+              </a>
+            ) : (
+              <span className="flex items-center gap-[1cqw] rounded-[1cqw] border border-[#e1e7ef] bg-white py-[0.6cqw] pr-[0.8cqw] pl-[0.7cqw]">
+                {inner}
+                <span className="ml-[0.4cqw] text-[1.2cqw]" style={{ color: MUTED }}>
+                  This file could not be loaded.
+                </span>
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function MediaPage({ ctx, m, page }: { ctx: Ctx; m: SlideMedia; page?: number }) {
+  const title = mediaTitle(m);
   return (
     <div className="relative flex h-full flex-col bg-white">
       <header className="flex items-center justify-between gap-[2cqw] px-[3cqw] pt-[1.8cqw] pb-[1.2cqw]">
@@ -362,7 +417,6 @@ function MediaPage({ ctx, m, page, timers }: { ctx: Ctx; m: SlideMedia; page?: n
           ) : null}
         </h2>
         <span className="flex flex-none items-center gap-[1.4cqw]">
-          {timer}
           <span className="text-[1.2cqw] font-semibold tabular-nums" style={{ color: NAVY }}>
             {ctx.n} / {ctx.total}
           </span>
@@ -402,23 +456,18 @@ export function buildSlides(d: DeckData): DeckSlide[] {
   const specs: Spec[] = [];
   const shown = new Set<string>(d.slides);
 
+  const slug = d.meeting.slug;
+  const presenterMaterials = (after: string) => d.media.filter((x) => x.afterSlide === after);
+
   const addMedia = (after: string) => {
+    // The 5- and 10-minute presenters' materials open in a new tab from their presentation slide instead.
+    if (isPresenterSlide(after)) return;
     for (const m of d.media.filter((x) => x.afterSlide === after)) {
-      const label =
-        m.title ||
-        (m.kind === 'youtube'
-          ? 'Video'
-          : m.kind === 'pdf' || m.kind === 'powerpoint'
-            ? 'Presentation'
-            : m.kind === 'link'
-              ? isCanvaUrl(m.url)
-                ? 'Presentation'
-                : 'Website'
-              : 'Added slide');
+      const label = mediaTitle(m, 'Added slide');
       if (m.kind === 'pdf')
         for (let p = 1; p <= m.pageCount; p++)
-          specs.push({ id: `media-${m.id}-${p}`, label: `${label}, page ${p}`, render: (ctx) => <MediaPage ctx={ctx} m={m} page={p} timers={d.timers} /> });
-      else specs.push({ id: `media-${m.id}`, label, render: (ctx) => <MediaPage ctx={ctx} m={m} timers={d.timers} /> });
+          specs.push({ id: `media-${m.id}-${p}`, label: `${label}, page ${p}`, render: (ctx) => <MediaPage ctx={ctx} m={m} page={p} /> });
+      else specs.push({ id: `media-${m.id}`, label, render: (ctx) => <MediaPage ctx={ctx} m={m} /> });
     }
   };
 
@@ -1022,6 +1071,7 @@ export function buildSlides(d: DeckData): DeckSlide[] {
             <>
               <TopicBanner s={d.five} />
               <Speaker s={d.five} fallback="This slot is open today." />
+              <MaterialLinks items={presenterMaterials('five_minute')} slug={slug} />
             </>
           ),
         });
@@ -1041,6 +1091,7 @@ export function buildSlides(d: DeckData): DeckSlide[] {
             <>
               <TopicBanner s={d.ten} />
               <Speaker s={d.ten} fallback="This slot is open today." />
+              <MaterialLinks items={presenterMaterials('ten_minute')} slug={slug} />
             </>
           ),
         });
@@ -1196,7 +1247,23 @@ export function buildSlides(d: DeckData): DeckSlide[] {
     addMedia(key);
   }
   // Added slides placed after a slide that is hidden for this meeting go at the end, so none are lost.
-  for (const anchor of new Set(d.media.map((m) => m.afterSlide))) if (!shown.has(anchor)) addMedia(anchor);
+  for (const anchor of new Set(d.media.map((m) => m.afterSlide))) {
+    if (shown.has(anchor)) continue;
+    if (!isPresenterSlide(anchor)) addMedia(anchor);
+    else {
+      // The presentation slide is hidden for this meeting: its materials keep their open-in-a-new-tab buttons on a slide of their own.
+      const name = anchor === 'five_minute' ? '5-minute presentation' : '10-minute presentation';
+      specs.push({
+        id: `materials-${anchor}`,
+        label: `Materials for the ${name}`,
+        render: (ctx) => (
+          <Page ctx={ctx} title={`Materials for the ${name}`}>
+            <MaterialLinks items={presenterMaterials(anchor)} slug={slug} />
+          </Page>
+        ),
+      });
+    }
+  }
 
   const meetingNo = d.number;
   return specs.map((s, i) => ({ id: s.id, label: s.label, node: s.render({ n: i + 1, total: specs.length, date, meetingNo }) }));

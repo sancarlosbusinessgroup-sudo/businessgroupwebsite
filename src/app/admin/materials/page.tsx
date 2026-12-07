@@ -57,8 +57,8 @@ export default async function AdminMaterialsPage() {
                 Upload for a presenter
               </h2>
               <p className="text-ink-muted m-0 mt-1 text-sm">
-                Add a member’s PDF, PowerPoint, image, YouTube video or website to their 5- or 10-minute presentation. It shows in the meeting slides right
-                after their presentation slide, and members can open it after the meeting. Meetings from the last 30 days and the next 10 weeks.
+                Add a member’s PDF, PowerPoint, image, YouTube video or website to their 5- or 10-minute presentation. It shows as an “Open in a new tab”
+                button on their presentation slide, and members can open it after the meeting. Meetings from the last 30 days and the next 10 weeks.
               </p>
             </div>
             {uploadMeetings.length ? (
