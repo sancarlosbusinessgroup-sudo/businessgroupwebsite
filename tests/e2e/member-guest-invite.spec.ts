@@ -129,6 +129,8 @@ test.describe('members invite a guest', () => {
       'Gallery',
       'Change History',
       'Admin Video Guides',
+      // Added 2026-12-08 (owner): Changelog, Super Admins only.
+      'Changelog',
     ]);
     await expectAccessible(page);
     await page.keyboard.press('Escape');

@@ -19,7 +19,8 @@ export type AdminTab =
   | '/admin/video-guides'
   | '/admin/materials'
   | '/admin/gallery'
-  | '/admin/history';
+  | '/admin/history'
+  | '/admin/changelog';
 
 export type AdminHelp = { summary: string; steps: string[] };
 
@@ -214,6 +215,14 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
       'Every change an admin made to another member’s profile, slots, events, photos or activity records: who made it, when, and what it was before and after.',
       'Only admins can see this list. Changes members make to their own data are not listed.',
       'Email Logs: the last 25 emails the site sent and whether they went out. Resend any that failed.',
+    ],
+  },
+  '/admin/changelog': {
+    summary: 'Every change made to the website, newest first, with the date it was made (Pacific time).',
+    steps: [
+      'Each change has a label: New, Changed, Fixed, Removed, or Data (a change to the records, such as a schedule loaded or a slip corrected, rather than to the site itself).',
+      'Search by any word, or pick a label to see only those changes.',
+      'A new entry is added with every change to the website. Only Viv, Ced, Rachanee and Shermaine see this tab.',
     ],
   },
 };

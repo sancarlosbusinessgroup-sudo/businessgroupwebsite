@@ -35,6 +35,8 @@ const tabOrder = [
   'Gallery',
   'Change History',
   'Admin Video Guides',
+  // Added 2026-12-08 (owner): Changelog, Super Admins only, last.
+  'Changelog',
 ];
 
 test.describe.configure({ mode: 'serial' });
@@ -93,7 +95,9 @@ test('Gallery tab is for Super Admins only', async ({ page }) => {
   await rest(`profiles?id=eq.${id}`, 'PATCH', { is_owner: false });
   try {
     await login(page, users.admin, undefined, '/admin');
-    await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link')).toHaveText(tabOrder.filter((t) => t !== 'Gallery'));
+    await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link')).toHaveText(
+      tabOrder.filter((t) => t !== 'Gallery' && t !== 'Changelog'),
+    );
     await expect(page.getByRole('region', { name: 'Admin tabs' }).getByRole('heading', { name: 'Gallery' })).toHaveCount(0);
     await page.locator('header').getByRole('button', { name: 'Admin', exact: true }).click();
     await expect(page.locator('header').getByRole('list', { name: 'Admin sections' }).getByRole('link', { name: 'Gallery' })).toHaveCount(0);

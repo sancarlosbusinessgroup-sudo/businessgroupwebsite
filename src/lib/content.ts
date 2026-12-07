@@ -104,14 +104,29 @@ export const adminGuideVideos = {
   chapters: [
     { file: '01-admin-area', title: 'Getting to the Admin area', duration: '1:26', text: 'The Admin menu, the tabs and How This Works.' },
     { file: '02-overview', title: 'Overview', duration: '1:34', text: 'Items that need action now, opening one, the Zoom host button and every tab.' },
-    { file: '03-meetings', title: 'Meetings', duration: '2:33', text: 'Dates and Zoom links; revoking and assigning a presentation slot, with the emails the presenters get.' },
+    {
+      file: '03-meetings',
+      title: 'Meetings',
+      duration: '2:33',
+      text: 'Dates and Zoom links; revoking and assigning a presentation slot, with the emails the presenters get.',
+    },
     { file: '04-meeting-slides', title: 'Meeting Slides', duration: '2:01', text: 'Present the next meeting and customize its slides.' },
-    { file: '05-presentation-materials', title: 'Presentation Materials', duration: '1:10', text: 'Presenters’ files and links, uploads for presenters and storage used.' },
+    {
+      file: '05-presentation-materials',
+      title: 'Presentation Materials',
+      duration: '1:10',
+      text: 'Presenters’ files and links, uploads for presenters and storage used.',
+    },
     { file: '06-attendance', title: 'Attendance', duration: '1:33', text: 'Zoom attendance, by-hand changes and the absence limit.' },
     { file: '07-member-recap', title: 'Member Recap', duration: '1:23', text: 'Check the after-meeting email, send it, and see it as a member receives it.' },
     { file: '08-management-recap', title: 'Management Recap', duration: '0:43', text: 'The Management Team’s attendance email and its switch.' },
     { file: '09-email-blast', title: 'Email Blast', duration: '2:28', text: 'Write your own email, send a test, send it, and see it in a member’s inbox.' },
-    { file: '10-guests', title: 'Guest Invites & Applications', duration: '5:26', text: 'Every step from invite request to the Final Vote: each button, pop-up and email the guest and the committee get.' },
+    {
+      file: '10-guests',
+      title: 'Guest Invites & Applications',
+      duration: '5:26',
+      text: 'Every step from invite request to the Final Vote: each button, pop-up and email the guest and the committee get.',
+    },
     { file: '11-members', title: 'Members', duration: '1:08', text: 'Edit any member’s profile, status and role.' },
     { file: '12-member-activity', title: 'Member Activity', duration: '0:50', text: 'Every report members filed; fix or delete mistakes.' },
     { file: '13-member-stats', title: 'Member Stats', duration: '0:52', text: 'Each member’s numbers for any period, and the CSV.' },
@@ -187,6 +202,8 @@ export const adminLinks = [
     label: 'Admin Video Guides',
     blurb: 'Short videos with a voice-over showing how to use every admin tab. Only admins and the Management Team see them.',
   },
+  // Changelog (owner, 2026-12-08): Super Admins only, last in the menu.
+  { href: '/admin/changelog', label: 'Changelog', blurb: 'Every change made to the website, newest first, with the date it was made.', superAdmin: true },
 ] as const satisfies readonly { href: string; label: string; blurb: string; superAdmin?: boolean }[];
 
 export type AdminLink = (typeof adminLinks)[number];

@@ -1,0 +1,907 @@
+/**
+ * Changelog (owner, 2026-12-08): every change made to the website, newest first, shown on Admin → Changelog
+ * (Super Admins only).
+ *
+ * RULE: every change to the website adds an entry here, in the same commit as the change, at the TOP of the list.
+ * That includes changes made directly in the database (data fixes, schedules loaded, accounts changed): add a
+ * `kind: 'data'` entry for those too. Write it for the members, not for developers: what changed, in plain words.
+ *
+ * - `date`: the day of the change in Pacific time (the group's time zone), YYYY-MM-DD. For a change made on a branch,
+ *   the day it went live.
+ * - `kind`: new (something that wasn't there), changed, fixed (a bug), removed, data (a change to the records, not
+ *   the site's code).
+ * - `ref`: the short commit id, when there is one.
+ *
+ * Entries up to 2026-12-07 were written from the code history and the project notes on 2026-12-08. Database-only
+ * edits before that date are listed where they were recorded; small ones may be missing.
+ */
+
+export type ChangeKind = 'new' | 'changed' | 'fixed' | 'removed' | 'data';
+
+export type ChangelogEntry = {
+  date: string;
+  kind: ChangeKind;
+  title: string;
+  details?: string;
+  ref?: string;
+};
+
+export const changeKindLabels: Record<ChangeKind, string> = {
+  new: 'New',
+  changed: 'Changed',
+  fixed: 'Fixed',
+  removed: 'Removed',
+  data: 'Data',
+};
+
+export const changelog: readonly ChangelogEntry[] = [
+  // ── December 2026 ──
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Changelog page for Super Admins',
+    details: 'Admin → Changelog lists every change to the website and the date it was made. Only Super Admins can see it.',
+  },
+  {
+    date: '2026-12-07',
+    kind: 'new',
+    title: 'Meetings page: Meeting slides card',
+    details: 'A card with a short description and buttons to open the next and the last meeting’s slides.',
+    ref: '681eda4',
+  },
+  {
+    date: '2026-12-07',
+    kind: 'data',
+    title: 'Late flag removed for Jowett San Miguel (Dec 7 meeting)',
+    details: 'His Zoom join time was 7 seconds past the late cut-off; it was set to the cut-off so he no longer shows as late.',
+  },
+  {
+    date: '2026-12-07',
+    kind: 'data',
+    title: '2027 speaker schedule loaded',
+    details:
+      'Meetings added through Dec 20, 2027, the Jan–Jun 2027 meetings shown again (Jan 18 and Feb 15 stay hidden as holidays), and 40 speakers placed in their slots. Later the same day: Matt Beck moved to Feb 1, 2027 and the Jan 4 5-minute slot opened.',
+  },
+  {
+    date: '2026-12-07',
+    kind: 'changed',
+    title: 'Wording: “One-on-one” is now “One-to-one” everywhere',
+    details: 'Across the site, the emails and the slides.',
+    ref: '1e92b6c',
+  },
+  {
+    date: '2026-12-07',
+    kind: 'changed',
+    title: 'Meeting slides: presenters’ 5- and 10-minute materials open in a new tab',
+    ref: 'bd6cca5',
+  },
+  {
+    date: '2026-12-05',
+    kind: 'changed',
+    title: 'Admin Video Guides re-recorded',
+    details: 'Now showing the buttons, pop-ups and the emails each step sends.',
+    ref: '7b3ec5d',
+  },
+  {
+    date: '2026-12-05',
+    kind: 'new',
+    title: 'Guest steps: Final Vote and Forward',
+    details: 'Committee update emails, a 30-day deadline for the application with Monday reminders, and a way to record paper applications.',
+    ref: '5dbe80b',
+  },
+  {
+    date: '2026-12-05',
+    kind: 'new',
+    title: 'Interviews column on Guest Invites & Applications',
+    details: 'Three interviewers per applicant, each with Interview Done and Approve or Disapprove. Panel interviews were removed.',
+    ref: '7ef869b, 3b0c590',
+  },
+  {
+    date: '2026-12-04',
+    kind: 'changed',
+    title: 'Closed business counts for BARP Champion and the leaderboards; dollar amounts stay private',
+    ref: 'c6b7299',
+  },
+  {
+    date: '2026-12-04',
+    kind: 'changed',
+    title: 'Closed business: members no longer see other members’ closed business details',
+    ref: 'e360f90',
+  },
+  {
+    date: '2026-12-04',
+    kind: 'changed',
+    title: 'Email Blast emails are sent and signed by Bay Area Referral Partners',
+    ref: '13d9a06',
+  },
+  {
+    date: '2026-12-04',
+    kind: 'new',
+    title: 'Guest steps show who sent the Zoom link',
+    ref: '4ab3743',
+  },
+  {
+    date: '2026-12-04',
+    kind: 'new',
+    title: 'Email Blast tab and Admin Video Guides',
+    details: 'Admins can write their own email in the site’s design and send it to members. Video guides for every admin tab, later with a voice-over.',
+    ref: 'c2e5c90, 04b79b5',
+  },
+  {
+    date: '2026-12-04',
+    kind: 'new',
+    title: 'Canva presentations can be shown in the meeting slides',
+    ref: '5e523d5',
+  },
+  {
+    date: '2026-12-04',
+    kind: 'new',
+    title: 'Presentation Materials: the support team can upload presentations for members',
+    ref: '11ff87b',
+  },
+  {
+    date: '2026-12-03',
+    kind: 'changed',
+    title: 'Closed business is visible only to the giver, the receiver and Super Admins',
+    details: 'Also an “Add a past member” button.',
+    ref: '46c408f',
+  },
+  {
+    date: '2026-12-03',
+    kind: 'new',
+    title: 'Past members',
+    details: 'A former member’s profile is kept for the business they gave, in an admin-only list, and left out of the directory.',
+    ref: 'a3fce11',
+  },
+  {
+    date: '2026-12-03',
+    kind: 'changed',
+    title: 'One-on-ones count as soon as they are reported; no email when a referral is filed',
+    ref: '5c98789',
+  },
+  {
+    date: '2026-12-03',
+    kind: 'changed',
+    title: 'Closed business emails say “No action needed”; closed slips have an “Update value” button',
+    ref: '5055203',
+  },
+  {
+    date: '2026-12-03',
+    kind: 'data',
+    title: 'Closed business records corrected',
+    details:
+      'Slips where the giver and receiver were the wrong way round were swapped at the owner’s request (amounts unchanged, no emails sent), and two test slips were deleted.',
+  },
+  {
+    date: '2026-12-03',
+    kind: 'changed',
+    title: 'File a closed business from either side (I gave / I received)',
+    ref: '51a4e7a',
+  },
+  {
+    date: '2026-12-02',
+    kind: 'changed',
+    title: 'Cancelled meetings left out of attendance history; 30-second infomercial and 30-second reporting slide',
+    ref: '4317048',
+  },
+
+  // ── November 2026 ──
+  {
+    date: '2026-11-26',
+    kind: 'new',
+    title: 'Pop-up after filing a report',
+    details: 'Says whether it counts now or waits for the other member to confirm, in the owner’s wording.',
+    ref: 'e2eb2ff, 02f1f43',
+  },
+  {
+    date: '2026-11-26',
+    kind: 'new',
+    title: 'Live highlight: numbers that change count up and glow BARP teal',
+    ref: '342f13d',
+  },
+  {
+    date: '2026-11-25',
+    kind: 'new',
+    title: 'Leaderboard page with period filters; month and year on the slides',
+    ref: '53f09f7',
+  },
+  {
+    date: '2026-11-25',
+    kind: 'new',
+    title: 'Live activity: reports, leaderboards and slides update by themselves without reloading',
+    ref: '702b345',
+  },
+  {
+    date: '2026-11-24',
+    kind: 'fixed',
+    title: 'Security update for the website’s framework (Next.js)',
+    ref: 'fe44ac2',
+  },
+  {
+    date: '2026-11-24',
+    kind: 'removed',
+    title: 'Guest board removed',
+    details: '“Add a guest” moved to Guest invite requests; the visitor sign-in link only marks meeting-day visitors.',
+    ref: '765550c',
+  },
+  {
+    date: '2026-11-24',
+    kind: 'changed',
+    title: 'Pending applications: Approve asks before sending the welcome email',
+    ref: 'cacfc4c',
+  },
+  {
+    date: '2026-11-24',
+    kind: 'changed',
+    title: 'Guest steps without automatic emails, panel interviews, champion per meeting in the directory, live leaderboard, narrated videos',
+    ref: '1a49cca',
+  },
+  {
+    date: '2026-11-23',
+    kind: 'changed',
+    title: 'Management meeting follow-ups',
+    ref: 'e47bf8e',
+  },
+  {
+    date: '2026-11-23',
+    kind: 'new',
+    title: 'Support menu: Video Guides (Member’s Guide videos) and Contact Us',
+    ref: '41a51c8',
+  },
+  {
+    date: '2026-11-23',
+    kind: 'changed',
+    title: 'Admin Overview reorganised',
+    details: 'Action items and tab cards, sections moved to their own tabs, new tab order, Gallery for Super Admins only.',
+    ref: 'f12bfcc',
+  },
+  {
+    date: '2026-11-23',
+    kind: 'new',
+    title: 'Meetings page: Upload presentation pop-up beside the 5- and 10-minute presenters',
+    ref: 'a44daf4',
+  },
+  {
+    date: '2026-11-23',
+    kind: 'new',
+    title: 'Presenter reminder 7 days before; BARP Champion per meeting; My Presentations',
+    ref: 'd5f16eb',
+  },
+  {
+    date: '2026-11-23',
+    kind: 'removed',
+    title: 'Admin member page: “member since” removed from the header line',
+    ref: 'bd135c0',
+  },
+  {
+    date: '2026-11-23',
+    kind: 'new',
+    title: 'Admin: Guest Invites & Applications tab',
+    ref: 'fb52959',
+  },
+  {
+    date: '2026-11-09',
+    kind: 'new',
+    title: 'Zoom-only visitors: company, email and phone on Attendance; saved “Also send to” list for the Member Recap',
+    ref: 'b46162c',
+  },
+  {
+    date: '2026-11-09',
+    kind: 'new',
+    title: 'Live attendance during the meeting from Zoom',
+    ref: '025f7bd, 80f63b9',
+  },
+  {
+    date: '2026-11-09',
+    kind: 'changed',
+    title: 'Member Recap is no longer sent automatically',
+    details: 'A Send button with extra addresses; the meeting’s visitors get it too.',
+    ref: '23da67b',
+  },
+  {
+    date: '2026-11-09',
+    kind: 'changed',
+    title: 'Zoom-only visitors get “Invited by” on Attendance and appear in both recaps',
+    details: 'The Claim-a-spot button and the profile section were taken out of the Member Recap.',
+    ref: '75aa5ba',
+  },
+  {
+    date: '2026-11-09',
+    kind: 'new',
+    title: 'Event links, map links, “Hosted by” label, birthday artwork and event images on the slides',
+    ref: '9b13c40',
+  },
+  {
+    date: '2026-11-06',
+    kind: 'new',
+    title: 'Presenters upload their own slides; Post an event banner; gallery reordering',
+    ref: 'c6e6f9b',
+  },
+  {
+    date: '2026-11-03',
+    kind: 'changed',
+    title: 'Categories: “Other” listed last in every dropdown',
+    ref: 'c42cb26',
+  },
+  {
+    date: '2026-11-03',
+    kind: 'new',
+    title: 'Member events can be free or paid, with the price and where to pay',
+    ref: '50975cb',
+  },
+
+  // ── October 2026 ──
+  {
+    date: '2026-10-31',
+    kind: 'changed',
+    title: 'Home page wording for steps 3 and 4 (know, like and trust; trusted relationships turn into referrals)',
+    ref: 'bbf2c59, 5f8134d',
+  },
+  {
+    date: '2026-10-31',
+    kind: 'changed',
+    title: 'Directory champion section: members only, photo on the left and text on the right',
+    ref: 'a434122',
+  },
+  {
+    date: '2026-10-31',
+    kind: 'new',
+    title: 'Meeting follow-ups: guest survey, birthdays, second business, 2027 points',
+    ref: 'd41d2a3',
+  },
+  {
+    date: '2026-10-31',
+    kind: 'changed',
+    title: 'Changes from the website review meeting (Oct 30)',
+    ref: 'c0a7895',
+  },
+  {
+    date: '2026-10-31',
+    kind: 'changed',
+    title: 'Footer reads “Provided By Vabrato Inc.”; “Other” member event category',
+    ref: 'e2e70b8, d54719d',
+  },
+  {
+    date: '2026-10-31',
+    kind: 'new',
+    title: 'Member events: several dates, members-only option, My Events and an Events tab',
+    ref: 'e41fd41',
+  },
+  {
+    date: '2026-10-31',
+    kind: 'changed',
+    title: 'Support page: profile links open the support team’s profiles',
+    ref: '67864ee',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'changed',
+    title: 'Header menus open on hover with a fade, with a hover highlight on tabs and links',
+    ref: '044b755, 5099689',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'removed',
+    title: 'Support staff profiles: no “How to refer me”',
+    ref: 'f48f749',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'changed',
+    title: 'Round person icons show the member’s profile photo',
+    ref: '7f4292b',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'new',
+    title: 'Admin dropdown in the header; Meeting Slides right after Overview',
+    ref: '6b2d1a0',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'changed',
+    title: 'Signed-in header: account links on top, tabs on their own row; Home tab before Dashboard',
+    ref: 'd8c909b, 7233988',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'new',
+    title: 'Invite A Guest: members’ version of the guest form, a tab beside Support and a pop-up on the Home page',
+    ref: '71f1278, 7e91b27, 3c8ed28',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'changed',
+    title: 'New logo everywhere, with a transparent background',
+    ref: 'd737f18',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'changed',
+    title: 'Management Team slide: Member Coach in its own box',
+    ref: '3e017b4',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'new',
+    title: 'Guest invite request asks about the guest’s business',
+    ref: 'ec9f31f',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'fixed',
+    title: 'Empty page after choosing a new password',
+    ref: 'c0efef1',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'changed',
+    title: 'Admin → Meetings: action buttons in one tidy bar per meeting',
+    ref: '62a1d4f',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'new',
+    title: 'Admin tabs: a short description with “Read more” (How This Works)',
+    ref: '7170c0f',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'new',
+    title: 'The site can be installed as an app on phones and computers',
+    details: 'Plus matching wording on Join and Login.',
+    ref: '6b93c5e',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'fixed',
+    title: '“Invited by …” is filled in again from members’ invite links',
+    ref: '24b5e10',
+  },
+  {
+    date: '2026-10-30',
+    kind: 'changed',
+    title: 'Owner batch: wording, calendar menu, champion points, How This Works, visitor sign-in, Management Recap',
+    ref: '7a104a6',
+  },
+  {
+    date: '2026-10-28',
+    kind: 'new',
+    title: 'Passwords that have appeared in a data breach are refused',
+    ref: '14d15b8',
+  },
+  {
+    date: '2026-10-27',
+    kind: 'new',
+    title: 'A full year of meetings on the Meetings pages',
+    details: 'Cancel and hide moved to Admin → Meetings, with an add-a-year button.',
+    ref: 'a71d9e1',
+  },
+  {
+    date: '2026-10-27',
+    kind: 'changed',
+    title: 'Faster public pages, search-engine files, clearer focus and form fields',
+    ref: '6df610e',
+  },
+  {
+    date: '2026-10-27',
+    kind: 'changed',
+    title: 'Owner batch: no LinkedIn share, cancelled meetings not shown, admin “Hide from website”, presenter reminder 5 days before',
+    ref: 'ec468d8',
+  },
+  {
+    date: '2026-10-27',
+    kind: 'new',
+    title: 'Members can backdate referrals and closed business',
+    ref: 'f992029, 4670a19',
+  },
+  {
+    date: '2026-10-27',
+    kind: 'changed',
+    title: 'New profile photo for Ranger Kielak',
+    ref: 'd6e3889',
+  },
+  {
+    date: '2026-10-26',
+    kind: 'new',
+    title: 'One-on-ones can be reported for any past date',
+    ref: '5e8d09f',
+  },
+  {
+    date: '2026-10-26',
+    kind: 'new',
+    title: 'Admin full-edit screens, owner-only admin roles and Change History',
+    details: 'Plus the security fixes from the site audit.',
+    ref: '1240261',
+  },
+  {
+    date: '2026-10-26',
+    kind: 'new',
+    title: 'Admin page listing every presentation file with its size and the storage used',
+    ref: 'f26206e',
+  },
+  {
+    date: '2026-10-26',
+    kind: 'new',
+    title: 'Members change their own login email with a code sent to the new address',
+    ref: '3645fc4',
+  },
+  {
+    date: '2026-10-26',
+    kind: 'new',
+    title: 'PowerPoint files as presentation materials',
+    ref: 'c444eb7',
+  },
+  {
+    date: '2026-10-26',
+    kind: 'new',
+    title: 'Admin switch to turn the automatic meeting recap email off or on',
+    ref: 'faffb9f',
+  },
+  {
+    date: '2026-10-25',
+    kind: 'new',
+    title: 'Closed Businesses page',
+    details: 'Reminder to mark received referrals closed, closed business lists and a File a closed business form.',
+    ref: '6e30c77',
+  },
+  {
+    date: '2026-10-25',
+    kind: 'changed',
+    title: 'Slide 1 photo, Statistics cards and BARP Champion slide (top scorer so far)',
+    details: 'Slide 1 tried a BARP flag photo, then went back to the original Golden Gate photo.',
+    ref: 'd004d33, aa80127, dcf985b, 5861c2e',
+  },
+  {
+    date: '2026-10-25',
+    kind: 'removed',
+    title: '“Member since” removed from profiles; Support page shows the team’s positions and profile links',
+    ref: 'aa80127',
+  },
+  {
+    date: '2026-10-25',
+    kind: 'changed',
+    title: 'Visit, About and Home wording: meeting time, “no membership fees”, Membership Committee; Open professions removed',
+    ref: 'e73e6c0, 79312e9',
+  },
+  {
+    date: '2026-10-24',
+    kind: 'changed',
+    title: 'Admin tabs in an even grid on phones and laptops',
+    ref: 'f881aee',
+  },
+  {
+    date: '2026-10-24',
+    kind: 'fixed',
+    title: 'Chat not opening on phones',
+    ref: 'b9ce023',
+  },
+  {
+    date: '2026-10-24',
+    kind: 'new',
+    title: 'Meeting recap preview for admins; chat button on the phone meeting bar',
+    ref: '9f53644',
+  },
+  {
+    date: '2026-10-24',
+    kind: 'new',
+    title: 'Phone bar: Log In, Join in Zoom, and Referrals / One-on-ones buttons',
+    ref: '4b38a9d',
+  },
+  {
+    date: '2026-10-24',
+    kind: 'fixed',
+    title: 'Pages wider than phone screens; labelled referral details; login box first on phones',
+    ref: '22fc425',
+  },
+  {
+    date: '2026-10-24',
+    kind: 'new',
+    title: 'One-on-one requests: Accept, Decline or Send a message',
+    ref: '351481a',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'new',
+    title: 'Only approved members can log in',
+    details: 'Password-reset links keep working.',
+    ref: '02c09c0, 18275b8',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'new',
+    title: 'Presenters can write or change their presentation topic on the Meetings page',
+    ref: '7ee18e6',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: 'Slides: new photos, BARP Champion artwork, Introduction of Visitors slide; support team photos on Support',
+    ref: '2df8ac0, 46f3b38, 59eb96e, f16faf7',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: 'Meeting recap email in the group’s own format',
+    details: 'Visitors, presenters’ materials and the next presenters.',
+    ref: '9ff7ee8',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: 'Referrals form heading: “Give a referral”',
+    ref: '3eac352',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'new',
+    title: 'Admins can resend an email that failed',
+    ref: '2e8cde1',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: 'The site says why a new password is refused',
+    ref: '3012e32',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'fixed',
+    title: 'Email links survive email scanners (a confirm page with a button)',
+    ref: '37232b8',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'removed',
+    title: '“Email me a code” login removed; password login only',
+    ref: '035d1b3',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: '“Request an invite” replaces “Visit or join” and “Apply to join”',
+    ref: '4ef7cf6',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'new',
+    title: 'Admin: start the Zoom meeting as host',
+    ref: '0117a1c',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: 'Directory: the BARP Google Sheet button opens the group’s sheet',
+    ref: '12854a6',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: 'Live chat switched from tawk.to to Tidio',
+    ref: 'c37742e',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'changed',
+    title: 'Zoom attendance switched on (Zoom app connected)',
+    ref: '071c4a6',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'new',
+    title: 'Support page: profile boxes for the support team',
+    ref: '033692f',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'new',
+    title: 'BARP Champion and “Delete my account”',
+    details: 'Champion points and ranking with admin confirmation; members can delete their own account; private one-on-one notes shown to their author.',
+    ref: '2ebee04',
+  },
+  {
+    date: '2026-10-23',
+    kind: 'new',
+    title: 'Delete what you filed, with a confirm step; admin Member Activity page',
+    ref: '8239c8f',
+  },
+  {
+    date: '2026-10-22',
+    kind: 'new',
+    title: 'My profile: remove photo or logo',
+    ref: '65a740b',
+  },
+  {
+    date: '2026-10-22',
+    kind: 'new',
+    title: 'Temporary passwords: members choose their own password the first time they log in',
+    ref: '5830ee8',
+  },
+  {
+    date: '2026-10-22',
+    kind: 'data',
+    title: 'Members given a temporary password; test data cleared',
+    details: 'Test events, test accounts, the sample speaker and all test referrals and one-on-ones were deleted with the owner’s OK.',
+  },
+  {
+    date: '2026-10-22',
+    kind: 'changed',
+    title: 'Wording: “closed deals” is now “closed business”',
+    ref: '9244e82',
+  },
+  {
+    date: '2026-10-22',
+    kind: 'new',
+    title: 'Zoom attendance; members-only Support page; one-on-one history; show/change password',
+    ref: '5ca4926',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'changed',
+    title: 'Slides redesigned from the owner’s samples',
+    details: 'Numbered Visitors flow, silence-phone icon, Welcome boxes, Management Team grouped like the printed slide, bigger logo, timers off by default.',
+    ref: '909bf31, d3a56db, f9b5088',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'changed',
+    title: 'New photos for Judi Teran, Kathy Kaufmann, Kristina Yannotta and Karen Thompson',
+    ref: 'bf3d325, f68259e',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'new',
+    title: 'Slides: timers switch on or off per slide',
+    ref: '8847f11',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'new',
+    title: 'Live chat on the Support page',
+    ref: '27d8420',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'new',
+    title: 'Slides: presentation timer on presenters’ slides; websites as slides',
+    ref: 'd9e7887',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'new',
+    title: 'Meeting recap email to all members after each meeting',
+    ref: '2481576',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'changed',
+    title: 'Meetings: RSVP as a dropdown (Can attend / Can’t attend)',
+    ref: '7276264',
+  },
+  {
+    date: '2026-10-21',
+    kind: 'removed',
+    title: 'Footer: artwork credit line removed',
+    ref: '535e379',
+  },
+  {
+    date: '2026-10-20',
+    kind: 'changed',
+    title: 'Slides: owner’s layout changes, presenters’ materials, Golden Gate photos and centred text',
+    ref: '9158185, 12a70fb, 0339fc1, 422cec4, da0a31b',
+  },
+  {
+    date: '2026-10-20',
+    kind: 'new',
+    title: 'New agenda slides with uploads and YouTube; paper application form; Invite to apply',
+    ref: 'd689c86',
+  },
+  {
+    date: '2026-10-20',
+    kind: 'changed',
+    title: 'Site address is now www.bayareareferralpartners.com',
+    ref: 'd4bdcd4',
+  },
+  {
+    date: '2026-10-20',
+    kind: 'new',
+    title: 'Emails through Brevo',
+    details: 'Welcome and onboarding, referral and one-on-one notices, guest thank-yous, meeting-day reminders and the weekly admin digest.',
+    ref: '3c1490a',
+  },
+  {
+    date: '2026-10-19',
+    kind: 'new',
+    title: 'Member profile photos',
+    ref: 'e0196c1, 5468530',
+  },
+  {
+    date: '2026-10-19',
+    kind: 'data',
+    title: 'Profile text for 25 members filled in from their public websites (empty fields only)',
+  },
+  {
+    date: '2026-10-17',
+    kind: 'changed',
+    title: 'Home countdown card as a light see-through panel; Support in the main menu',
+    ref: '2fb33ac',
+  },
+  {
+    date: '2026-10-17',
+    kind: 'new',
+    title: 'Brighter bridge photo on Home and page titles; photos on directory cards; Support page',
+    ref: '9e8ef81',
+  },
+  {
+    date: '2026-10-17',
+    kind: 'data',
+    title: 'Real members imported from the members spreadsheet; sample members removed',
+  },
+  {
+    date: '2026-10-16',
+    kind: 'changed',
+    title: 'Owner changes: Home and menu, Report Activity menu, one-on-one requests, referral dollar values, new colours, cancelled meetings, white slides',
+    ref: 'd22ee9d',
+  },
+  {
+    date: '2026-10-16',
+    kind: 'changed',
+    title: 'Named Bay Area Referral Partners, with the logo and the Golden Gate photo; separate Meetings and Events pages',
+    ref: '66e094f',
+  },
+  {
+    date: '2026-10-16',
+    kind: 'new',
+    title: 'One-page membership application, Bylaws & Procedures page, official agenda',
+    ref: 'a81ba4c',
+  },
+  {
+    date: '2026-10-16',
+    kind: 'new',
+    title: 'Member events calendar, speaker topics and the meeting slide deck',
+    ref: '59b973d',
+  },
+  {
+    date: '2026-10-16',
+    kind: 'removed',
+    title: 'Referral slips: temperature choice removed',
+    ref: 'd44001d',
+  },
+  {
+    date: '2026-10-16',
+    kind: 'new',
+    title: 'Referral slips, stats and leaderboard, Management list, directory downloads, weekly ask, open categories',
+    ref: 'df0c490',
+  },
+  {
+    date: '2026-10-15',
+    kind: 'new',
+    title: 'Website built and launched',
+    details: 'Public pages, member login, directory, profiles, meetings and admin area. Colours, logo and meeting times set the same day.',
+    ref: 'e708c01, 4e85356, 1d58a09, 1e71c29, 5de7431',
+  },
+];
+
+/** Entries grouped by month (newest first), then by day, for the page. */
+export function groupChangelog(entries: readonly ChangelogEntry[]) {
+  const months: { key: string; days: { date: string; entries: ChangelogEntry[] }[] }[] = [];
+  for (const e of entries) {
+    const key = e.date.slice(0, 7);
+    let month = months.find((m) => m.key === key);
+    if (!month) months.push((month = { key, days: [] }));
+    let day = month.days.find((d) => d.date === e.date);
+    if (!day) month.days.push((day = { date: e.date, entries: [] }));
+    day.entries.push(e);
+  }
+  return months;
+}
+
+const at = (date: string) => new Date(`${date}T12:00:00Z`);
+
+/** "December 2026" for a YYYY-MM key. */
+export const formatChangelogMonth = (key: string) =>
+  new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(at(`${key}-01`));
+
+/** "Monday, Dec 7, 2026" for a YYYY-MM-DD date. */
+export const formatChangelogDay = (date: string) =>
+  new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(at(date));
