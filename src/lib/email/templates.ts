@@ -113,21 +113,21 @@ export function layout(o: {
           : 'bullets' in b
             ? b.bullets.map((x) => `• ${richText(x)}`).join('\n')
             : 'quote' in b
-          ? `"${b.quote}"`
-          : 'h' in b
-            ? `\n${b.h.toUpperCase()}`
-            : 'links' in b
-              ? linksText(b.links)
-              : 'button' in b
-                ? linksText([b.button])
-                : 'item' in b
-                  ? [
-                      ...(b.item.eyebrow ? [b.item.eyebrow] : []),
-                      b.item.title,
-                      ...b.item.lines.map(lineText),
-                      ...(b.item.links ? [linksText(b.item.links)] : []),
-                    ].join('\n')
-                  : b.list.map(([k, v]) => `${k}: ${v}`).join('\n'),
+              ? `"${b.quote}"`
+              : 'h' in b
+                ? `\n${b.h.toUpperCase()}`
+                : 'links' in b
+                  ? linksText(b.links)
+                  : 'button' in b
+                    ? linksText([b.button])
+                    : 'item' in b
+                      ? [
+                          ...(b.item.eyebrow ? [b.item.eyebrow] : []),
+                          b.item.title,
+                          ...b.item.lines.map(lineText),
+                          ...(b.item.links ? [linksText(b.item.links)] : []),
+                        ].join('\n')
+                      : b.list.map(([k, v]) => `${k}: ${v}`).join('\n'),
     ),
     ...(o.cta ? ['', `${o.cta.label}: ${o.cta.href}`] : []),
     ...(o.signoff ? ['', 'Warm regards,', o.signoff] : []),
@@ -152,7 +152,9 @@ export function welcomeEmail(o: { siteUrl: string; firstName: string; newAccount
     subject,
     ...layout({
       siteUrl: o.siteUrl,
-      preheader: o.newAccount ? 'You’re approved. Choose your password, then fill in your onboarding form.' : 'You’re approved. One short step left: your onboarding form.',
+      preheader: o.newAccount
+        ? 'You’re approved. Choose your password, then fill in your onboarding form.'
+        : 'You’re approved. One short step left: your onboarding form.',
       heading: `Welcome aboard, ${o.firstName}!`,
       blocks: o.newAccount
         ? [
@@ -160,14 +162,20 @@ export function welcomeEmail(o: { siteUrl: string; firstName: string; newAccount
             {
               p: 'We made your member account with this email address. To log in the first time, choose your password: open the link below, enter this email address and follow the link we send you.',
             },
-            { p: 'Then please complete your short onboarding form: confirm your details, add a photo and tell members how to refer you. It takes about five minutes.' },
+            {
+              p: 'Then please complete your short onboarding form: confirm your details, add a photo and tell members how to refer you. It takes about five minutes.',
+            },
           ]
         : [
             { p: `The Membership Committee has approved your membership in ${site.name}. We’re glad to have you.` },
-            { p: 'Please complete your short onboarding form: confirm your details, add a photo and tell members how to refer you. It takes about five minutes.' },
+            {
+              p: 'Please complete your short onboarding form: confirm your details, add a photo and tell members how to refer you. It takes about five minutes.',
+            },
             { p: `Log in with the email and password you used to apply. Forgot your password? Use “Forgot password” on the login page.` },
           ],
-      cta: o.newAccount ? { label: 'Choose my password', href: `${o.siteUrl}/forgot-password` } : { label: 'Complete my onboarding', href: `${o.siteUrl}/onboarding` },
+      cta: o.newAccount
+        ? { label: 'Choose my password', href: `${o.siteUrl}/forgot-password` }
+        : { label: 'Complete my onboarding', href: `${o.siteUrl}/onboarding` },
       footer: accountFooter,
     }),
   };
@@ -898,6 +906,8 @@ export function meetingRecapEmail(o: {
   ten?: RecapTalk | null;
   events: RecapEvent[];
   next?: { date: string; location: string; five?: string | null; ten?: string | null } | null;
+  /** The admin's own message at the bottom, with download links (owner, 2026-12-08). */
+  closing?: { title: string | null; paragraphs: string[]; files: Link[] } | null;
 }): Email {
   const blocks: Block[] = [];
   if (o.visitors.length) {
@@ -962,6 +972,12 @@ export function meetingRecapEmail(o: {
     // to bring it back: blocks.push({ button: ['Claim a spot for future presentations', `${o.siteUrl}/meetings`] });
   }
   // "Is your profile pulling its weight?" section removed (owner, 2026-11-10).
+  // Owner, 2026-12-08: the admin's own message, styled like the other sections, with download links for uploaded forms.
+  if (o.closing && (o.closing.paragraphs.length || o.closing.files.length)) {
+    if (o.closing.title) blocks.push({ h: o.closing.title });
+    for (const p of o.closing.paragraphs) blocks.push({ rich: p });
+    for (const [label, href] of o.closing.files) blocks.push({ item: { title: label, lines: [], links: [['Download', href]] } });
+  }
   blocks.push({ p: 'Go make it a great week. See you next meeting!' });
   return {
     subject: `Meeting recap: ${o.meetingTitle}`,

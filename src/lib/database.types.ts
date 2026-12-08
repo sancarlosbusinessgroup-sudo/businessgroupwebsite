@@ -1039,6 +1039,69 @@ export type Database = {
           },
         ];
       };
+      meeting_recap_options: {
+        Row: {
+          meeting_id: string;
+          hidden_visitors: string[];
+          message_title: string | null;
+          message: string | null;
+          file_ids: string[];
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          meeting_id: string;
+          hidden_visitors?: string[];
+          message_title?: string | null;
+          message?: string | null;
+          file_ids?: string[];
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          meeting_id?: string;
+          hidden_visitors?: string[];
+          message_title?: string | null;
+          message?: string | null;
+          file_ids?: string[];
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
+      };
+      recap_files: {
+        Row: {
+          id: string;
+          title: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          size_bytes: number;
+          created_at: string;
+          created_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          size_bytes: number;
+          created_at?: string;
+          created_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          storage_path?: string;
+          file_name?: string;
+          content_type?: string;
+          size_bytes?: number;
+          created_at?: string;
+          created_by?: string | null;
+        };
+        Relationships: [];
+      };
       meeting_links: {
         Row: { join_url: string; meeting_id: string; passcode: string | null };
         Insert: { join_url: string; meeting_id: string; passcode?: string | null };

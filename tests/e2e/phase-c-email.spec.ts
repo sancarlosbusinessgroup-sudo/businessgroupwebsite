@@ -159,7 +159,7 @@ test.describe('email notifications', () => {
 
     await page.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
     await page.getByRole('button', { name: 'Report one-to-one' }).click();
-    await expect(page.getByText(/One-on-one reported/)).toBeVisible();
+    await expect(page.getByText(/One-to-one reported/)).toBeVisible();
     await closeFilingNotice(page);
     expect(await emailsTo(users.member2, /^Please confirm your one-to-one with Ada Admin/, 2500)).toHaveLength(0);
   });

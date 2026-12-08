@@ -9,7 +9,8 @@ import { applicationRemindersDue, applicationWait, isGuestStage, type GuestStage
 import { onGuestStep } from './events';
 import { deliver, loadAdmins, loadOptOuts, loadRecipients, siteUrl } from './notify';
 import { managementRecapFor } from './management-recap';
-import { recapForMeeting, recapShared } from './recap';
+import { recapForMeeting, recapOptions, recapShared } from './recap';
+import { guestKey, zoomKey } from '../recap-options';
 import * as T from './templates';
 
 const DAY = 86_400_000;
@@ -310,7 +311,13 @@ export async function runApplicationReminders(now: Date = new Date()): Promise<{
     .limit(500);
   if (!guests?.length) return out;
   // The latest application form email each one was sent (sending it again starts the 30 days again).
-  const { data: invites } = await db.from('email_log').select('dedupe_key, created_at').eq('kind', 'apply_invite').eq('status', 'sent').order('created_at').limit(2000);
+  const { data: invites } = await db
+    .from('email_log')
+    .select('dedupe_key, created_at')
+    .eq('kind', 'apply_invite')
+    .eq('status', 'sent')
+    .order('created_at')
+    .limit(2000);
   const lastSent = new Map<string, string>();
   for (const r of invites ?? []) lastSent.set(r.dedupe_key.split(':')[0]!, r.created_at);
   const rows = guests.map((g) => ({
@@ -397,13 +404,18 @@ export async function sendMemberRecap(meetingId: string, extraEmails: string[] =
 
 /** The meeting's visitors who left an email: guests marked Visited (or further) at it, and Zoom-only visitors with a Zoom email. */
 export async function recapVisitorRecipients(db: NonNullable<ReturnType<typeof createAdminClient>>, meetingId: string) {
-  const [{ data: guests }, { data: zoom }] = await Promise.all([
-    db.from('guest_requests').select('first_name, last_name, email').eq('meeting_id', meetingId).in('status', ['visited', 'applied', 'joined']),
-    db.from('zoom_participants').select('name, email, visitor_email').eq('meeting_id', meetingId).eq('resolution', 'visitor'),
+  // Owner, 2026-12-08: visitors an admin left out of the recap don't get it either.
+  const [{ data: guests }, { data: zoom }, opts] = await Promise.all([
+    db.from('guest_requests').select('id, first_name, last_name, email').eq('meeting_id', meetingId).in('status', ['visited', 'applied', 'joined']),
+    db.from('zoom_participants').select('id, name, email, visitor_email').eq('meeting_id', meetingId).eq('resolution', 'visitor'),
+    recapOptions(db, meetingId),
   ]);
   return [
-    ...(guests ?? []).filter((g) => g.email).map((g) => ({ email: g.email as string, name: `${g.first_name} ${g.last_name}`, firstName: g.first_name })),
+    ...(guests ?? [])
+      .filter((g) => g.email && !opts.hidden.has(guestKey(g.id)))
+      .map((g) => ({ email: g.email as string, name: `${g.first_name} ${g.last_name}`, firstName: g.first_name })),
     ...(zoom ?? [])
+      .filter((z) => !opts.hidden.has(zoomKey(z.id)))
       .filter((z) => z.visitor_email || z.email)
       .map((z) => ({ email: (z.visitor_email || z.email) as string, name: z.name, firstName: z.name.split(/\s+/)[0] ?? '' })),
   ];

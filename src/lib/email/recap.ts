@@ -3,6 +3,7 @@
 import 'server-only';
 
 import { formatMeetingDate, formatMeetingTime } from '../dates';
+import { fileLinkLabel, guestKey, messageParagraphs, recapFileHref, zoomKey } from '../recap-options';
 import type { createAdminClient } from '../supabase/admin';
 import { siteUrl } from './notify';
 import * as T from './templates';
@@ -77,27 +78,54 @@ export async function latestEndedMeeting(db: Db, now: Date): Promise<EndedMeetin
   return data ?? null;
 }
 
-/** The recap content for one ended meeting: its talks and materials, today's visitors and who invited them. */
-export async function recapForMeeting(db: Db, m: EndedMeeting, shared: RecapShared): Promise<RecapContent> {
-  const url = siteUrl();
-  const speakers = m.meeting_speakers ?? [];
-  const [{ data: media }, { data: links }, { data: guests }, { data: zoomVisitors }] = await Promise.all([
-    db.from('meeting_slide_media').select('id, kind, title, after_slide').eq('meeting_id', m.id).in('after_slide', ['five_minute', 'ten_minute']).order('sort'),
-    db.from('meeting_slide_links').select('title, url, after_slide').eq('meeting_id', m.id).in('after_slide', ['five_minute', 'ten_minute']).order('sort'),
+/** An admin's choices for a meeting's recap (owner, 2026-12-08), or the defaults when none were saved. */
+export async function recapOptions(db: Db, meetingId: string) {
+  const { data } = await db.from('meeting_recap_options').select('hidden_visitors, message_title, message, file_ids').eq('meeting_id', meetingId).maybeSingle();
+  return { hidden: new Set(data?.hidden_visitors ?? []), title: data?.message_title ?? null, message: data?.message ?? null, fileIds: data?.file_ids ?? [] };
+}
+
+/**
+ * Everyone the site would list as one of the meeting's visitors, with the key an admin uses to leave them out
+ * (owner, 2026-12-08: someone who asked to visit but didn't come). Guests who asked for this meeting and Zoom-only
+ * visitors from the attendance report.
+ */
+export async function meetingVisitors(db: Db, meetingId: string) {
+  const [{ data: guests }, { data: zoomVisitors }] = await Promise.all([
     db
       .from('guest_requests')
-      .select('first_name, last_name, business_name, email, phone, website, referrer_id, invited_by_text, created_at')
-      .eq('meeting_id', m.id)
+      .select('id, first_name, last_name, business_name, email, phone, website, referrer_id, invited_by_text, created_at')
+      .eq('meeting_id', meetingId)
       .in('status', ['visited', 'applied', 'joined'])
       .order('created_at'),
     // Visitors only in the Zoom report (no guest form), with the inviter an admin chose on Attendance (owner, 2026-11-10).
     db
       .from('zoom_participants')
-      .select('name, invited_by, email, visitor_business, visitor_email, visitor_phone')
-      .eq('meeting_id', m.id)
+      .select('id, name, invited_by, email, visitor_business, visitor_email, visitor_phone')
+      .eq('meeting_id', meetingId)
       .eq('resolution', 'visitor')
       .order('name'),
   ]);
+  const guestNames = new Set((guests ?? []).map((g) => `${g.first_name} ${g.last_name}`.trim().toLowerCase()));
+  const zoomOnly = (zoomVisitors ?? []).filter((z) => !guestNames.has(z.name.trim().toLowerCase()));
+  return { guests: guests ?? [], zoomOnly };
+}
+
+/** The recap content for one ended meeting: its talks and materials, today's visitors and who invited them. */
+export async function recapForMeeting(db: Db, m: EndedMeeting, shared: RecapShared): Promise<RecapContent> {
+  const url = siteUrl();
+  const speakers = m.meeting_speakers ?? [];
+  const opts = await recapOptions(db, m.id);
+  const [{ data: media }, { data: links }, all, { data: files }] = await Promise.all([
+    db.from('meeting_slide_media').select('id, kind, title, after_slide').eq('meeting_id', m.id).in('after_slide', ['five_minute', 'ten_minute']).order('sort'),
+    db.from('meeting_slide_links').select('title, url, after_slide').eq('meeting_id', m.id).in('after_slide', ['five_minute', 'ten_minute']).order('sort'),
+    meetingVisitors(db, m.id),
+    opts.fileIds.length
+      ? db.from('recap_files').select('id, title, file_name').in('id', opts.fileIds)
+      : Promise.resolve({ data: [] as { id: string; title: string; file_name: string }[] }),
+  ]);
+  // Visitors an admin left out (owner, 2026-12-08) are neither listed nor thanked for.
+  const guests = all.guests.filter((g) => !opts.hidden.has(guestKey(g.id)));
+  const zoomOnly = all.zoomOnly.filter((z) => !opts.hidden.has(zoomKey(z.id)));
   const kindLabel = { pdf: 'Presentation (PDF)', powerpoint: 'Presentation (PowerPoint)', image: 'Presentation image', youtube: 'Watch the video' } as const;
   const materialsFor = (slide: string): [string, string][] => [
     ...(media ?? [])
@@ -113,10 +141,8 @@ export async function recapForMeeting(db: Db, m: EndedMeeting, shared: RecapShar
   const ten = talk('presentation', 'ten_minute');
 
   // Today's visitors and the members who invited them (first names, as the group writes it).
-  const guestNames = new Set((guests ?? []).map((g) => `${g.first_name} ${g.last_name}`.trim().toLowerCase()));
-  const zoomOnly = (zoomVisitors ?? []).filter((z) => !guestNames.has(z.name.trim().toLowerCase()));
   const visitors: T.RecapVisitor[] = [
-    ...(guests ?? []).map((g) => ({
+    ...guests.map((g) => ({
       name: `${g.first_name} ${g.last_name}`,
       business: g.business_name,
       email: g.email,
@@ -125,7 +151,7 @@ export async function recapForMeeting(db: Db, m: EndedMeeting, shared: RecapShar
     })),
     ...zoomOnly.map((z) => ({ name: z.name, business: z.visitor_business, email: z.visitor_email ?? z.email, phone: z.visitor_phone })),
   ];
-  const referrerIds = [...new Set([...(guests ?? []).map((g) => g.referrer_id), ...zoomOnly.map((z) => z.invited_by)].filter((x): x is string => !!x))];
+  const referrerIds = [...new Set([...guests.map((g) => g.referrer_id), ...zoomOnly.map((z) => z.invited_by)].filter((x): x is string => !!x))];
   const { data: referrers } = referrerIds.length
     ? await db.from('profiles').select('id, first_name').in('id', referrerIds)
     : { data: [] as { id: string; first_name: string }[] };
@@ -133,7 +159,7 @@ export async function recapForMeeting(db: Db, m: EndedMeeting, shared: RecapShar
   const inviters = [
     ...new Set(
       [
-        ...(guests ?? []).map((g) => (g.referrer_id ? firstName.get(g.referrer_id) : g.invited_by_text?.replace(/\s*\(via referral link\)\s*$/i, '').trim())),
+        ...guests.map((g) => (g.referrer_id ? firstName.get(g.referrer_id) : g.invited_by_text?.replace(/\s*\(via referral link\)\s*$/i, '').trim())),
         ...zoomOnly.map((z) => (z.invited_by ? firstName.get(z.invited_by) : undefined)),
       ].filter((x): x is string => !!x),
     ),
@@ -148,5 +174,17 @@ export async function recapForMeeting(db: Db, m: EndedMeeting, shared: RecapShar
     ten,
     events: shared.events,
     next: shared.next,
+    // The admin's own message at the bottom, with its download links in the order chosen (owner, 2026-12-08).
+    closing:
+      opts.message?.trim() || opts.fileIds.length
+        ? {
+            title: opts.title?.trim() || null,
+            paragraphs: messageParagraphs(opts.message),
+            files: opts.fileIds.flatMap((id) => {
+              const f = (files ?? []).find((x) => x.id === id);
+              return f ? [[fileLinkLabel(f.title, f.file_name), recapFileHref(url, f.id)] as [string, string]] : [];
+            }),
+          }
+        : null,
   };
 }

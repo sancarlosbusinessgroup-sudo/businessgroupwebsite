@@ -5,12 +5,14 @@ import { EmptyState } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { formatMeetingDate, formatMeetingTime } from '@/lib/dates';
 import { siteUrl } from '@/lib/email/notify';
-import { latestEndedMeeting, recapForMeeting, recapShared } from '@/lib/email/recap';
+import { latestEndedMeeting, meetingVisitors, recapForMeeting, recapOptions, recapShared } from '@/lib/email/recap';
+import { guestKey, recapFileHref, zoomKey } from '@/lib/recap-options';
 import { meetingRecapEmail } from '@/lib/email/templates';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loadOptOuts, loadRecipients } from '@/lib/email/notify';
 import { recapVisitorRecipients } from '@/lib/email/cron';
 import { SendRecapForm } from './SendRecapForm';
+import { RecapMessage, RecapVisitors, type RecapFileRow, type RecapVisitorChoice } from './RecapOptions';
 
 export const metadata: Metadata = { title: 'Member Recap' };
 // Sending goes through every recipient one by one.
@@ -29,6 +31,8 @@ export default async function AdminRecapPage() {
 
   let email: { subject: string; html: string; text: string } | null = null;
   let audience: { members: number; visitors: string[]; sent: number; saved: string[] } | null = null;
+  // Owner, 2026-12-08: visitors to leave out, and the admin's own message with download links.
+  let choices: { visitors: RecapVisitorChoice[]; title: string; message: string; chosen: string[]; files: RecapFileRow[] } | null = null;
   if (db && meeting) {
     const { data: members } = await db.from('profiles').select('id').eq('status', 'approved');
     const ids = (members ?? []).map((x) => x.id);
@@ -44,6 +48,35 @@ export default async function AdminRecapPage() {
       visitors: visitors.map((v) => v.name),
       sent: count ?? 0,
       saved: settings?.recap_extra_emails ?? [],
+    };
+    const [opts, all, { data: files }] = await Promise.all([
+      recapOptions(db, meeting.id),
+      meetingVisitors(db, meeting.id),
+      db.from('recap_files').select('id, title, file_name, size_bytes').order('created_at', { ascending: false }),
+    ]);
+    choices = {
+      visitors: [
+        ...all.guests.map((g) => ({
+          key: guestKey(g.id),
+          name: `${g.first_name} ${g.last_name}`,
+          business: g.business_name,
+          email: g.email,
+          shown: !opts.hidden.has(guestKey(g.id)),
+          source: 'guest' as const,
+        })),
+        ...all.zoomOnly.map((z) => ({
+          key: zoomKey(z.id),
+          name: z.name,
+          business: z.visitor_business,
+          email: z.visitor_email ?? z.email,
+          shown: !opts.hidden.has(zoomKey(z.id)),
+          source: 'zoom' as const,
+        })),
+      ],
+      title: opts.title ?? '',
+      message: opts.message ?? '',
+      chosen: opts.fileIds,
+      files: (files ?? []).map((f) => ({ id: f.id, title: f.title, fileName: f.file_name, size: f.size_bytes, href: recapFileHref(siteUrl(), f.id) })),
     };
     const shared = await recapShared(db, now);
     const built = await recapForMeeting(db, meeting, shared);
@@ -82,6 +115,19 @@ export default async function AdminRecapPage() {
                 <dt className="text-ink-muted font-semibold">Subject</dt>
                 <dd className="m-0">{email.subject}</dd>
               </dl>
+              {choices ? (
+                <div className="border-line flex flex-col gap-5 rounded-[14px] border p-4">
+                  <RecapVisitors key={`v-${meeting.id}`} meetingId={meeting.id} visitors={choices.visitors} />
+                  <RecapMessage
+                    key={`m-${meeting.id}`}
+                    meetingId={meeting.id}
+                    title={choices.title}
+                    message={choices.message}
+                    chosen={choices.chosen}
+                    files={choices.files}
+                  />
+                </div>
+              ) : null}
               {audience ? (
                 <div className="border-line flex flex-col gap-2 rounded-[14px] border p-4">
                   {audience.sent ? (
