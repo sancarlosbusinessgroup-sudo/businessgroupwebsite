@@ -10,7 +10,8 @@ export const guestStageLabels: Record<GuestStage, string> = {
   review: 'Accept or Reject',
   zoom_sent: 'Zoom Link',
   send_application: 'Send Application Form',
-  application_done: 'Application Form Accomplished',
+  // Owner, 2026-12-08: once the form is back the guest is in the Background Check.
+  application_done: 'Background Check',
   // Owner, 2026-12-05: the column is "Interviews" (three interviewers, each with their own interview).
   interview: 'Interviews',
   approved: 'Membership Approved',
@@ -23,8 +24,8 @@ export const guestStageHints: Record<GuestStage, string> = {
     'New requests. Check for membership rules compliance, or category conflict, then accept or decline. Accepting then asks you to confirm sending them the Zoom link for the next meeting.',
   zoom_sent: 'Accepted. Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   send_application: 'They have been to a Zoom. Send the application form when the Membership Committee agrees.',
-  application_done: 'They filled in the application. Choose the three interviewers.',
-  interview: 'Interviews with three members of Management. Each is marked done and approved or disapproved, then approve the membership.',
+  application_done: 'They filled in the application. Check their background online, then approve the Background Check.',
+  interview: 'Interviews with members of Management. Two interviews done and approved move them on to the Final Vote.',
   approved: 'Welcome aboard: their membership is approved.',
 };
 
@@ -74,13 +75,15 @@ export function groupByStage<C extends { stage: GuestStage; changedAt: string }>
 // Disapprove + Confirm). "Membership Approved" now only shows the result and the welcome email. A guest reaches the
 // Final Vote once their interviews are done (the "interview" stage with the interviews marked done).
 
-export const GUEST_STEPS = ['accept', 'zoom', 'form', 'panel', 'membership', 'vote'] as const;
+// Owner, 2026-12-08: "Background Check" between Application Form and Interviews (seven steps).
+export const GUEST_STEPS = ['accept', 'zoom', 'form', 'background', 'panel', 'membership', 'vote'] as const;
 export type GuestStep = (typeof GUEST_STEPS)[number];
 
 export const guestStepLabels: Record<GuestStep, string> = {
   accept: 'Accept or Reject',
   zoom: 'Zoom Link',
   form: 'Application Form',
+  background: 'Background Check',
   panel: 'Interviews',
   membership: 'Membership Approved',
   vote: 'Final Vote',
@@ -88,7 +91,7 @@ export const guestStepLabels: Record<GuestStep, string> = {
 
 const VOTE_STEP = GUEST_STEPS.indexOf('vote');
 const MEMBERSHIP_STEP = GUEST_STEPS.indexOf('membership');
-const stepOfStage: Record<GuestStage, number> = { review: 0, zoom_sent: 1, send_application: 2, application_done: 2, interview: 3, approved: VOTE_STEP };
+const stepOfStage: Record<GuestStage, number> = { review: 0, zoom_sent: 1, send_application: 2, application_done: 3, interview: 4, approved: VOTE_STEP };
 
 /**
  * How far along a guest is: the step they are on (0–5), and how many of the six are complete. `atVote`: their
@@ -96,10 +99,10 @@ const stepOfStage: Record<GuestStage, number> = { review: 0, zoom_sent: 1, send_
  */
 export function guestProgress(stage: GuestStage, atVote = false): { step: number; done: number } {
   if (stage === 'approved') return { step: VOTE_STEP, done: GUEST_STEPS.length };
-  // "Membership Approved" fills only with the approval, so a guest at the vote has four steps done.
+  // "Membership Approved" fills only with the approval, so a guest at the vote has five steps done.
   if (stage === 'interview' && atVote) return { step: VOTE_STEP, done: MEMBERSHIP_STEP };
   const step = stepOfStage[stage];
-  return { step, done: stage === 'application_done' ? step + 0.5 : step };
+  return { step, done: step };
 }
 
 /** What each step is for (shown above the guest list; owner's wording for the first, 2026-11-25). */
@@ -107,10 +110,12 @@ export const guestStepHints: Record<GuestStep, string> = {
   accept: guestStageHints.review,
   zoom: 'Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   form: 'Send the application form when the Membership Committee agrees. They have 30 days to send it back and get a reminder every Monday until then.',
+  background:
+    'Press Background Check to look them up online (website, LinkedIn, Google and Yelp reviews, BBB, licenses). Tick each item you checked and add notes. Approving it moves them on to the Interviews.',
   panel:
-    'Choose the three interviewers from Management. For each one, press Interview Done after their interview, then choose Approve or Disapprove and press Confirm.',
-  membership: 'Shows the result of the Final Vote, and the welcome email once they are approved.',
-  vote: 'After the interviews: choose Approve or Disapprove and press Confirm. Approving then offers the “membership approved” email; disapproving sends no email (call them).',
+    'Press Interviews to choose up to three interviewers from Management. Each interview is marked done, then approved or disapproved. Two interviews done and approved move them on to the Final Vote.',
+  membership: 'Shows the result of the Final Vote, the welcome email to them, and the announcement to all members.',
+  vote: 'Everyone on the Management list votes Approve or Disapprove. The majority decides. Approving then offers the “membership approved” email; disapproving sends no email (call them).',
 };
 
 /** The step (column of the guest list) a stage belongs to, by name: "Undo: back to Zoom Link". */
@@ -233,11 +238,13 @@ export type InterviewSeat = {
   interviewerName: string | null;
   done: boolean;
   decision: InterviewDecision | null;
+  /** The interviewer's comments (owner, 2026-12-08). */
+  comment: string | null;
 };
 
 /** A guest's three interviewer seats, in order; seats nobody has touched yet come back empty. */
 export function interviewSeats(
-  rows: { seat: number; interviewer_id: string | null; done_at: string | null; decision: string | null }[],
+  rows: { seat: number; interviewer_id: string | null; done_at: string | null; decision: string | null; comment?: string | null }[],
   nameOf: (profileId: string) => string | undefined = () => undefined,
 ): InterviewSeat[] {
   return INTERVIEW_SEATS.map((seat) => {
@@ -250,19 +257,132 @@ export function interviewSeats(
       done,
       // A decision only counts for an interview that is done.
       decision: done && (r?.decision === 'approve' || r?.decision === 'disapprove') ? r.decision : null,
+      comment: r?.comment ?? null,
     };
   });
 }
 
-/** How the three interviews stand: how many are done, whether all are, and the decisions so far. */
-export function interviewTally(seats: InterviewSeat[]): { done: number; allDone: boolean; approve: number; disapprove: number } {
+/** Owner, 2026-12-08: two interviews done and approved move a guest on to the Final Vote. */
+export const INTERVIEWS_TO_PASS = 2;
+
+/**
+ * How the interviews stand: how many are done, whether all are, the decisions so far, and whether the guest has
+ * passed (two interviews done and approved). `blocked`: too many disapprovals left for two approvals.
+ */
+export function interviewTally(seats: InterviewSeat[]): {
+  done: number;
+  allDone: boolean;
+  approve: number;
+  disapprove: number;
+  passed: boolean;
+  blocked: boolean;
+} {
   const done = seats.filter((s) => s.done).length;
+  const approve = seats.filter((s) => s.decision === 'approve').length;
+  const disapprove = seats.filter((s) => s.decision === 'disapprove').length;
   return {
     done,
     allDone: seats.length === INTERVIEW_SEATS.length && done === seats.length,
-    approve: seats.filter((s) => s.decision === 'approve').length,
-    disapprove: seats.filter((s) => s.decision === 'disapprove').length,
+    approve,
+    disapprove,
+    passed: approve >= INTERVIEWS_TO_PASS,
+    blocked: approve < INTERVIEWS_TO_PASS && INTERVIEW_SEATS.length - disapprove < INTERVIEWS_TO_PASS,
   };
+}
+
+/** The same rule for the database rows: two interviews done and approved. */
+export const interviewsPassed = (rows: { done_at: string | null; decision: string | null }[]) =>
+  rows.filter((r) => r.done_at && r.decision === 'approve').length >= INTERVIEWS_TO_PASS;
+
+// --- Background Check (owner, 2026-12-08) ---------------------------------------------------------------------------
+// Between the application form and the interviews, admins look the guest up online. Each item is ticked by whoever
+// checked it (their name and the time show beside it), with an optional note, plus one findings box for the whole
+// check. Approve needs every item ticked; only an approved Background Check moves the guest on to the Interviews.
+// Items follow "1. Business legitimacy" of the Interview Guidelines, plus the online reviews the owner named.
+
+export type BackgroundItemKey = 'website' | 'linkedin' | 'google' | 'yelp' | 'bbb' | 'registered' | 'licenses' | 'years';
+
+export const BACKGROUND_ITEMS: { key: BackgroundItemKey; label: string; hint: string }[] = [
+  { key: 'website', label: 'Website', hint: 'Their website is real, current and matches what they told us.' },
+  { key: 'linkedin', label: 'LinkedIn', hint: 'Their LinkedIn profile matches their business and role.' },
+  { key: 'google', label: 'Google Business profile and reviews', hint: 'Reviews are mostly positive, with no pattern of complaints.' },
+  { key: 'yelp', label: 'Yelp reviews', hint: 'Reviews are mostly positive. Write “No Yelp page” in the note if there is none.' },
+  { key: 'bbb', label: 'Better Business Bureau', hint: 'No unresolved complaints (BBB or similar).' },
+  {
+    key: 'registered',
+    label: 'Registered business',
+    hint: 'A business license or entity registration, or a track record of working as a sole proprietor.',
+  },
+  {
+    key: 'licenses',
+    label: 'Licenses, insurance and certifications',
+    hint: 'Whatever their trade requires is current (for example a California state license).',
+  },
+  { key: 'years', label: 'Time in business', hint: 'At least 1–2 years, or a clear reason a newer business is a good fit.' },
+];
+
+export const isBackgroundItem = (x: unknown): x is BackgroundItemKey => BACKGROUND_ITEMS.some((i) => i.key === x);
+
+/** Where to look for each item, filled in with the guest's name and business. Null when there is nothing to open. */
+export function backgroundLinks(g: { name: string; business: string | null; website: string | null }): Record<BackgroundItemKey, string | null> {
+  const q = (v: string) => encodeURIComponent(v.trim());
+  const who = [g.name, g.business].filter(Boolean).join(' ');
+  const biz = g.business || g.name;
+  return {
+    website: g.website || null,
+    linkedin: `https://www.linkedin.com/search/results/all/?keywords=${q(who)}`,
+    google: `https://www.google.com/search?q=${q(`${biz} reviews`)}`,
+    yelp: `https://www.yelp.com/search?find_desc=${q(biz)}&find_loc=${q('San Francisco Bay Area, CA')}`,
+    bbb: `https://www.bbb.org/search?find_country=USA&find_text=${q(biz)}`,
+    registered: 'https://bizfileonline.sos.ca.gov/search/business',
+    licenses: 'https://search.dca.ca.gov/',
+    years: `https://www.google.com/search?q=${q(`${biz} founded`)}`,
+  };
+}
+
+export type BackgroundCheck = {
+  items: { key: BackgroundItemKey; checkedBy: string | null; checkedAt: string | null; note: string | null }[];
+  notes: string | null;
+  decision: 'approve' | 'disapprove' | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+};
+
+/** A Background Check nobody has started. */
+export const emptyBackground = (): BackgroundCheck => ({
+  items: BACKGROUND_ITEMS.map((i) => ({ key: i.key, checkedBy: null, checkedAt: null, note: null })),
+  notes: null,
+  decision: null,
+  decidedBy: null,
+  decidedAt: null,
+});
+
+/** How many items are ticked, and whether all are (needed to approve). */
+export function backgroundTally(b: BackgroundCheck): { checked: number; total: number; complete: boolean } {
+  const checked = b.items.filter((i) => i.checkedAt).length;
+  return { checked, total: BACKGROUND_ITEMS.length, complete: checked === BACKGROUND_ITEMS.length };
+}
+
+// --- Final Vote (owner, 2026-12-08) ---------------------------------------------------------------------------------
+// Everyone on the Management list votes for themselves (Approve or Disapprove). The majority decides: more than half
+// of everyone who can vote. The decision is made the moment one side has that many votes.
+
+export type FinalVote = { voterId: string; name: string; vote: 'approve' | 'disapprove' | null; at: string | null };
+
+export function finalVoteTally(votes: FinalVote[]): {
+  approve: number;
+  disapprove: number;
+  waiting: number;
+  needed: number;
+  result: 'approve' | 'disapprove' | null;
+  tied: boolean;
+} {
+  const approve = votes.filter((v) => v.vote === 'approve').length;
+  const disapprove = votes.filter((v) => v.vote === 'disapprove').length;
+  const needed = Math.floor(votes.length / 2) + 1;
+  const result = votes.length === 0 ? null : approve >= needed ? 'approve' : disapprove >= needed ? 'disapprove' : null;
+  const waiting = votes.length - approve - disapprove;
+  return { approve, disapprove, waiting, needed, result, tied: !result && waiting === 0 && votes.length > 0 };
 }
 
 /** What a guest's steps need to show their buttons, states and reminders. */
@@ -280,10 +400,19 @@ export type GuestFlow = {
   formDue: { on: string; overdue: boolean } | null;
   /** Their application came back on paper or as a PDF (kept with the guest until they are approved). */
   paperApplication: boolean;
-  /** All three interviews are marked done. */
+  /** Their interviews are passed (two done and approved, owner 2026-12-08): they are at the Final Vote. */
   interviewDone: boolean;
   /** The three interviewers (owner, 2026-12-05), always three seats. */
   interviews: InterviewSeat[];
+  /** Background Check (owner, 2026-12-08). */
+  background: BackgroundCheck;
+  /** Final Vote (owner, 2026-12-08): one entry per person on the Management list. */
+  votes: FinalVote[];
+  /** Put away from the guest list (owner, 2026-12-08). */
+  archived: boolean;
+  /** The "please welcome" email to all members (owner, 2026-12-08). */
+  announcedOn: string | null;
+  announceDismissed: boolean;
   panel: PanelSummary | null;
   membershipDeclined: { called: boolean } | null;
   welcomeSentOn: string | null;
@@ -334,11 +463,20 @@ export function guestReminders(g: GuestFlow): GuestReminder[] {
       out.push({ step: 'panel', text: 'Interview time not emailed to the guest yet.', tone: 'amber' });
     }
   }
+  if (g.stage === 'application_done' && g.background.decision === 'disapprove')
+    out.push({ step: 'background', text: `Background Check not approved. Call ${g.name}${phone}, or archive them.`, tone: 'red' });
+  if (g.stage === 'interview' && !g.interviewDone && interviewTally(g.interviews).blocked)
+    out.push({ step: 'panel', text: `Too many interviews disapproved to reach two approvals. Call ${g.name}${phone}, or archive them.`, tone: 'red' });
   if (g.membershipDeclined) {
     if (!g.membershipDeclined.called)
       out.push({ step: 'vote', text: `Call ${g.name}${phone}: the Final Vote did not approve them (no email is sent).`, tone: 'red' });
-  } else if (g.status === 'joined' && !g.welcomeSentOn && !g.welcomeDismissed) {
-    out.push({ step: 'membership', text: 'Approval email not sent yet.', tone: 'amber' });
+  } else if (g.status === 'joined') {
+    if (!g.welcomeSentOn && !g.welcomeDismissed) out.push({ step: 'membership', text: 'Approval email not sent yet.', tone: 'amber' });
+    if (!g.announcedOn && !g.announceDismissed) out.push({ step: 'membership', text: 'Members not told about them yet.', tone: 'teal' });
+  } else if (g.stage === 'interview' && g.interviewDone) {
+    const t = finalVoteTally(g.votes);
+    if (t.tied) out.push({ step: 'vote', text: 'The vote is tied. Someone can change their vote, or talk it over at Management.', tone: 'amber' });
+    else if (t.waiting) out.push({ step: 'vote', text: `Waiting for ${t.waiting} of ${g.votes.length} votes (${t.needed} decide).`, tone: 'teal' });
   }
   return out;
 }

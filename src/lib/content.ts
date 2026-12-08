@@ -12,6 +12,9 @@ export const site = {
     'the San Francisco Bay Area and Northern California',
 };
 
+/** The Interview Guidelines page (owner, 2026-12-08), linked from the interviews and the emails about them. */
+export const INTERVIEW_GUIDELINES_PATH = '/interview-guidelines';
+
 export const publicNav = [
   { href: '/', label: 'Home' },
   { href: '/about', label: 'About' },

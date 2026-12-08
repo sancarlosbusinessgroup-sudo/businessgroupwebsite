@@ -76,6 +76,7 @@ export type Database = {
           minutes: number | null;
           substitute: boolean;
           left_early: 'yes' | 'no' | 'excused' | null;
+          late_override: 'yes' | 'no' | null;
         };
         Insert: {
           checked_in_at?: string | null;
@@ -89,6 +90,7 @@ export type Database = {
           minutes?: number | null;
           substitute?: boolean;
           left_early?: 'yes' | 'no' | 'excused' | null;
+          late_override?: 'yes' | 'no' | null;
         };
         Update: {
           checked_in_at?: string | null;
@@ -102,6 +104,7 @@ export type Database = {
           minutes?: number | null;
           substitute?: boolean;
           left_early?: 'yes' | 'no' | 'excused' | null;
+          late_override?: 'yes' | 'no' | null;
         };
         Relationships: [
           {
@@ -689,6 +692,13 @@ export type Database = {
           membership_declined_by: string | null;
           membership_called_at: string | null;
           welcome_email_dismissed_at: string | null;
+          background_notes: string | null;
+          background_decision: 'approve' | 'disapprove' | null;
+          background_decided_at: string | null;
+          background_decided_by: string | null;
+          archived_at: string | null;
+          archived_by: string | null;
+          announce_dismissed_at: string | null;
         };
         Insert: {
           business_description?: string | null;
@@ -723,6 +733,13 @@ export type Database = {
           membership_declined_by?: string | null;
           membership_called_at?: string | null;
           welcome_email_dismissed_at?: string | null;
+          background_notes?: string | null;
+          background_decision?: 'approve' | 'disapprove' | null;
+          background_decided_at?: string | null;
+          background_decided_by?: string | null;
+          archived_at?: string | null;
+          archived_by?: string | null;
+          announce_dismissed_at?: string | null;
         };
         Update: {
           business_description?: string | null;
@@ -757,6 +774,13 @@ export type Database = {
           membership_declined_by?: string | null;
           membership_called_at?: string | null;
           welcome_email_dismissed_at?: string | null;
+          background_notes?: string | null;
+          background_decision?: 'approve' | 'disapprove' | null;
+          background_decided_at?: string | null;
+          background_decided_by?: string | null;
+          archived_at?: string | null;
+          archived_by?: string | null;
+          announce_dismissed_at?: string | null;
         };
         Relationships: [
           {
@@ -941,6 +965,18 @@ export type Database = {
           },
         ];
       };
+      guest_background_checks: {
+        Row: { guest_id: string; item: string; checked_at: string; checked_by: string | null; note: string | null };
+        Insert: { guest_id: string; item: string; checked_at?: string; checked_by?: string | null; note?: string | null };
+        Update: { guest_id?: string; item?: string; checked_at?: string; checked_by?: string | null; note?: string | null };
+        Relationships: [];
+      };
+      guest_final_votes: {
+        Row: { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at: string };
+        Insert: { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at?: string };
+        Update: { guest_id?: string; voter_id?: string; vote?: 'approve' | 'disapprove'; voted_at?: string };
+        Relationships: [];
+      };
       guest_interviews: {
         Row: {
           guest_id: string;
@@ -953,6 +989,7 @@ export type Database = {
           decided_by: string | null;
           created_at: string;
           updated_at: string;
+          comment: string | null;
         };
         Insert: {
           guest_id: string;
@@ -965,6 +1002,7 @@ export type Database = {
           decided_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          comment?: string | null;
         };
         Update: {
           guest_id?: string;
@@ -977,6 +1015,7 @@ export type Database = {
           decided_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          comment?: string | null;
         };
         Relationships: [
           {
@@ -1006,6 +1045,7 @@ export type Database = {
           role: string;
           sort_order: number;
           updated_at: string;
+          guest_updates: boolean;
         };
         Insert: {
           bio?: string | null;
@@ -1017,6 +1057,7 @@ export type Database = {
           role: string;
           sort_order?: number;
           updated_at?: string;
+          guest_updates?: boolean;
         };
         Update: {
           bio?: string | null;
@@ -1028,6 +1069,7 @@ export type Database = {
           role?: string;
           sort_order?: number;
           updated_at?: string;
+          guest_updates?: boolean;
         };
         Relationships: [
           {
@@ -1931,6 +1973,7 @@ export type Database = {
       group_totals_window: { Args: { p_from: string; p_to: string }; Returns: Json };
       respond_gallery_tag: { Args: { p_photo: string; p_approve: boolean }; Returns: string };
       is_admin: { Args: never; Returns: boolean };
+      is_final_voter: { Args: never; Returns: boolean };
       is_owner: { Args: never; Returns: boolean };
       is_approved_member: { Args: never; Returns: boolean };
       join_meeting: { Args: { p_meeting: string }; Returns: string };

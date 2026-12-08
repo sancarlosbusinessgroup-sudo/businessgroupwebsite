@@ -174,20 +174,20 @@ export function buildActionItems(d: ActionInput): ActionItem[] {
     if (app) {
       handled.add(app.id);
       items.push(
+        // Owner, 2026-12-08: Background Check, then two approved interviews, then the Management vote.
         g.one_on_ones_done_at
           ? {
               ...base,
               key: `guest-${g.id}`,
-              title: `Approve ${g.name}’s application`,
-              detail: `Stage: applied ${short(app.created_at)}, one-to-ones with the Membership Committee done. Approve (or decline) the application.`,
-              href: `/admin/guests#application-${app.id}`,
+              title: `Final Vote for ${g.name}`,
+              detail: `Applied ${short(app.created_at)}; two interviews approved. Everyone on the Management list votes; the majority decides.`,
               tone: 'amber',
             }
           : {
               ...base,
               key: `guest-${g.id}`,
-              title: `Finish ${g.name}’s one-to-ones`,
-              detail: `Stage: applied ${short(app.created_at)}. Mark the Membership Committee one-to-ones done when they are complete, then approve.`,
+              title: `Background Check and interviews for ${g.name}`,
+              detail: `Applied ${short(app.created_at)}. Approve the Background Check; then two interviews done and approved take them to the Final Vote.`,
               tone: 'teal',
             },
       );

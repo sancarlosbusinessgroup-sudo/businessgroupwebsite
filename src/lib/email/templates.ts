@@ -1,7 +1,7 @@
 // Transactional email content. Pure functions (no I/O) so they are unit-tested.
 // Each returns a subject plus HTML and plain-text bodies in the site's look (logo, brand colours).
 
-import { site, slotTitles } from '../content';
+import { INTERVIEW_GUIDELINES_PATH, site, slotTitles } from '../content';
 import { ABSENCE_LIMIT } from '../zoom';
 
 export type Email = { subject: string; html: string; text: string };
@@ -875,9 +875,17 @@ export function guestStepUpdateEmail(o: {
       siteUrl: o.siteUrl,
       preheader: o.update,
       heading: `${o.guestName}: ${o.step}`,
-      blocks: [{ p: `Hi ${o.toFirstName}, here is an update on a guest for the Membership Committee.` }, { p: o.update }, { list }],
+      blocks: [
+        { p: `Hi ${o.toFirstName}, here is an update on a guest for the Membership Committee.` },
+        { p: o.update },
+        { list },
+        // Owner, 2026-12-08: notices about interviews link to the Interview Guidelines.
+        ...(/interview/i.test(`${o.step} ${o.update}`)
+          ? [{ links: [['Interview Guidelines: what to look for', `${o.siteUrl}${INTERVIEW_GUIDELINES_PATH}`]] as Link[] }]
+          : []),
+      ],
       cta: { label: 'Open Guest Invites & Applications', href: `${o.siteUrl}/admin/guests` },
-      footer: `You get this email because you are on the ${site.name} Membership Committee.`,
+      footer: `You get this email because you are on the ${site.name} Membership Committee or get its guest updates.`,
     }),
   };
 }
@@ -1266,6 +1274,101 @@ export function panelConfirmedEmail(o: {
       ],
       cta: { label: 'Open the interview', href: o.link },
       footer: `You get this email because you are on ${o.guestName}'s interview panel.`,
+    }),
+  };
+}
+
+/**
+ * A membership application was submitted online (owner, 2026-12-08): the Membership Committee gets it as a PDF with
+ * every question, the answers and the date and time it was sent.
+ */
+export function applicationPdfEmail(o: { siteUrl: string; toFirstName: string; applicantName: string; business: string; submittedAt: string }): Email {
+  return {
+    subject: `New membership application: ${o.applicantName}`,
+    ...layout({
+      siteUrl: o.siteUrl,
+      preheader: `${o.applicantName} (${o.business}) applied on ${o.submittedAt}. The application is attached.`,
+      heading: `New application: ${o.applicantName}`,
+      blocks: [
+        { p: `Hi ${o.toFirstName}, a membership application was just submitted on the website.` },
+        {
+          list: [
+            ['Applicant', o.applicantName],
+            ['Business', o.business],
+            ['Submitted', o.submittedAt],
+          ],
+        },
+        { p: 'The full application, with every question and answer, is attached as a PDF. Next for them: the Background Check.' },
+      ],
+      cta: { label: 'Open Guest Invites & Applications', href: `${o.siteUrl}/admin/guests` },
+      footer: `You get this email because you are on the ${site.name} Membership Committee or get its guest updates.`,
+    }),
+  };
+}
+
+/** Every member is told about a new member (owner, 2026-12-08). */
+export function newMemberAnnouncementEmail(o: {
+  siteUrl: string;
+  firstName: string;
+  member: {
+    name: string;
+    business: string | null;
+    category: string | null;
+    website: string | null;
+    email: string | null;
+    phone: string | null;
+    profileHref: string | null;
+  };
+}): Email {
+  const m = o.member;
+  const lines: (string | Link)[] = [];
+  if (m.category) lines.push(m.category);
+  if (m.email) lines.push([m.email, `mailto:${m.email}`]);
+  if (m.phone) lines.push([m.phone, `tel:${m.phone.replace(/[^\d+]/g, '')}`]);
+  if (m.website) lines.push([m.website.replace(/^https?:\/\//i, ''), m.website]);
+  return {
+    subject: `Please welcome our new member, ${m.name}!`,
+    ...layout({
+      siteUrl: o.siteUrl,
+      preheader: `${m.name}${m.business ? ` of ${m.business}` : ''} is now a member of ${site.name}.`,
+      heading: `Please welcome ${m.name}!`,
+      blocks: [
+        {
+          p: `Hi ${o.firstName}, congratulations to our newest member! Please give them a warm welcome at the next meeting and book a one-to-one to get to know their business.`,
+        },
+        { item: { title: m.business ? `${m.name}, ${m.business}` : m.name, lines } },
+      ],
+      cta: m.profileHref
+        ? { label: `See ${m.name.split(' ')[0]}’s profile`, href: m.profileHref }
+        : { label: 'Open the Directory', href: `${o.siteUrl}/members` },
+      footer: `You get this email because you are a member of ${site.name}.`,
+    }),
+  };
+}
+
+/** The day before a meeting with new members (owner, 2026-12-08): the Team Leader is reminded to welcome them. */
+export function welcomeNewMembersReminderEmail(o: {
+  siteUrl: string;
+  firstName: string;
+  when: string;
+  members: { name: string; business: string | null; category: string | null }[];
+  slidesHref: string;
+}): Email {
+  const names = o.members.map((m) => m.name);
+  return {
+    subject: `Tomorrow: welcome ${andList(names)} to ${site.shortName}`,
+    ...layout({
+      siteUrl: o.siteUrl,
+      preheader: `${andList(names)} will be welcomed at the ${o.when} meeting.`,
+      heading: `Welcome ${o.members.length === 1 ? 'our new member' : 'our new members'} tomorrow`,
+      blocks: [
+        {
+          p: `Hi ${o.firstName}, a reminder for the ${o.when} meeting: ${o.members.length === 1 ? 'this new member joins' : 'these new members join'} us, and the slides have a welcome slide with their photo and contact details so you can welcome them personally.`,
+        },
+        ...o.members.map((m) => ({ item: { title: m.name, lines: [m.business, m.category].filter((x): x is string => !!x) } })),
+      ],
+      cta: { label: 'Open the meeting slides', href: o.slidesHref },
+      footer: `You get this email because you are the ${site.name} Team Leader.`,
     }),
   };
 }

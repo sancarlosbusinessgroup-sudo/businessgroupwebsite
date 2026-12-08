@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BACKGROUND_ITEMS,
+  backgroundLinks,
+  backgroundTally,
+  emptyBackground,
+  finalVoteTally,
+  interviewsPassed,
   applicationDue,
   applicationRemindersDue,
   applicationWait,
@@ -31,7 +37,8 @@ describe('guest pipeline (owner, 2026-11-24)', () => {
       // Owner, 2026-11-25: accepting no longer sends the link by itself, so the column is "Zoom Link".
       'Zoom Link',
       'Send Application Form',
-      'Application Form Accomplished',
+      // Owner, 2026-12-08: once the form is back the guest is in the Background Check.
+      'Background Check',
       // Owner, 2026-12-05: "Panel Interview" is now "Interviews".
       'Interviews',
       'Membership Approved',
@@ -69,6 +76,32 @@ describe('guest pipeline (owner, 2026-11-24)', () => {
   });
 });
 
+const flowFor = (o: Partial<GuestFlow> = {}): GuestFlow => ({
+  name: 'Gina Guest',
+  phone: '650-555-0100',
+  stage: 'review',
+  status: 'requested',
+  accepted: true,
+  declined: null,
+  zoomSentOn: 'Dec 1, 2026',
+  zoomDismissed: false,
+  formSentOn: 'Dec 2, 2026',
+  formDue: null,
+  paperApplication: false,
+  interviewDone: false,
+  interviews: interviewSeats([]),
+  background: emptyBackground(),
+  votes: [],
+  archived: false,
+  announcedOn: null,
+  announceDismissed: false,
+  panel: null,
+  membershipDeclined: null,
+  welcomeSentOn: null,
+  welcomeDismissed: false,
+  ...o,
+});
+
 describe('guest steps (owner, 2026-11-25)', () => {
   const flow = (o: Partial<GuestFlow> = {}): GuestFlow => ({
     name: 'Gina Guest',
@@ -84,6 +117,11 @@ describe('guest steps (owner, 2026-11-25)', () => {
     paperApplication: false,
     interviewDone: false,
     interviews: interviewSeats([]),
+    background: emptyBackground(),
+    votes: [],
+    archived: false,
+    announcedOn: null,
+    announceDismissed: false,
     panel: null,
     membershipDeclined: null,
     welcomeSentOn: null,
@@ -91,11 +129,12 @@ describe('guest steps (owner, 2026-11-25)', () => {
     ...o,
   });
 
-  it('the guest list has six steps, ending with the Final Vote (owner, 2026-12-05)', () => {
+  it('the guest list has seven steps, with the Background Check before the Interviews (owner, 2026-12-08)', () => {
     expect(GUEST_STEPS.map((s) => guestStepLabels[s])).toEqual([
       'Accept or Reject',
       'Zoom Link',
       'Application Form',
+      'Background Check',
       'Interviews',
       'Membership Approved',
       'Final Vote',
@@ -108,8 +147,11 @@ describe('guest steps (owner, 2026-11-25)', () => {
 
   it('shows progress per step', () => {
     expect(guestProgress('review')).toEqual({ step: 0, done: 0 });
-    expect(guestProgress('application_done')).toEqual({ step: 2, done: 2.5 });
-    expect(guestProgress('approved')).toEqual({ step: 5, done: 6 });
+    // Owner, 2026-12-08: a returned form is a finished Application Form step; the guest is on the Background Check.
+    expect(guestProgress('application_done')).toEqual({ step: 3, done: 3 });
+    expect(stepState('application_done', 'form')).toBe('done');
+    expect(stepState('application_done', 'background')).toBe('current');
+    expect(guestProgress('approved')).toEqual({ step: 6, done: 7 });
     expect(stepState('send_application', 'zoom')).toBe('done');
     expect(stepState('send_application', 'form')).toBe('current');
     expect(stepState('send_application', 'panel')).toBe('todo');
@@ -118,8 +160,8 @@ describe('guest steps (owner, 2026-11-25)', () => {
   });
 
   it('interviews done: the guest is at the Final Vote; Membership Approved fills only with the approval', () => {
-    expect(guestProgress('interview')).toEqual({ step: 3, done: 3 });
-    expect(guestProgress('interview', true)).toEqual({ step: 5, done: 4 });
+    expect(guestProgress('interview')).toEqual({ step: 4, done: 4 });
+    expect(guestProgress('interview', true)).toEqual({ step: 6, done: 5 });
     expect(stepState('interview', 'panel', true)).toBe('done');
     expect(stepState('interview', 'vote', true)).toBe('current');
     expect(stepState('interview', 'membership', true)).toBe('todo');
@@ -135,9 +177,9 @@ describe('guest steps (owner, 2026-11-25)', () => {
     expect(applicationWait(waiting, null, new Date('2026-12-20T00:00:00Z'))).toBeNull();
     expect(applicationWait({ ...waiting, status: 'applied' }, sent, new Date('2026-12-20T00:00:00Z'))).toBeNull();
     expect(applicationWait({ ...waiting, declined: true }, sent, new Date('2026-12-20T00:00:00Z'))).toBeNull();
-    expect(guestReminders(flow({ stage: 'send_application', status: 'visited', formSentOn: 'Dec 4, 2026', formDue: { on: 'Jan 3, 2027', overdue: true } }))).toEqual([
-      { step: 'form', text: 'The 30 days ended Jan 3, 2027 without the form. Call them, send it again, or reject.', tone: 'red' },
-    ]);
+    expect(
+      guestReminders(flow({ stage: 'send_application', status: 'visited', formSentOn: 'Dec 4, 2026', formDue: { on: 'Jan 3, 2027', overdue: true } })),
+    ).toEqual([{ step: 'form', text: 'The 30 days ended Jan 3, 2027 without the form. Call them, send it again, or reject.', tone: 'red' }]);
   });
 
   it('Monday reminders go only on Mondays (California), only before the deadline, and not on the day the form went out', () => {
@@ -184,7 +226,12 @@ describe('guest steps (owner, 2026-11-25)', () => {
     expect(guestReminders(flow({ stage: 'send_application', status: 'visited', accepted: true, zoomSentOn: 'x' }))[0]!.step).toBe('form');
     expect(guestReminders(flow({ stage: 'approved', status: 'joined', accepted: true, zoomSentOn: 'x' }))).toEqual([
       { step: 'membership', text: 'Approval email not sent yet.', tone: 'amber' },
+      // Owner, 2026-12-08: and the "please welcome" email to all members.
+      { step: 'membership', text: 'Members not told about them yet.', tone: 'teal' },
     ]);
+    expect(
+      guestReminders(flow({ stage: 'approved', status: 'joined', accepted: true, zoomSentOn: 'x', welcomeSentOn: 'Dec 8', announcedOn: 'Dec 8' })),
+    ).toEqual([]);
     expect(guestReminders(flow({ stage: 'interview', status: 'applied', membershipDeclined: { called: false } }))[0]).toMatchObject({
       step: 'vote',
       tone: 'red',
@@ -278,24 +325,24 @@ describe('interviews (owner, 2026-12-05)', () => {
 
   it('always has three interviewer seats, empty until someone is chosen', () => {
     expect(interviewSeats([])).toEqual([
-      { seat: 1, interviewerId: null, interviewerName: null, done: false, decision: null },
-      { seat: 2, interviewerId: null, interviewerName: null, done: false, decision: null },
-      { seat: 3, interviewerId: null, interviewerName: null, done: false, decision: null },
+      { seat: 1, interviewerId: null, interviewerName: null, done: false, decision: null, comment: null },
+      { seat: 2, interviewerId: null, interviewerName: null, done: false, decision: null, comment: null },
+      { seat: 3, interviewerId: null, interviewerName: null, done: false, decision: null, comment: null },
     ]);
   });
 
   it('fills each seat with its interviewer, done mark and decision', () => {
     const seats = interviewSeats(
       [
-        { seat: 2, interviewer_id: 'p2', done_at: '2026-12-05T18:00:00Z', decision: 'disapprove' },
+        { seat: 2, interviewer_id: 'p2', done_at: '2026-12-05T18:00:00Z', decision: 'disapprove', comment: 'Not a fit yet' },
         { seat: 1, interviewer_id: 'p1', done_at: null, decision: null },
       ],
       nameOf,
     );
     expect(seats).toEqual([
-      { seat: 1, interviewerId: 'p1', interviewerName: 'Laura Lead', done: false, decision: null },
-      { seat: 2, interviewerId: 'p2', interviewerName: 'Bob Board', done: true, decision: 'disapprove' },
-      { seat: 3, interviewerId: null, interviewerName: null, done: false, decision: null },
+      { seat: 1, interviewerId: 'p1', interviewerName: 'Laura Lead', done: false, decision: null, comment: null },
+      { seat: 2, interviewerId: 'p2', interviewerName: 'Bob Board', done: true, decision: 'disapprove', comment: 'Not a fit yet' },
+      { seat: 3, interviewerId: null, interviewerName: null, done: false, decision: null, comment: null },
     ]);
   });
 
@@ -312,20 +359,103 @@ describe('interviews (owner, 2026-12-05)', () => {
     expect(seats.map((s) => s.interviewerName)).toEqual(['Laura Lead', 'Former member', 'Former member']);
   });
 
-  it('counts the interviews done and the decisions; all done only when all three are', () => {
+  it('counts the interviews done and the decisions; passed with two approved (owner, 2026-12-08)', () => {
     const done = '2026-12-05T18:00:00Z';
     const two = interviewSeats([
       { seat: 1, interviewer_id: 'p1', done_at: done, decision: 'approve' },
       { seat: 2, interviewer_id: 'p2', done_at: done, decision: 'disapprove' },
       { seat: 3, interviewer_id: 'p3', done_at: null, decision: null },
     ]);
-    expect(interviewTally(two)).toEqual({ done: 2, allDone: false, approve: 1, disapprove: 1 });
+    expect(interviewTally(two)).toEqual({ done: 2, allDone: false, approve: 1, disapprove: 1, passed: false, blocked: false });
     const three = interviewSeats([
       { seat: 1, interviewer_id: 'p1', done_at: done, decision: 'approve' },
       { seat: 2, interviewer_id: 'p2', done_at: done, decision: 'approve' },
       { seat: 3, interviewer_id: 'p3', done_at: done, decision: null },
     ]);
-    expect(interviewTally(three)).toEqual({ done: 3, allDone: true, approve: 2, disapprove: 0 });
-    expect(interviewTally(interviewSeats([]))).toEqual({ done: 0, allDone: false, approve: 0, disapprove: 0 });
+    expect(interviewTally(three)).toEqual({ done: 3, allDone: true, approve: 2, disapprove: 0, passed: true, blocked: false });
+    expect(interviewTally(interviewSeats([]))).toEqual({ done: 0, allDone: false, approve: 0, disapprove: 0, passed: false, blocked: false });
+    // Two disapprovals leave only one seat: two approvals can no longer be reached.
+    const out = interviewSeats([
+      { seat: 1, interviewer_id: 'p1', done_at: done, decision: 'disapprove' },
+      { seat: 2, interviewer_id: 'p2', done_at: done, decision: 'disapprove' },
+    ]);
+    expect(interviewTally(out)).toMatchObject({ passed: false, blocked: true });
+    // The same rule on database rows: done and approved, twice.
+    expect(
+      interviewsPassed([
+        { done_at: done, decision: 'approve' },
+        { done_at: done, decision: 'approve' },
+      ]),
+    ).toBe(true);
+    expect(
+      interviewsPassed([
+        { done_at: done, decision: 'approve' },
+        { done_at: null, decision: 'approve' },
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe('Background Check (owner, 2026-12-08)', () => {
+  it('follows the business legitimacy list, plus the online reviews', () => {
+    expect(BACKGROUND_ITEMS.map((i) => i.label)).toEqual([
+      'Website',
+      'LinkedIn',
+      'Google Business profile and reviews',
+      'Yelp reviews',
+      'Better Business Bureau',
+      'Registered business',
+      'Licenses, insurance and certifications',
+      'Time in business',
+    ]);
+  });
+
+  it('approving needs every item ticked', () => {
+    const b = emptyBackground();
+    expect(backgroundTally(b)).toEqual({ checked: 0, total: 8, complete: false });
+    const all = { ...b, items: b.items.map((i) => ({ ...i, checkedAt: 'Dec 8, 2026, 9:00 AM', checkedBy: 'Laura Biche' })) };
+    expect(backgroundTally(all)).toEqual({ checked: 8, total: 8, complete: true });
+  });
+
+  it('links each item to where to look, with the guest’s name and business', () => {
+    const l = backgroundLinks({ name: 'Gina Guest', business: 'Gina & Co', website: 'https://gina.example' });
+    expect(l.website).toBe('https://gina.example');
+    expect(l.linkedin).toContain('keywords=Gina%20Guest%20Gina%20%26%20Co');
+    expect(l.yelp).toContain('find_desc=Gina%20%26%20Co');
+    expect(backgroundLinks({ name: 'Gina Guest', business: null, website: null }).website).toBeNull();
+  });
+
+  it('reminds to call when the Background Check is not approved', () => {
+    expect(guestReminders(flowFor({ stage: 'application_done', status: 'applied', background: { ...emptyBackground(), decision: 'disapprove' } }))).toEqual([
+      { step: 'background', text: expect.stringContaining('Background Check not approved'), tone: 'red' },
+    ]);
+  });
+});
+
+describe('Final Vote (owner, 2026-12-08)', () => {
+  const ten = Array.from({ length: 10 }, (_, i) => ({ voterId: `v${i}`, name: `Voter ${i}`, vote: null as 'approve' | 'disapprove' | null, at: null }));
+  const cast = (approve: number, disapprove: number) =>
+    ten.map((v, i) => ({ ...v, vote: i < approve ? ('approve' as const) : i < approve + disapprove ? ('disapprove' as const) : null }));
+
+  it('the majority of everyone who votes decides, as soon as it is reached', () => {
+    expect(finalVoteTally(cast(0, 0))).toMatchObject({ needed: 6, result: null, waiting: 10, tied: false });
+    expect(finalVoteTally(cast(5, 0))).toMatchObject({ result: null, waiting: 5 });
+    expect(finalVoteTally(cast(6, 0))).toMatchObject({ result: 'approve' });
+    expect(finalVoteTally(cast(3, 6))).toMatchObject({ result: 'disapprove' });
+  });
+
+  it('a 5–5 tie decides nothing', () => {
+    expect(finalVoteTally(cast(5, 5))).toMatchObject({ result: null, waiting: 0, tied: true });
+  });
+
+  it('odd numbers: 2 of 3 decide', () => {
+    expect(finalVoteTally(cast(2, 0).slice(0, 3))).toMatchObject({ needed: 2, result: 'approve' });
+    expect(finalVoteTally([])).toMatchObject({ result: null, tied: false });
+  });
+
+  it('reminds who is still to vote, and about a tie', () => {
+    const at = { stage: 'interview' as const, status: 'applied' as const, interviewDone: true };
+    expect(guestReminders(flowFor({ ...at, votes: cast(2, 1) }))).toEqual([{ step: 'vote', text: 'Waiting for 7 of 10 votes (6 decide).', tone: 'teal' }]);
+    expect(guestReminders(flowFor({ ...at, votes: cast(5, 5) }))[0]).toMatchObject({ step: 'vote', tone: 'amber' });
   });
 });

@@ -8,7 +8,7 @@ import { env } from '@/lib/env';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { removeFromList } from '@/lib/email/brevo';
 import { deliver, loadAdmins, safely, siteUrl } from '@/lib/email/notify';
-import { onGuestApplied } from '@/lib/email/events';
+import { onApplicationSubmitted } from '@/lib/email/events';
 import { after } from 'next/server';
 import { accountDeletedEmail } from '@/lib/email/templates';
 import { passwordErrorMessage } from '@/lib/password-errors';
@@ -87,9 +87,37 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   }
   // Applicants are never left signed in: only approved members can log in (owner, 2026-10-24).
   if (data.session) await supabase.auth.signOut({ scope: 'local' });
-  // A guest's application form came back online: the Membership Committee is told (owner, 2026-12-05).
-  const email = d.email;
-  after(() => safely('guest step update', () => onGuestApplied(email)));
+  // A guest's application form came back online: the Membership Committee is told (owner, 2026-12-05). Owner,
+  // 2026-12-08: that email now carries the whole application as a PDF, with the date and time it was submitted (one
+  // email instead of two).
+  const submittedAt = new Date();
+  const app = {
+    firstName: d.firstName,
+    lastName: d.lastName,
+    email: d.email,
+    phone: d.phone,
+    businessName: d.businessName,
+    categoryId: d.categoryId,
+    website: d.website ?? null,
+    businessAddress: d.businessAddress ?? null,
+    yearsInBusiness: d.yearsInBusiness,
+    productService: d.productService,
+    credentials: d.credentials ?? null,
+    networkingGroups: d.networkingGroups ?? null,
+    references: d.application.references.map((r) => ({
+      name: r.name,
+      business: r.business,
+      businessName: r.business_name,
+      email: r.email,
+      phone: r.phone,
+      website: r.website,
+    })),
+    referralCode: d.referralCode ?? null,
+    guestMeetings: d.guestMeetings,
+    agreed: true,
+    signature: d.signature,
+  };
+  after(() => safely('application pdf', () => onApplicationSubmitted(app, submittedAt)));
   return { status: 'success', message: data.session ? 'signed-up' : 'confirm-email', values: { email: d.email } };
 }
 

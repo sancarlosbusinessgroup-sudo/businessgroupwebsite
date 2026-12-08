@@ -1,11 +1,15 @@
 import { EmptyState, Pill } from '@/components/ui';
 import { visitorSignInPath } from '@/lib/content';
 import { env } from '@/lib/env';
-import { formatShortDate, nowMs } from '@/lib/dates';
+import { formatMeetingTime, formatShortDate, nowMs } from '@/lib/dates';
+import { getViewer } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { setMemberStatus } from '../actions/admin';
 import {
+  BACKGROUND_ITEMS,
   GUEST_STEPS,
+  emptyBackground,
+  isBackgroundItem,
   guestStepHints,
   guestStepLabels,
   interviewSeats,
@@ -16,6 +20,7 @@ import {
 } from '@/lib/guest-pipeline';
 import {
   ApproveApplicantButton,
+  ArchiveGuest,
   ForwardStep,
   GuestProgress,
   GuestStepsProvider,
@@ -53,7 +58,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     supabase
       .from('guest_requests')
       .select(
-        'id, first_name, last_name, email, phone, website, business_name, business_description, invited_by_text, status, source, created_at, one_on_ones_done_at, pipeline_stage, stage_changed_at, accepted_at, declined_at, decline_called_at, zoom_email_dismissed_at, added_by, membership_declined_at, membership_called_at, welcome_email_dismissed_at, guest_surveys(answered_at, coming_back, interested_in_joining, most_interesting, one_on_one_with, comments)',
+        'id, first_name, last_name, email, phone, website, business_name, business_description, invited_by_text, status, source, created_at, one_on_ones_done_at, pipeline_stage, stage_changed_at, accepted_at, declined_at, decline_called_at, zoom_email_dismissed_at, added_by, membership_declined_at, membership_called_at, welcome_email_dismissed_at, background_notes, background_decision, background_decided_at, background_decided_by, archived_at, announce_dismissed_at, guest_surveys(answered_at, coming_back, interested_in_joining, most_interesting, one_on_one_with, comments)',
       )
       .gte('created_at', new Date(now - 365 * 86400000).toISOString())
       .order('created_at', { ascending: false })
@@ -62,7 +67,11 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'guest_zoom_link').eq('status', 'sent').order('created_at').limit(1000),
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'welcome').eq('status', 'sent').order('created_at').limit(1000),
     // Interviewers: everyone on the Management list (owner, 2026-12-05).
-    supabase.from('leadership').select('role, sort_order, profile:profiles(id, first_name, last_name)').not('profile_id', 'is', null).order('sort_order'),
+    supabase
+      .from('leadership')
+      .select('role, sort_order, profile:profiles(id, first_name, last_name, role, status)')
+      .not('profile_id', 'is', null)
+      .order('sort_order'),
     supabase.from('profiles').select('id, first_name, last_name').eq('status', 'approved').order('first_name').order('last_name'),
     supabase
       .from('meetings')
@@ -164,6 +173,42 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     : { data: [] };
   const personName = new Map((interviewPeople ?? []).map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
 
+  // Background Check (owner, 2026-12-08): ticked items, who ticked them and who decided.
+  const ids = guests.map((g) => g.id);
+  const [checksRes, votesRes, announcedRes, viewer] = await Promise.all([
+    ids.length
+      ? supabase.from('guest_background_checks').select('guest_id, item, checked_at, checked_by, note').in('guest_id', ids)
+      : Promise.resolve({ data: [] as { guest_id: string; item: string; checked_at: string; checked_by: string | null; note: string | null }[] }),
+    ids.length
+      ? supabase.from('guest_final_votes').select('guest_id, voter_id, vote, voted_at').in('guest_id', ids)
+      : Promise.resolve({ data: [] as { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at: string }[] }),
+    supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'new_member_announcement').eq('status', 'sent').order('created_at').limit(2000),
+    getViewer(),
+  ]);
+  const peopleIds = [
+    ...new Set([
+      ...(checksRes.data ?? []).flatMap((c) => (c.checked_by ? [c.checked_by] : [])),
+      ...guests.flatMap((g) => (g.background_decided_by ? [g.background_decided_by] : [])),
+    ]),
+  ].filter((x) => !personName.has(x));
+  if (peopleIds.length) {
+    const { data } = await supabase.from('profiles').select('id, first_name, last_name').in('id', peopleIds);
+    for (const p of data ?? []) personName.set(p.id, `${p.first_name} ${p.last_name}`);
+  }
+  const stamp = (iso: string | null) => (iso ? `${formatShortDate(new Date(iso))}, ${formatMeetingTime(new Date(iso))}` : null);
+  const checksByGuest = new Map<string, NonNullable<typeof checksRes.data>>();
+  for (const c of checksRes.data ?? []) checksByGuest.set(c.guest_id, [...(checksByGuest.get(c.guest_id) ?? []), c]);
+  const votesByGuest = new Map<string, NonNullable<typeof votesRes.data>>();
+  for (const v of votesRes.data ?? []) votesByGuest.set(v.guest_id, [...(votesByGuest.get(v.guest_id) ?? []), v]);
+  const announcedOn = lastSent(announcedRes.data);
+  // Final Vote (owner, 2026-12-08): everyone on the Management list with an admin login votes.
+  const voters: { id: string; name: string }[] = [];
+  for (const l of leadersRes.data ?? []) {
+    const p = firstOf(l.profile) as { id: string; first_name: string; last_name: string; role: string; status: string } | null;
+    if (p && p.role === 'admin' && p.status === 'approved' && !voters.some((x) => x.id === p.id))
+      voters.push({ id: p.id, name: `${p.first_name} ${p.last_name}` });
+  }
+
   const cards: (GuestRow & { survey: (typeof guests)[number]['guest_surveys']; createdAt: string })[] = guests.map((g) => {
     const memberId = memberByEmail.get(g.email.toLowerCase()) ?? null;
     return {
@@ -200,6 +245,29 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       application: paperByGuest.has(g.id) ? applicationView(paperByGuest.get(g.id)!) : null,
       interviewDone: !!g.one_on_ones_done_at,
       interviews: interviewSeats(interviewsByGuest.get(g.id) ?? [], (id) => personName.get(id)),
+      background: {
+        ...emptyBackground(),
+        items: BACKGROUND_ITEMS.map((i) => {
+          const c = (checksByGuest.get(g.id) ?? []).find((x) => x.item === i.key && isBackgroundItem(x.item));
+          return {
+            key: i.key,
+            checkedBy: c ? (c.checked_by ? (personName.get(c.checked_by) ?? 'Former member') : 'Former member') : null,
+            checkedAt: c ? stamp(c.checked_at) : null,
+            note: c?.note ?? null,
+          };
+        }),
+        notes: g.background_notes,
+        decision: g.background_decision,
+        decidedBy: g.background_decided_by ? (personName.get(g.background_decided_by) ?? 'Former member') : g.background_decision ? 'Former member' : null,
+        decidedAt: stamp(g.background_decided_at),
+      },
+      votes: voters.map((v) => {
+        const x = (votesByGuest.get(g.id) ?? []).find((r) => r.voter_id === v.id);
+        return { voterId: v.id, name: v.name, vote: x?.vote ?? null, at: x ? stamp(x.voted_at) : null };
+      }),
+      archived: !!g.archived_at,
+      announcedOn: memberId ? (announcedOn.get(memberId) ?? null) : null,
+      announceDismissed: !!g.announce_dismissed_at,
       // No more panel interviews (owner, 2026-12-05): the three interviews are separate.
       panel: null,
       membershipDeclined: g.membership_declined_at ? { called: !!g.membership_called_at } : null,
@@ -209,7 +277,9 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       survey: g.guest_surveys,
     };
   });
-  const list = cards.slice(0, 60);
+  // Owner, 2026-12-08: archived guests are kept apart, under "Archived guests".
+  const list = cards.filter((c) => !c.archived).slice(0, 60);
+  const archived = cards.filter((c) => c.archived);
 
   // Interviewer dropdowns (owner, 2026-12-05): everyone on the Management list, in the list's order.
   const interviewers: PanelistOption[] = [];
@@ -221,7 +291,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const members = (membersRes.data ?? []).map((m) => ({ id: m.id, name: `${m.first_name} ${m.last_name}` }));
 
   return (
-    <GuestStepsProvider interviewers={interviewers} nextMeeting={nextMeeting}>
+    <GuestStepsProvider interviewers={interviewers} nextMeeting={nextMeeting} meId={viewer?.userId ?? ''} guests={cards}>
       <section id="guests" className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="gr-h">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="gr-h" className="font-display m-0 text-[22px] font-extrabold">
@@ -233,8 +303,8 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
         <p className="text-ink-muted m-0 text-sm">
           Every guest from invite request to approved member, one column per step, with a progress bar per guest. Contact details are under each name. Nothing
           is emailed to the guest until you confirm it in the pop-up; an email you don’t send leaves a reminder (⏰) in its column. <strong>Undo</strong> moves
-          a guest back one step; <strong>Forward</strong> shows the decision of the step they are on, then offers the email for the next one. The Membership
-          Committee gets an update email at every step.
+          a guest back one step; <strong>Forward</strong> opens the decision of the step they are on (nothing is skipped). <strong>Archive</strong> puts a past
+          guest away; they stay under Archived guests at the bottom. The Membership Committee gets an update email at every step.
         </p>
         <ol className="text-ink-soft m-0 grid gap-x-6 gap-y-1 pl-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {GUEST_STEPS.map((s) => (
@@ -317,6 +387,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                         <UndoStep g={g} />
                         {/* Owner, 2026-12-05: Forward opens this step's decision, then the email option. */}
                         <ForwardStep g={g} />
+                        <ArchiveGuest g={g} />
                       </div>
                     </td>
                     {GUEST_STEPS.map((s) => {
@@ -324,7 +395,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                       // The top edge of each step cell is one part of the guest's progress bar.
                       const bar = st === 'declined' ? 'border-t-red' : st === 'done' ? 'border-t-teal' : st === 'current' ? 'border-t-accent' : 'border-t-line';
                       return (
-                        <td key={s} className={`${s === 'panel' ? 'min-w-[230px]' : 'min-w-[170px]'} border-t-4 align-top ${bar}`}>
+                        <td key={s} className={`${s === 'panel' || s === 'background' ? 'min-w-[190px]' : 'min-w-[160px]'} border-t-4 align-top ${bar}`}>
                           <StepCell g={g} step={s} />
                         </td>
                       );
@@ -335,6 +406,22 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
             </table>
           </div>
         )}
+        {archived.length ? (
+          <details className="border-line rounded-xl border p-3">
+            <summary className="cursor-pointer font-bold">Archived guests ({archived.length})</summary>
+            <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0 text-sm">
+              {archived.map((g) => (
+                <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <strong>{g.name}</strong>
+                  {g.business ? <span className="text-ink-muted">{g.business}</span> : null}
+                  <span className="text-ink-muted">requested {g.requestedOn}</span>
+                  <GuestProgress g={g} />
+                  <ArchiveGuest g={g} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </section>
       <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="ap-h">
         <OpenApplicationOnHash />

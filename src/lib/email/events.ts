@@ -2,7 +2,9 @@
 // so they run once the response is sent. All lookups use the service-role client.
 import 'server-only';
 
-import { referralStatusLabels } from '../content';
+import { applicationPdfBlocks, applicationPdfName, submittedAtLabel, type SubmittedApplication } from '../application-pdf';
+import { referralStatusLabels, site } from '../content';
+import { buildPdf } from '../pdf';
 import { GUEST_STEPS, applicationDue, guestProgress, guestStepLabels, isGuestStage } from '../guest-pipeline';
 import { roleParts } from '../leadership';
 import { formatMeetingDate, formatMeetingTime, formatMoney, formatShortDate } from '../dates';
@@ -274,13 +276,16 @@ const COMMITTEE = /^membership committee$/i;
 
 /**
  * The Membership Committee (owner, 2026-12-05): everyone on the Management list whose role includes "Membership
- * Committee" and who has an approved account. If nobody is tagged, every admin (so guest emails still reach someone).
+ * Committee" and who has an approved account, plus anyone ticked "Gets the guest updates" on the Management list
+ * (owner, 2026-12-08: Laura and Bob). If nobody is tagged, every admin (so guest emails still reach someone).
  */
 export async function loadCommittee(): Promise<Recipient[]> {
   const db = createAdminClient();
   if (!db) return [];
-  const { data } = await db.from('leadership').select('role, profile_id').not('profile_id', 'is', null);
-  const ids = [...new Set((data ?? []).filter((l) => roleParts(l.role ?? '').some((r) => COMMITTEE.test(r))).map((l) => l.profile_id as string))];
+  const { data } = await db.from('leadership').select('role, profile_id, guest_updates').not('profile_id', 'is', null);
+  const ids = [
+    ...new Set((data ?? []).filter((l) => l.guest_updates || roleParts(l.role ?? '').some((r) => COMMITTEE.test(r))).map((l) => l.profile_id as string)),
+  ];
   if (!ids.length) return loadAdmins();
   const people = await loadRecipients(ids);
   return ids.flatMap((id) => {
@@ -343,20 +348,80 @@ export async function onGuestStep(guestId: string, update: string, actorId?: str
   }
 }
 
-/** Someone applied online with this email: if they are a guest, the Membership Committee is told. */
-export async function onGuestApplied(email: string): Promise<void> {
+/**
+ * An application was submitted online (owner, 2026-12-08): the Membership Committee (and whoever gets its guest
+ * updates) gets a PDF with every question, the answers and the date and time it was submitted.
+ */
+export async function onApplicationSubmitted(app: Omit<SubmittedApplication, 'category'> & { categoryId: number }, submittedAt: Date): Promise<void> {
   const db = createAdminClient();
   if (!db) return;
-  const { data } = await db
-    .from('guest_requests')
-    .select('id')
-    .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
-    .eq('status', 'applied')
-    .is('declined_at', null)
-    .order('created_at', { ascending: false })
-    .limit(1);
-  const g = data?.[0];
-  if (g) await onGuestStep(g.id, 'Their application form came back (filled in online). Next: the three interviews.');
+  const { data: cat } = await db.from('categories').select('name').eq('id', app.categoryId).maybeSingle();
+  const full: SubmittedApplication = { ...app, category: cat?.name ?? null };
+  const bytes = await buildPdf(applicationPdfBlocks(full, submittedAt, site.name), {
+    title: `Membership application: ${app.firstName} ${app.lastName}`,
+    footer: `${site.name} · Membership application · Confidential`,
+  });
+  const attachment = { name: applicationPdfName(app, submittedAt), content: Buffer.from(bytes).toString('base64') };
+  const committee = await loadCommittee();
+  const name = `${app.firstName} ${app.lastName}`;
+  for (const c of committee) {
+    await deliver({
+      kind: 'application_pdf',
+      dedupeKey: `${app.email.toLowerCase()}:${submittedAt.getTime()}`,
+      to: { email: c.email, name: `${c.firstName} ${c.lastName}`, profileId: c.id },
+      email: T.applicationPdfEmail({
+        siteUrl: siteUrl(),
+        toFirstName: c.firstName,
+        applicantName: name,
+        business: app.businessName,
+        submittedAt: submittedAtLabel(submittedAt),
+      }),
+      attachments: [attachment],
+    });
+  }
+}
+
+/**
+ * "Please welcome …" to every member (owner, 2026-12-08), after an admin confirms it: the new member's business,
+ * category and contact details. Once per member and recipient; the new member does not get it.
+ */
+export async function announceNewMember(profileId: string): Promise<{ status: 'done' | 'skipped' | 'not_approved'; sent: number; failed: number }> {
+  const db = createAdminClient();
+  if (!db) return { status: 'skipped', sent: 0, failed: 0 };
+  const { data: p } = await db
+    .from('profiles')
+    .select('id, first_name, last_name, business_name, website, slug, status, categories(name), member_contacts(email, phone)')
+    .eq('id', profileId)
+    .maybeSingle();
+  if (!p || p.status !== 'approved') return { status: 'not_approved', sent: 0, failed: 0 };
+  const contact = (Array.isArray(p.member_contacts) ? p.member_contacts[0] : p.member_contacts) as { email: string | null; phone: string | null } | null;
+  const category = (Array.isArray(p.categories) ? p.categories[0] : p.categories) as { name: string } | null;
+  const { data: members } = await db.from('profiles').select('id').eq('status', 'approved').neq('id', profileId);
+  const people = await loadRecipients((members ?? []).map((m) => m.id));
+  const member = {
+    name: fullName(p),
+    business: p.business_name,
+    category: category?.name ?? null,
+    website: p.website,
+    email: contact?.email ?? null,
+    phone: contact?.phone ?? null,
+    profileHref: p.slug ? `${siteUrl()}/members/${p.slug}` : null,
+  };
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const r of people.values()) {
+    const s = await deliver({
+      kind: 'new_member_announcement',
+      dedupeKey: profileId,
+      to: { email: r.email, name: `${r.firstName} ${r.lastName}`, profileId: r.id },
+      email: T.newMemberAnnouncementEmail({ siteUrl: siteUrl(), firstName: r.firstName, member }),
+    });
+    if (s === 'sent') sent++;
+    else if (s === 'failed') failed++;
+    else if (s === 'skipped') skipped++;
+  }
+  return { status: skipped && !sent && !failed ? 'skipped' : 'done', sent, failed };
 }
 
 /** "We received your application" to the guest (after the admin confirms it; owner, 2026-12-05). Once per guest. */

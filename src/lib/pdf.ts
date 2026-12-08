@@ -94,9 +94,13 @@ export async function buildPdf(blocks: PdfBlock[], meta: { title: string; footer
       case 'row': {
         const labelW = 230;
         const lines = wrap(b.value, regular, 11, width - labelW);
+        // Long labels (a form question) wrap in their column; the answer runs beside them.
+        const labels = wrap(b.label, bold, 11, labelW - 12);
         if (y - 11 < PAGE.margin + 20) newPage();
-        page.drawText(pdfSafe(b.label), { x: PAGE.margin, y: y - 11, size: 11, font: bold, color: INK });
+        const top = y;
+        labels.forEach((l, i) => page.drawText(l, { x: PAGE.margin, y: top - 11 - i * 15, size: 11, font: bold, color: INK }));
         draw(lines, regular, 11, INK, labelW);
+        y = Math.min(y, top - labels.length * 15);
         break;
       }
       case 'space':

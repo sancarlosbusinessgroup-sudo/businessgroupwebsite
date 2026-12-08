@@ -74,6 +74,8 @@ export async function deliver(o: {
   email: Email;
   /** Where replies go (Email Blast: the admin who sent it). */
   replyTo?: { email: string; name?: string };
+  /** Files sent with the email, content in base64. */
+  attachments?: { name: string; content: string }[];
 }): Promise<'sent' | 'skipped' | 'failed' | 'duplicate'> {
   try {
     const db = createAdminClient();
@@ -112,6 +114,7 @@ export async function deliver(o: {
       text: o.email.text,
       tag: o.kind,
       ...(o.replyTo ? { replyTo: o.replyTo } : {}),
+      ...(o.attachments?.length ? { attachments: o.attachments } : {}),
     });
     await db
       .from('email_log')

@@ -27,6 +27,8 @@ export async function sendEmail(m: {
   text: string;
   tag: string;
   replyTo?: { email: string; name?: string };
+  /** Files sent with the email (owner, 2026-12-08: the application PDF), content in base64. */
+  attachments?: { name: string; content: string }[];
 }): Promise<SendResult> {
   try {
     const res = await call('/smtp/email', 'POST', {
@@ -37,6 +39,7 @@ export async function sendEmail(m: {
       textContent: m.text,
       tags: [m.tag],
       ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+      ...(m.attachments?.length ? { attachment: m.attachments } : {}),
     });
     if (!res) return { status: 'skipped', error: 'BREVO_API_KEY not set' };
     if (!res.ok) return { status: 'failed', error: `Brevo ${res.status}: ${(await res.text()).slice(0, 300)}` };

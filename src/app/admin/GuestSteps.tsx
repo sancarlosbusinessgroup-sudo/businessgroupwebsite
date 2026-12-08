@@ -6,18 +6,22 @@ import { inviteToApply, sendZoomLink } from '@/app/actions/admin';
 import {
   acceptGuest,
   approveApplicant,
-  approveMembership,
+  archiveGuest,
+  castFinalVote,
   confirmPanelSlot,
   declineGuest,
-  declineMembership,
+  dismissAnnouncement,
   dismissWelcomeEmail,
   dismissZoomEmail,
   markDeclineCalled,
   markApplicationReturned,
   markFirstZoomDone,
-  markInterviewsDone,
-  moveToInterviews,
+  saveBackgroundNotes,
+  sendMemberAnnouncement,
   sendReceivedEmail,
+  setBackgroundDecision,
+  setBackgroundItem,
+  setInterviewComment,
   markMembershipCalled,
   reopenGuest,
   sendPanelEmails,
@@ -30,7 +34,12 @@ import {
 } from '@/app/actions/guests';
 import { Pill } from '@/components/ui';
 import {
+  BACKGROUND_ITEMS,
   GUEST_STEPS,
+  INTERVIEWS_TO_PASS,
+  backgroundLinks,
+  backgroundTally,
+  finalVoteTally,
   guestProgress,
   guestReminders,
   stageStepLabel,
@@ -45,6 +54,7 @@ import {
   type InterviewDecision,
   type InterviewSeat,
 } from '@/lib/guest-pipeline';
+import { INTERVIEW_GUIDELINES_PATH } from '@/lib/content';
 import { idle, type ActionState } from '@/lib/validation';
 
 // Guest steps (owner, 2026-11-25) on the guest invite requests list: one cell per step with its
@@ -59,13 +69,23 @@ export type GuestCardData = GuestFlow & {
   applicantId: string | null;
   /** Their application that came on paper or as a PDF (owner, 2026-12-05), shown under "See application". */
   application: ApplicationView | null;
+  /** For the Background Check's links (owner, 2026-12-08). */
+  business?: string | null;
+  website?: string | null;
 };
 
 /** The answers of a membership application, as shown to admins. */
 export type ApplicationView = {
   appliedOn: string;
   rows: { k: string; v: string | null }[];
-  references: { name?: string; business?: string | null; business_name?: string | null; email?: string | null; phone?: string | null; website?: string | null }[];
+  references: {
+    name?: string;
+    business?: string | null;
+    business_name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    website?: string | null;
+  }[];
   signed: string;
 };
 
@@ -87,16 +107,30 @@ type Ask =
   | { kind: 'zoom' | 'form'; g: GuestCardData }
   /** `profileId`: approved from Pending applications (no guest card). */
   | { kind: 'welcome'; g: { id: string; name: string }; profileId?: string }
+  /** The "please welcome" email to all members (owner, 2026-12-08); `guestId` when it comes from the guest list. */
+  | { kind: 'announce'; g: { id: string; name: string }; profileId?: string; guestId?: string }
   | { kind: 'panel_email'; g: { id: string; name: string }; interviewId: string }
-  | { kind: 'reject' | 'membership_reject' | 'undo' | 'received' | 'vote' | 'forward'; g: GuestCardData };
+  | { kind: 'reject' | 'undo' | 'received' | 'vote' | 'forward' | 'background' | 'interviews'; g: GuestCardData };
 
 type Ctx = {
   ask: (a: Ask) => void;
-  /** Runs an action that returns a message; the result is shown at the bottom of the screen. */
-  run: (g: { id: string; name: string }, fn: (p: ActionState, fd: FormData) => Promise<ActionState>, fd: FormData) => Promise<ActionState>;
+  /**
+   * Runs an action that returns a message; the result is shown at the bottom of the screen. `keep`: the pop-up stays
+   * open (Background Check, Interviews, Final Vote are worked in their pop-up).
+   */
+  run: (
+    g: { id: string; name: string },
+    fn: (p: ActionState, fd: FormData) => Promise<ActionState>,
+    fd: FormData,
+    o?: { keep?: boolean },
+  ) => Promise<ActionState>;
   pending: boolean;
-  /** Everyone on the Management list, for the three Interviewer dropdowns (owner, 2026-12-05). */
+  /** Everyone on the Management list, for the Interviewer dropdowns (owner, 2026-12-05). */
   interviewers: PanelistOption[];
+  /** The signed-in admin (owner, 2026-12-08: each votes for themselves in the Final Vote). */
+  meId: string;
+  /** The latest data of a guest, so an open pop-up shows each change as it is saved. */
+  fresh: (g: GuestCardData) => GuestCardData;
 };
 
 const GuestStepsContext = createContext<Ctx | null>(null);
@@ -117,18 +151,23 @@ const form = (entries: Record<string, string>) => {
 export function GuestStepsProvider({
   interviewers = [],
   nextMeeting,
+  meId = '',
+  guests = [],
   children,
 }: {
   interviewers?: PanelistOption[];
   nextMeeting: string | null;
+  meId?: string;
+  guests?: GuestCardData[];
   children: ReactNode;
 }) {
   const router = useRouter();
   const [asking, setAsking] = useState<Ask | null>(null);
   const [notice, setNotice] = useState<ActionState & { who?: string }>(idle);
   const [pending, startTransition] = useTransition();
+  const fresh = (g: GuestCardData) => guests.find((x) => x.id === g.id) ?? g;
 
-  const run: Ctx['run'] = (g, fn, fd) =>
+  const run: Ctx['run'] = (g, fn, fd, o) =>
     new Promise((resolve) => {
       startTransition(async () => {
         const r = await fn(idle, fd);
@@ -137,16 +176,17 @@ export function GuestStepsProvider({
         // A step that has an email after it asks about the email next (never sends it by itself).
         const next = r.status === 'success' ? r.values?.ask : undefined;
         if (next === 'welcome') setAsking({ kind: 'welcome', g, profileId: r.values?.profileId });
+        else if (next === 'announce') setAsking({ kind: 'announce', g, profileId: r.values?.profileId, guestId: 'stage' in g ? g.id : undefined });
         else if ((next === 'zoom' || next === 'form' || next === 'received' || next === 'vote') && 'stage' in g)
           setAsking({ kind: next, g: g as GuestCardData });
         else if (next === 'panel_email' && r.values?.interviewId) setAsking({ kind: 'panel_email', g, interviewId: r.values.interviewId });
-        else setAsking(null);
+        else if (!o?.keep) setAsking(null);
         resolve(r);
       });
     });
 
   return (
-    <GuestStepsContext.Provider value={{ ask: setAsking, run, pending, interviewers }}>
+    <GuestStepsContext.Provider value={{ ask: setAsking, run, pending, interviewers, meId, fresh }}>
       {children}
       {/* Keyed so each question starts with an empty note and the panelists box ticked. */}
       <AskDialog key={asking ? `${asking.kind}:${asking.g.id}` : 'none'} asking={asking} close={() => setAsking(null)} nextMeeting={nextMeeting} />
@@ -170,7 +210,7 @@ export function GuestStepsProvider({
   );
 }
 
-function Modal({ open, close, title, children }: { open: boolean; close: () => void; title: string; children: ReactNode }) {
+function Modal({ open, close, title, children, wide = false }: { open: boolean; close: () => void; title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -186,7 +226,7 @@ function Modal({ open, close, title, children }: { open: boolean; close: () => v
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
-      className="bg-canvas text-ink m-auto max-h-[calc(100dvh-32px)] w-[min(560px,calc(100%-32px))] max-w-none overflow-y-auto rounded-[20px] border-0 p-0 backdrop:bg-black/60"
+      className={`bg-canvas text-ink m-auto max-h-[calc(100dvh-32px)] ${wide ? 'w-[min(760px,calc(100%-32px))]' : 'w-[min(560px,calc(100%-32px))]'} max-w-none overflow-y-auto rounded-[20px] border-0 p-0 backdrop:bg-black/60`}
     >
       {open ? (
         <div className="flex flex-col gap-4 p-5 sm:p-6">
@@ -257,8 +297,8 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
       return (
         <Modal open close={close} title={`Email ${first} that their membership is approved?`}>
           <p className="m-0">
-            {g.name} gets the “membership approved” email with the link to set up their profile (and to choose a password if their application came on
-            paper), and joins the members’ newsletter list.
+            {g.name} gets the “membership approved” email with the link to set up their profile (and to choose a password if their application came on paper),
+            and joins the members’ newsletter list.
           </p>
           {reminder('Membership Approved')}
           {actions(
@@ -268,9 +308,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
                 className="btn btn-primary"
                 disabled={pending}
                 onClick={() =>
-                  (asking.profileId ? run(g, sendMemberWelcome, form({ profileId: asking.profileId })) : run(g, sendWelcomeEmail, form({ id: g.id }))).then(
-                    close,
-                  )
+                  void (asking.profileId ? run(g, sendMemberWelcome, form({ profileId: asking.profileId })) : run(g, sendWelcomeEmail, form({ id: g.id })))
                 }
               >
                 {pending ? 'Sending…' : 'Send email'}
@@ -304,11 +342,43 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
           )}
         </Modal>
       );
-    case 'reject':
-    case 'membership_reject': {
-      const membership = asking.kind === 'membership_reject';
+    case 'announce':
       return (
-        <Modal open close={close} title={membership ? `Final Vote: disapprove ${first}?` : `Reject ${first}?`}>
+        <Modal open close={close} title={`Email all members to welcome ${first}?`}>
+          <p className="m-0">
+            Every member gets a “Please welcome {g.name}!” email with their business, category, email, phone and website, asking them to welcome {first} at the
+            next meeting. The next meeting’s slides welcome them too, and the Team Leader gets a reminder the day before.
+          </p>
+          {asking.guestId ? reminder('Membership Approved') : null}
+          {actions(
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={pending}
+                onClick={() =>
+                  run(
+                    g,
+                    sendMemberAnnouncement,
+                    form({ ...(asking.guestId ? { id: asking.guestId } : {}), ...(asking.profileId ? { profileId: asking.profileId } : {}) }),
+                  ).then(close)
+                }
+              >
+                {pending ? 'Sending…' : 'Email all members'}
+              </button>
+              {later}
+            </>,
+          )}
+        </Modal>
+      );
+    case 'background':
+      return <BackgroundDialog g={asking.g} close={close} />;
+    case 'interviews':
+      return <InterviewsDialog g={asking.g} close={close} />;
+    case 'reject': {
+      const membership = false;
+      return (
+        <Modal open close={close} title={`Reject ${first}?`}>
           <p className="m-0">
             <strong>No email is sent.</strong> {asking.g.phone ? `Their phone number (${asking.g.phone}) stays here` : 'A reminder stays here'} with a reminder
             to call them.
@@ -328,12 +398,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
           </div>
           {actions(
             <>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={pending}
-                onClick={() => run(g, membership ? declineMembership : declineGuest, form({ id: g.id, note })).then(close)}
-              >
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(g, declineGuest, form({ id: g.id, note })).then(close)}>
                 {pending ? 'Saving…' : membership ? 'Disapprove' : 'Reject'}
               </button>
               <button type="button" className="btn btn-outline" onClick={close}>
@@ -368,7 +433,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
     case 'received':
       return (
         <Modal open close={close} title={`Email ${first} that their application was received?`}>
-          <p className="m-0">{g.name} gets a short thank-you saying their application arrived and that three interviews come next.</p>
+          <p className="m-0">{g.name} gets a short thank-you saying their application arrived and that interviews come next.</p>
           {actions(
             <>
               <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(g, sendReceivedEmail, form({ id: g.id })).then(close)}>
@@ -382,17 +447,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
         </Modal>
       );
     case 'vote':
-      return (
-        <Modal open close={close} title={`Final Vote for ${first}`}>
-          <p className="m-0">Choose Approve or Disapprove, then press Confirm. Approving makes {first} a member and then asks about the “membership approved” email.</p>
-          <FinalVoteControl g={asking.g} />
-          {actions(
-            <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
-              Not now
-            </button>,
-          )}
-        </Modal>
-      );
+      return <VoteDialog g={asking.g} close={close} />;
     case 'forward':
       return <ForwardDialog g={asking.g} close={close} />;
   }
@@ -484,7 +539,7 @@ function InterviewerBlock({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
           onChange={(e) => {
             const v = e.target.value;
             setPicked(v);
-            void run(g, setInterviewer, form({ ...base, interviewerId: v })).then(() => setPicked(null));
+            void run(g, setInterviewer, form({ ...base, interviewerId: v }), { keep: true }).then(() => setPicked(null));
           }}
         >
           <option value="">Choose…</option>
@@ -500,20 +555,30 @@ function InterviewerBlock({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Pill tone="green">Interview done</Pill>
           {s.decision ? null : (
-            <button type="button" className={linkButton} disabled={pending} onClick={() => run(g, setInterviewDone, form({ ...base, done: 'false' }))}>
+            <button
+              type="button"
+              className={linkButton}
+              disabled={pending}
+              onClick={() => run(g, setInterviewDone, form({ ...base, done: 'false' }), { keep: true })}
+            >
               Undo<span className="sr-only"> interview done, {who}</span>
             </button>
           )}
         </div>
       ) : (
-        <Btn onClick={() => run(g, setInterviewDone, form({ ...base, done: 'true' }))} disabled={!s.interviewerId} sr={`(${who})`}>
+        <Btn onClick={() => run(g, setInterviewDone, form({ ...base, done: 'true' }), { keep: true })} disabled={!s.interviewerId} sr={`(${who})`}>
           Interview Done
         </Btn>
       )}
       {s.decision ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Pill tone={s.decision === 'approve' ? 'green' : 'red'}>{interviewDecisionLabels[s.decision]}</Pill>
-          <button type="button" className={linkButton} disabled={pending} onClick={() => run(g, setInterviewDecision, form({ ...base, decision: '' }))}>
+          <button
+            type="button"
+            className={linkButton}
+            disabled={pending}
+            onClick={() => run(g, setInterviewDecision, form({ ...base, decision: '' }), { keep: true })}
+          >
             Change<span className="sr-only"> the decision, {who}</span>
           </button>
         </div>
@@ -537,21 +602,68 @@ function InterviewerBlock({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
             <Btn
               primary
               disabled={!s.done || !choice}
-              onClick={() => run(g, setInterviewDecision, form({ ...base, decision: choice })).then(() => setChoice(''))}
+              onClick={() => run(g, setInterviewDecision, form({ ...base, decision: choice }), { keep: true }).then(() => setChoice(''))}
               sr={`(${choice === 'disapprove' ? 'disapprove' : choice === 'approve' ? 'approve' : 'decision'}, ${who})`}
             >
               Confirm
             </Btn>
+            <GuidelinesLink />
           </div>
         </div>
       )}
+      {s.interviewerId ? <InterviewComment g={g} s={s} /> : null}
     </fieldset>
+  );
+}
+
+/** Owner, 2026-12-08: the Interview Guidelines, linked wherever an interview is decided or commented on. */
+function GuidelinesLink() {
+  return (
+    <a href={INTERVIEW_GUIDELINES_PATH} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold">
+      Interview Guidelines ↗<span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+/** The interviewer's comments on one interview (owner, 2026-12-08), saved with their own button. */
+function InterviewComment({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
+  const { run } = useSteps();
+  const id = useId();
+  const [text, setText] = useState(s.comment ?? '');
+  const changed = text.trim() !== (s.comment ?? '');
+  return (
+    <div className="flex w-full flex-col items-start gap-1">
+      <label className="text-[13px] font-semibold" htmlFor={id}>
+        Comments
+        <span className="sr-only">
+          , interviewer {s.seat} of {g.name}
+        </span>
+      </label>
+      <textarea
+        id={id}
+        className="field min-h-[64px]"
+        maxLength={2000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="What you found, against the Interview Guidelines"
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <Btn
+          disabled={!changed}
+          onClick={() => run(g, setInterviewComment, form({ guestId: g.id, seat: String(s.seat), comment: text }), { keep: true })}
+          sr={`(interviewer ${s.seat} of ${g.name})`}
+        >
+          Save comments
+        </Btn>
+        <GuidelinesLink />
+      </div>
+    </div>
   );
 }
 
 /** What one step shows for a guest: its state, buttons and reminders. */
 export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
-  const { ask, run } = useSteps();
+  const { ask, run, meId } = useSteps();
   const reminders = guestReminders(g).filter((r) => r.step === step);
   const state = stepState(g.stage, step, atVote(g));
   const reached = (s: Parameters<typeof stageRank>[0]) => stageRank(g.stage) >= stageRank(s);
@@ -691,22 +803,79 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
       }
       break;
 
+    // Owner, 2026-12-08: the Background Check, worked in a pop-up; only its approval moves the guest on.
+    case 'background': {
+      if (g.declined || !reached('application_done')) break;
+      const b = g.background;
+      const t = backgroundTally(b);
+      if (b.decision === 'approve')
+        body.push(
+          <Pill key="p" tone="green">
+            Approved
+          </Pill>,
+          b.decidedBy ? <Muted key="by">{`By ${b.decidedBy}${b.decidedAt ? `, ${b.decidedAt}` : ''}`}</Muted> : null,
+        );
+      else if (b.decision === 'disapprove')
+        body.push(
+          <Pill key="p" tone="red">
+            Not approved
+          </Pill>,
+          b.decidedBy ? <Muted key="by">{`By ${b.decidedBy}${b.decidedAt ? `, ${b.decidedAt}` : ''}`}</Muted> : null,
+        );
+      else
+        body.push(
+          <Pill key="p" tone={t.checked ? 'amber' : 'gray'}>
+            Checked {t.checked} of {t.total}
+          </Pill>,
+        );
+      body.push(
+        <Btn
+          key="b"
+          primary={g.stage === 'application_done' && b.decision !== 'disapprove'}
+          onClick={() => ask({ kind: 'background', g })}
+          sr={`for ${g.name}`}
+        >
+          Background Check
+        </Btn>,
+      );
+      break;
+    }
+
     case 'panel': {
       if (g.declined || !reached('application_done')) break;
-      // Owner, 2026-12-05: three interviewers, each with their own Interview Done and Approve / Disapprove. The
-      // interviews are separate, so there is no panel interview to schedule here any more.
+      if (!reached('interview')) {
+        body.push(<Muted key="w">After the Background Check</Muted>);
+        break;
+      }
+      // Owner, 2026-12-08: the interviewers are in a pop-up; two interviews done and approved move the guest on.
       const tally = interviewTally(g.interviews);
-      for (const s of g.interviews) body.push(<InterviewerBlock key={`iv-${s.seat}`} g={g} s={s} />);
+      const chosen = g.interviews.filter((x) => x.interviewerName);
       body.push(
-        tally.allDone || g.interviewDone ? (
+        g.interviewDone ? (
           <Pill key="st" tone="green">
-            All three interviews done
+            Passed: {tally.approve} approved
           </Pill>
         ) : (
-          <Pill key="st" tone="amber">
-            Interviews done: {tally.done} of 3
+          <Pill key="st" tone={tally.approve ? 'amber' : 'gray'}>
+            Approved {tally.approve} of {INTERVIEWS_TO_PASS} needed
           </Pill>
         ),
+      );
+      if (chosen.length)
+        body.push(
+          <ul key="who" className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
+            {chosen.map((x) => (
+              <li key={x.seat}>
+                {x.interviewerName}:{' '}
+                <span className="text-ink-muted">{x.decision ? interviewDecisionLabels[x.decision] : x.done ? 'done, no decision yet' : 'not done yet'}</span>
+              </li>
+            ))}
+          </ul>,
+        );
+      body.push(
+        <Btn key="b" primary={!g.interviewDone && g.status !== 'joined'} onClick={() => ask({ kind: 'interviews', g })} sr={`for ${g.name}`}>
+          Interviews
+        </Btn>,
       );
       break;
     }
@@ -735,6 +904,26 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
                 Send approval email
               </Btn>
               <LinkForm action={dismissWelcomeEmail} fields={{ id: g.id }}>
+                Not needed
+              </LinkForm>
+            </div>,
+          );
+        // Owner, 2026-12-08: every member is emailed to welcome them.
+        if (g.announcedOn) body.push(<Muted key="an">Members told {g.announcedOn}</Muted>);
+        else if (g.announceDismissed)
+          body.push(
+            <Muted key="an">Members’ email not needed</Muted>,
+            <LinkForm key="anu" action={dismissAnnouncement} fields={{ id: g.id, undo: '1' }}>
+              Undo
+            </LinkForm>,
+          );
+        else
+          body.push(
+            <div key="an" className="flex flex-wrap items-center gap-2">
+              <Btn onClick={() => ask({ kind: 'announce', g, guestId: g.id })} sr={`about ${g.name}`}>
+                Email all members
+              </Btn>
+              <LinkForm action={dismissAnnouncement} fields={{ id: g.id }}>
                 Not needed
               </LinkForm>
             </div>,
@@ -774,8 +963,22 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
             </LinkForm>
           ),
         );
-      } else if (atVote(g)) body.push(<FinalVoteControl key="v" g={g} />);
-      else if (reached('application_done')) body.push(<Muted key="w">After the interviews</Muted>);
+      } else if (atVote(g)) {
+        // Owner, 2026-12-08: each person on the Management list votes; the majority decides.
+        const t = finalVoteTally(g.votes);
+        const mine = g.votes.find((v) => v.voterId === meId);
+        body.push(
+          <Pill key="t" tone="amber">
+            {t.approve} approve · {t.disapprove} disapprove
+          </Pill>,
+          <Muted key="n">
+            {t.waiting} of {g.votes.length} still to vote · {t.needed} decide
+          </Muted>,
+          <Btn key="b" primary={!!mine && !mine.vote} onClick={() => ask({ kind: 'vote', g })} sr={`for ${g.name}`}>
+            {mine ? (mine.vote ? 'Change my vote' : 'Vote') : 'See the votes'}
+          </Btn>,
+        );
+      } else if (reached('application_done')) body.push(<Muted key="w">After the interviews</Muted>);
       break;
   }
 
@@ -792,7 +995,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
   );
 }
 
-/** The guest's interviews are done: they wait for the Final Vote (owner, 2026-12-05). */
+/** The guest's interviews are passed (two done and approved): they wait for the Final Vote (owner, 2026-12-08). */
 const atVote = (g: GuestCardData) => g.stage === 'interview' && g.interviewDone;
 
 /** "Undo: back to …": moves the guest back one step, taking back what moved them on. */
@@ -807,13 +1010,7 @@ export function UndoStep({ g }: { g: GuestCardData }) {
     );
   const back = previousStage(g.stage);
   if (!back) return null;
-  const label = atVote(g)
-    ? 'back to Interviews'
-    : g.stage === 'approved'
-      ? `back to ${guestStepLabels.vote}`
-      : g.stage === 'application_done'
-        ? 'application form not back yet'
-        : `back to ${stageStepLabel(back)}`;
+  const label = atVote(g) ? 'back to Interviews' : g.stage === 'approved' ? `back to ${guestStepLabels.vote}` : `back to ${stageStepLabel(back)}`;
   return (
     <button
       type="button"
@@ -837,10 +1034,11 @@ export function forwardQuestion(g: GuestCardData): string | null {
       return g.status === 'requested' ? 'first Zoom done?' : null;
     case 'send_application':
       return g.formSentOn ? 'form came back?' : 'send the form';
+    // Owner, 2026-12-08: nothing is skipped. Forward opens the step's own pop-up.
     case 'application_done':
-      return 'start the interviews';
+      return 'Background Check';
     case 'interview':
-      return g.interviewDone ? 'Final Vote' : 'interviews done?';
+      return g.interviewDone ? 'Final Vote' : 'Interviews';
   }
 }
 
@@ -849,10 +1047,21 @@ export function ForwardStep({ g }: { g: GuestCardData }) {
   const { ask, pending } = useSteps();
   const q = forwardQuestion(g);
   if (!q) return null;
+  const kind = g.stage === 'application_done' ? 'background' : g.stage === 'interview' ? (g.interviewDone ? 'vote' : 'interviews') : 'forward';
   return (
-    <button type="button" className={linkButton} disabled={pending} onClick={() => ask({ kind: 'forward', g })}>
+    <button type="button" className={linkButton} disabled={pending} onClick={() => ask({ kind, g })}>
       Forward: {q} →<span className="sr-only"> ({g.name})</span>
     </button>
+  );
+}
+
+/** "Archive" under a guest's name (owner, 2026-12-08): puts them away from the list; "Bring back" undoes it. */
+export function ArchiveGuest({ g }: { g: { id: string; name: string; archived: boolean } }) {
+  return (
+    <LinkForm action={archiveGuest} fields={g.archived ? { id: g.id, undo: '1' } : { id: g.id }}>
+      {g.archived ? 'Bring back' : 'Archive'}
+      <span className="sr-only"> {g.name}</span>
+    </LinkForm>
   );
 }
 
@@ -867,7 +1076,6 @@ function ForwardDialog({ g, close }: { g: GuestCardData; close: () => void }) {
   );
   const row = (children: ReactNode) => <div className="flex flex-wrap gap-2">{children}</div>;
   const go = (fn: (p: ActionState, fd: FormData) => Promise<ActionState>) => () => run(g, fn, form({ id: g.id }));
-  const done = g.interviews.filter((x) => x.done).length;
 
   switch (g.stage) {
     case 'review':
@@ -891,8 +1099,8 @@ function ForwardDialog({ g, close }: { g: GuestCardData; close: () => void }) {
       return (
         <Modal open close={close} title={`Has ${first} joined their first Zoom?`}>
           <p className="m-0">
-            {g.zoomSentOn ? `The Zoom link was sent ${g.zoomSentOn}.` : 'The Zoom link email has not been sent.'} Pressing First Zoom Done then asks you
-            about the application form email.
+            {g.zoomSentOn ? `The Zoom link was sent ${g.zoomSentOn}.` : 'The Zoom link email has not been sent.'} Pressing First Zoom Done then asks you about
+            the application form email.
           </p>
           {row(
             <>
@@ -937,46 +1145,6 @@ function ForwardDialog({ g, close }: { g: GuestCardData; close: () => void }) {
           )}
         </Modal>
       );
-    case 'application_done':
-      return (
-        <Modal open close={close} title={`Start ${first}’s interviews?`}>
-          <p className="m-0">
-            Then choose the three interviewers in the Interviews column. No email is sent.
-          </p>
-          {row(
-            <>
-              <button type="button" className="btn btn-primary" disabled={pending} onClick={go(moveToInterviews)}>
-                Move to Interviews
-              </button>
-              {notNow}
-            </>,
-          )}
-        </Modal>
-      );
-    case 'interview':
-      if (g.interviewDone)
-        return (
-          <Modal open close={close} title={`Final Vote for ${first}`}>
-            <p className="m-0">Choose Approve or Disapprove, then press Confirm. Approving makes {first} a member and then asks about the “membership approved” email.</p>
-            <FinalVoteControl g={g} />
-            {row(notNow)}
-          </Modal>
-        );
-      return (
-        <Modal open close={close} title={`Are ${first}’s interviews done?`}>
-          <p className="m-0">
-            {done} of 3 interviews are marked done. Moving on takes {first} to the Final Vote.
-          </p>
-          {row(
-            <>
-              <button type="button" className="btn btn-primary" disabled={pending} onClick={go(markInterviewsDone)}>
-                Yes, on to the Final Vote
-              </button>
-              {notNow}
-            </>,
-          )}
-        </Modal>
-      );
     default:
       return (
         <Modal open close={close} title="Nothing to move on to">
@@ -986,31 +1154,305 @@ function ForwardDialog({ g, close }: { g: GuestCardData; close: () => void }) {
   }
 }
 
-/** Final Vote (owner, 2026-12-05): Approve / Disapprove dropdown and a Confirm button. */
-function FinalVoteControl({ g }: { g: GuestCardData }) {
-  const { ask, run, pending } = useSteps();
-  const [vote, setVote] = useState<'' | 'approve' | 'disapprove'>('');
-  // The same control can be in the table and in a pop-up at once, so each needs its own id.
-  const id = useId();
+/**
+ * Background Check pop-up (owner, 2026-12-08): each item with where to look it up, ticked by whoever checked it (their
+ * name and the time show beside it) with an optional note; a findings box; then Approve or Disapprove with Confirm.
+ */
+function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => void }) {
+  const { run, pending, fresh } = useSteps();
+  const g = fresh(given);
+  const b = g.background;
+  const t = backgroundTally(b);
+  const links = backgroundLinks({ name: g.name, business: g.business ?? null, website: g.website ?? null });
+  const [notes, setNotes] = useState(b.notes ?? '');
+  const [choice, setChoice] = useState<'' | 'approve' | 'disapprove'>('');
+  const notesId = useId();
+  const choiceId = useId();
+  const open = g.stage === 'application_done';
+  const locked = b.decision === 'approve';
+  const first = g.name.split(' ')[0];
   return (
-    <div className="flex flex-col items-start gap-1.5">
-      <label className="label m-0 text-[13px]" htmlFor={id}>
-        Final Vote<span className="sr-only"> for {g.name}</span>
-      </label>
-      <select id={id} className="field min-w-[150px]" value={vote} onChange={(e) => setVote(e.target.value as typeof vote)} disabled={pending}>
-        <option value="">Choose…</option>
-        <option value="approve">Approve</option>
-        <option value="disapprove">Disapprove</option>
-      </select>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        disabled={pending || !vote}
-        onClick={() => (vote === 'approve' ? run(g, approveMembership, form({ id: g.id })) : ask({ kind: 'membership_reject', g }))}
-      >
-        Confirm<span className="sr-only"> the Final Vote for {g.name}</span>
-      </button>
-    </div>
+    <Modal open close={close} title={`Background Check: ${g.name}`} wide>
+      <p className="m-0">
+        Look {first} up online and tick each item once you have checked it. Your name and the time are saved beside it. Approving needs every item ticked and
+        moves {first} on to the Interviews. Nothing is emailed to {first}.
+      </p>
+      <p className="m-0 text-sm">
+        <strong>
+          Checked {t.checked} of {t.total}.
+        </strong>
+        {g.business ? ` Business: ${g.business}.` : ''}
+        {g.website ? (
+          <>
+            {' '}
+            Website:{' '}
+            <a href={g.website} target="_blank" rel="noopener noreferrer">
+              {g.website.replace(/^https?:\/\//i, '')}
+            </a>
+          </>
+        ) : null}
+      </p>
+      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+        {BACKGROUND_ITEMS.map((item) => {
+          const row = b.items.find((x) => x.key === item.key);
+          return <BackgroundItemRow key={item.key} g={g} item={item} row={row ?? null} href={links[item.key]} locked={locked || !open} />;
+        })}
+      </ul>
+      <div className="flex flex-col items-start gap-1.5">
+        <label className="label m-0" htmlFor={notesId}>
+          Findings (only admins see them)
+        </label>
+        <textarea
+          id={notesId}
+          className="field min-h-[88px]"
+          maxLength={4000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="What you found overall, anything to ask in the interviews"
+        />
+        <Btn disabled={notes.trim() === (b.notes ?? '')} onClick={() => run(g, saveBackgroundNotes, form({ guestId: g.id, notes }), { keep: true })}>
+          Save findings
+        </Btn>
+      </div>
+      <div className="border-line flex flex-col items-start gap-1.5 border-t pt-3">
+        <h3 className="font-display m-0 text-lg font-extrabold">Decision</h3>
+        {b.decision ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone={b.decision === 'approve' ? 'green' : 'red'}>{b.decision === 'approve' ? 'Approved' : 'Not approved'}</Pill>
+            {b.decidedBy ? <Muted>{`By ${b.decidedBy}${b.decidedAt ? `, ${b.decidedAt}` : ''}`}</Muted> : null}
+            {open ? (
+              <button
+                type="button"
+                className={linkButton}
+                disabled={pending}
+                onClick={() => run(g, setBackgroundDecision, form({ guestId: g.id, decision: '' }), { keep: true })}
+              >
+                Change<span className="sr-only"> the Background Check decision</span>
+              </button>
+            ) : (
+              <Muted>Use Undo under their name to move them back here first.</Muted>
+            )}
+          </div>
+        ) : open ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="label m-0 text-[13px]" htmlFor={choiceId}>
+                Approve or Disapprove
+              </label>
+              <select
+                id={choiceId}
+                className="field min-w-[170px]"
+                value={choice}
+                onChange={(e) => setChoice(e.target.value as typeof choice)}
+                disabled={pending}
+              >
+                <option value="">Choose…</option>
+                <option value="approve" disabled={!t.complete}>
+                  Approve{t.complete ? '' : ' (tick every item first)'}
+                </option>
+                <option value="disapprove">Disapprove</option>
+              </select>
+            </div>
+            <Btn
+              primary
+              disabled={!choice || (choice === 'approve' && !t.complete)}
+              onClick={() => run(g, setBackgroundDecision, form({ guestId: g.id, decision: choice }), { keep: choice !== 'approve' }).then(() => setChoice(''))}
+            >
+              Confirm<span className="sr-only"> the Background Check decision</span>
+            </Btn>
+          </div>
+        ) : (
+          <Muted>Opens once their application form is back.</Muted>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+          Close
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function BackgroundItemRow({
+  g,
+  item,
+  row,
+  href,
+  locked,
+}: {
+  g: GuestCardData;
+  item: (typeof BACKGROUND_ITEMS)[number];
+  row: GuestCardData['background']['items'][number] | null;
+  href: string | null;
+  locked: boolean;
+}) {
+  const { run, pending } = useSteps();
+  const [note, setNote] = useState('');
+  const noteId = useId();
+  const checked = !!row?.checkedAt;
+  return (
+    <li className={`flex flex-col gap-1.5 rounded-xl border p-3 ${checked ? 'border-teal bg-teal-tint/40' : 'border-line'}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <strong className="text-heading">
+          <span aria-hidden="true">{checked ? '☑ ' : '☐ '}</span>
+          {item.label}
+          <span className="sr-only">{checked ? ': checked' : ': not checked yet'}</span>
+        </strong>
+        {href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold">
+            Look it up ↗<span className="sr-only"> ({item.label}, opens in a new tab)</span>
+          </a>
+        ) : null}
+      </div>
+      <span className="text-ink-muted text-sm">{item.hint}</span>
+      {checked ? (
+        <>
+          <span className="text-sm font-semibold">
+            Checked by {row?.checkedBy ?? 'Former member'}
+            {row?.checkedAt ? `, ${row.checkedAt}` : ''}
+          </span>
+          {row?.note ? <span className="text-sm whitespace-pre-line">“{row.note}”</span> : null}
+          {!locked ? (
+            <button
+              type="button"
+              className={linkButton}
+              disabled={pending}
+              onClick={() => run(g, setBackgroundItem, form({ guestId: g.id, item: item.key, checked: 'false' }), { keep: true })}
+            >
+              Untick<span className="sr-only"> {item.label}</span>
+            </button>
+          ) : null}
+        </>
+      ) : !locked ? (
+        <div className="flex flex-col items-start gap-1.5">
+          <label className="sr-only" htmlFor={noteId}>
+            Note for {item.label} (optional)
+          </label>
+          <input id={noteId} className="field" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" />
+          <Btn
+            onClick={() => run(g, setBackgroundItem, form({ guestId: g.id, item: item.key, checked: 'true', note }), { keep: true }).then(() => setNote(''))}
+            sr={`: ${item.label}`}
+          >
+            Mark as checked
+          </Btn>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** Interviews pop-up (owner, 2026-12-08): the three interviewer blocks; two done and approved move the guest on. */
+function InterviewsDialog({ g: given, close }: { g: GuestCardData; close: () => void }) {
+  const { pending, fresh } = useSteps();
+  const g = fresh(given);
+  const t = interviewTally(g.interviews);
+  const first = g.name.split(' ')[0];
+  return (
+    <Modal open close={close} title={`Interviews: ${g.name}`} wide>
+      <p className="m-0">
+        Choose up to three interviewers from Management. After each interview, press Interview Done, then choose Approve or Disapprove and press Confirm. When{' '}
+        <strong>two interviews are done and approved</strong>, {first} moves on to the Final Vote. Nothing is emailed to {first}. <GuidelinesLink />
+      </p>
+      <p className="m-0">
+        {g.interviewDone ? (
+          <Pill tone="green">Passed: on to the Final Vote</Pill>
+        ) : (
+          <Pill tone={t.blocked ? 'red' : 'amber'}>
+            Approved {t.approve} of {INTERVIEWS_TO_PASS} needed · {t.done} done
+          </Pill>
+        )}
+      </p>
+      {g.stage === 'interview' ? (
+        <div className="grid gap-3 md:grid-cols-3">
+          {g.interviews.map((s) => (
+            <InterviewerBlock key={`iv-${s.seat}`} g={g} s={s} />
+          ))}
+        </div>
+      ) : (
+        <Muted>Opens once their Background Check is approved.</Muted>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+          Close
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Final Vote pop-up (owner, 2026-12-08): everyone on the Management list with their vote so far, and the signed-in
+ * admin's own Approve / Disapprove with Confirm. The majority of everyone who votes decides.
+ */
+function VoteDialog({ g: given, close }: { g: GuestCardData; close: () => void }) {
+  const { run, pending, fresh, meId } = useSteps();
+  const g = fresh(given);
+  const t = finalVoteTally(g.votes);
+  const mine = g.votes.find((v) => v.voterId === meId) ?? null;
+  const [vote, setVote] = useState<'' | 'approve' | 'disapprove'>('');
+  const id = useId();
+  const first = g.name.split(' ')[0];
+  const decided = g.status === 'joined' || !!g.membershipDeclined;
+  return (
+    <Modal open close={close} title={`Final Vote: ${g.name}`}>
+      <p className="m-0">
+        Everyone on the Management list votes. The majority decides: {t.needed} of {g.votes.length} votes. The vote that reaches {t.needed} approves {first}{' '}
+        (then asks about the “membership approved” email) or disapproves them (no email; call them).
+      </p>
+      <p className="m-0">
+        <Pill tone="amber">
+          {t.approve} approve · {t.disapprove} disapprove · {t.waiting} still to vote
+        </Pill>
+      </p>
+      {t.tied ? <Reminder tone="amber">The vote is tied. Someone can change their vote, or talk it over at Management.</Reminder> : null}
+      <ul className="m-0 grid list-none gap-1 p-0 text-sm sm:grid-cols-2" aria-label="Who can vote">
+        {g.votes.map((v) => (
+          <li key={v.voterId} className="border-line flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5">
+            <span className="font-semibold">
+              {v.name}
+              {v.voterId === meId ? ' (you)' : ''}
+            </span>
+            {v.vote ? <Pill tone={v.vote === 'approve' ? 'green' : 'red'}>{v.vote === 'approve' ? 'Approve' : 'Disapprove'}</Pill> : <Muted>Waiting</Muted>}
+          </li>
+        ))}
+      </ul>
+      {decided ? (
+        <Muted>The Final Vote is decided.</Muted>
+      ) : mine ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="label m-0 text-[13px]" htmlFor={id}>
+              {mine.vote ? `Your vote: ${mine.vote === 'approve' ? 'Approve' : 'Disapprove'}. Change it to` : 'Your vote'}
+            </label>
+            <select id={id} className="field min-w-[170px]" value={vote} onChange={(e) => setVote(e.target.value as typeof vote)} disabled={pending}>
+              <option value="">Choose…</option>
+              <option value="approve">Approve</option>
+              <option value="disapprove">Disapprove</option>
+            </select>
+          </div>
+          <Btn
+            primary
+            disabled={!vote || vote === mine.vote}
+            onClick={() => run(g, castFinalVote, form({ id: g.id, vote }), { keep: true }).then(() => setVote(''))}
+          >
+            Confirm my vote<span className="sr-only"> for {g.name}</span>
+          </Btn>
+          {mine.vote ? (
+            <button type="button" className={linkButton} disabled={pending} onClick={() => run(g, castFinalVote, form({ id: g.id, vote: '' }), { keep: true })}>
+              Take back my vote
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <Muted>Only the people on the Management list vote.</Muted>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+          Close
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -1031,9 +1473,7 @@ export function ApplicationDetails({ name, app }: { name: string; app: Applicati
         {app.references.map((r, i) => (
           <div key={i}>
             <dt className="font-semibold">Reference {i + 1}</dt>
-            <dd className="m-0 break-words">
-              {[r.name, r.business, r.business_name, r.email, r.phone, r.website].filter(Boolean).join(' · ')}
-            </dd>
+            <dd className="m-0 break-words">{[r.name, r.business, r.business_name, r.email, r.phone, r.website].filter(Boolean).join(' · ')}</dd>
           </div>
         ))}
         <div>

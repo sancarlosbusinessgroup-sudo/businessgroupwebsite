@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Notice, Pill } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { formatShortDate, formatSlot } from '@/lib/dates';
-import { interviewSeats, isGuestStage, rankSlots, type PanelAnswer } from '@/lib/guest-pipeline';
+import { emptyBackground, interviewSeats, isGuestStage, rankSlots, type PanelAnswer } from '@/lib/guest-pipeline';
 import { createClient } from '@/lib/supabase/server';
 import { answerPanelSlot, cancelPanel, dismissPanelEmail, reopenPanelScheduling, removePanelSlot } from '../../../actions/guests';
 import { ConfirmSlotButton, EmailTimeButton, GuestStepsProvider, type GuestCardData } from '../../GuestSteps';
@@ -88,6 +88,11 @@ export default async function PanelInterviewPage({ params }: { params: Promise<{
     zoomDismissed: true,
     formSentOn: null,
     interviewDone: !!guest.one_on_ones_done_at,
+    background: emptyBackground(),
+    votes: [],
+    archived: false,
+    announcedOn: null,
+    announceDismissed: false,
     // The interviewers are worked on the guest list, not on this page.
     interviews: interviewSeats([]),
     panel: null,
