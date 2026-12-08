@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import type { NavItem } from '@/lib/content';
+import { openWebsiteSuggestion } from '../WebsiteSuggestionDialog';
 import { useDropdown } from './useDropdown';
 
 const linkClass = (active: boolean) =>
@@ -23,7 +24,18 @@ function groupNav(items: readonly NavItem[]): NavItem[][] {
 }
 
 /** A menu entry that opens a short list of links (disclosure pattern: button + list). */
-function SubMenu({ item, isActive, onNavigate }: { item: NavItem; isActive: (href: string) => boolean; onNavigate: () => void }) {
+function SubMenu({
+  item,
+  isActive,
+  onNavigate,
+  alignRight = false,
+}: {
+  item: NavItem;
+  isActive: (href: string) => boolean;
+  onNavigate: () => void;
+  /** The last tab's list opens leftwards so it stays on screen. */
+  alignRight?: boolean;
+}) {
   const { open, close, wrapProps, buttonProps, panelClass } = useDropdown();
   const children = item.children ?? [];
   const active = children.some((c) => isActive(c.href));
@@ -43,23 +55,40 @@ function SubMenu({ item, isActive, onNavigate }: { item: NavItem; isActive: (hre
       </button>
       <ul
         id={id}
-        className={`border-line bg-surface m-0 list-none flex-col gap-0.5 rounded-2xl p-1.5 pl-4 md:absolute md:top-full md:left-0 md:z-40 md:mt-1 md:min-w-[200px] md:border md:pl-1.5 md:shadow-lg ${panelClass}`}
+        className={`border-line bg-surface m-0 list-none flex-col gap-0.5 rounded-2xl p-1.5 pl-4 md:absolute md:top-full ${alignRight ? 'md:right-0' : 'md:left-0'} md:z-40 md:mt-1 md:w-max md:max-w-[calc(100vw-32px)] md:min-w-[200px] md:border md:pl-1.5 md:shadow-lg ${panelClass}`}
       >
-        {children.map((c) => (
-          <li key={c.href}>
-            <Link
-              href={c.href}
-              aria-current={isActive(c.href) ? 'page' : undefined}
-              onClick={() => {
-                close();
-                onNavigate();
-              }}
-              className={linkClass(isActive(c.href))}
-            >
-              {c.label}
-            </Link>
-          </li>
-        ))}
+        {children.map((c) =>
+          c.opens === 'suggest' ? (
+            <li key={c.href}>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  close();
+                  onNavigate();
+                  openWebsiteSuggestion();
+                }}
+                className={`${linkClass(false)} w-full cursor-pointer border-0 bg-transparent text-left font-[inherit]`}
+              >
+                {c.label}
+              </button>
+            </li>
+          ) : (
+            <li key={c.href}>
+              <Link
+                href={c.href}
+                aria-current={isActive(c.href) ? 'page' : undefined}
+                onClick={() => {
+                  close();
+                  onNavigate();
+                }}
+                className={linkClass(isActive(c.href))}
+              >
+                {c.label}
+              </Link>
+            </li>
+          ),
+        )}
       </ul>
     </div>
   );
@@ -78,7 +107,7 @@ export function NavLinks({ items, actions, stacked = false }: { items: readonly 
 
   const renderItem = (item: NavItem) =>
     item.children?.length ? (
-      <SubMenu key={item.label} item={item} isActive={isActive} onNavigate={() => setOpen(false)} />
+      <SubMenu key={item.label} item={item} isActive={isActive} onNavigate={() => setOpen(false)} alignRight={item === items[items.length - 1]} />
     ) : (
       <Link
         key={item.href}

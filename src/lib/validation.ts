@@ -745,6 +745,25 @@ export function formToObject(fd: FormData): Record<string, string> {
   return out;
 }
 
+/** "Suggest a Website Change" pop-up (owner, 2026-12-08). */
+export const suggestionKinds = [
+  { value: 'problem', label: 'Something isn’t working' },
+  { value: 'change', label: 'Change something' },
+  { value: 'new', label: 'Add something new' },
+] as const;
+
+export const websiteSuggestionSchema = z.object({
+  kind: z.enum(['problem', 'change', 'new'], { error: 'Choose what kind of suggestion this is' }),
+  area: optionalText(200, 'Page or part of the website'),
+  suggestion: text(4000, 'Your suggestion'),
+  pagePath: z
+    .string()
+    .trim()
+    .max(300)
+    .optional()
+    .transform((v) => (v && v.startsWith('/') ? v : undefined)),
+});
+
 /** Shape every server action returns, consumed by useActionState in forms. */
 export type ActionState = {
   status: 'idle' | 'success' | 'error';

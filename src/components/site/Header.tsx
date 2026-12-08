@@ -9,6 +9,7 @@ import { AdminMenu } from './AdminMenu';
 import { NotificationBell } from './NotificationBell';
 import { NavLinks } from './NavLinks';
 import { HeaderShell } from './HeaderShell';
+import { WebsiteSuggestionDialog } from '../WebsiteSuggestionDialog';
 
 export async function Header() {
   const viewer = await getViewer();
@@ -85,6 +86,8 @@ export async function Header() {
         </Link>
         <NavLinks items={approved ? memberNav : publicNav} actions={actions} stacked={approved} />
       </div>
+      {/* "Suggest a Website Change" pop-up (owner, 2026-12-08), opened from the Support menu and the Contact Us page. */}
+      {approved ? <WebsiteSuggestionDialog /> : null}
     </HeaderShell>
   );
 }
