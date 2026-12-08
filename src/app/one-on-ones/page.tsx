@@ -23,6 +23,7 @@ import { confirmOneOnOne, deleteOneOnOne, respondOneOnOneRequest } from '../acti
 import { ReplyToRequest } from './ReplyToRequest';
 import { ReportForm } from './ReportForm';
 import { RequestForm } from './RequestForm';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'One-to-ones' };
 
@@ -261,7 +262,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
           {history.length === 0 ? (
             <EmptyState title="No one-to-ones yet">Report your first one-to-one above and it will show here.</EmptyState>
           ) : (
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="One-to-one history table">
+            <ScrollArea label="One-to-one history table">
               <table className="data-table">
                 <caption className="sr-only">All my one-to-ones, newest first</caption>
                 <thead>
@@ -315,7 +316,7 @@ export default async function OneOnOnesPage({ searchParams }: { searchParams: Pr
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
           )}
         </section>
       </div>

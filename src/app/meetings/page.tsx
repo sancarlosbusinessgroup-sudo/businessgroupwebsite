@@ -19,6 +19,7 @@ import { getPresentationMaterials } from '@/lib/data/presentation-materials';
 import { slotDescriptions, slotShort, slotTitles } from '@/lib/content';
 import { CorrectionForm } from './CorrectionForm';
 import { RsvpSelect } from './RsvpSelect';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Meetings & attendance' };
 
@@ -363,7 +364,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           {history.items.length === 0 ? (
             <EmptyState title="No past meetings yet">Your history starts with your first meeting as a member.</EmptyState>
           ) : (
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="My attendance table">
+            <ScrollArea label="My attendance table">
               <table className="data-table">
                 <caption className="sr-only">Attendance at past meetings</caption>
                 <thead>
@@ -414,7 +415,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
           )}
           <CorrectionForm meetings={history.items.slice(0, 12).map((i) => ({ id: i.meeting.id, label: formatMeetingDate(new Date(i.meeting.starts_at)) }))} />
         </section>

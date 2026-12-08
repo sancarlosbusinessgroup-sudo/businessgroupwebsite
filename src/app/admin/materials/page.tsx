@@ -11,6 +11,7 @@ import { loadMaterials, loadUploadMeetings, type Material } from '@/lib/data/mat
 import { getPresentationMaterials } from '@/lib/data/presentation-materials';
 import { createClient } from '@/lib/supabase/server';
 import { STORAGE_PLAN_BYTES, formatBytes, isCanvaUrl, slideLabel, toSlideKey } from '@/lib/slides';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Presentation Materials' };
 export const dynamic = 'force-dynamic';
@@ -57,8 +58,8 @@ export default async function AdminMaterialsPage() {
                 Upload for a presenter
               </h2>
               <p className="text-ink-muted m-0 mt-1 text-sm">
-                Add a member’s PDF, PowerPoint, image, YouTube video or website to their 5- or 10-minute presentation. It shows as an “Open in a new tab”
-                button on their presentation slide, and members can open it after the meeting. Meetings from the last 30 days and the next 10 weeks.
+                Add a member’s PDF, PowerPoint, image, YouTube video or website to their 5- or 10-minute presentation. It shows as an “Open in a new tab” button
+                on their presentation slide, and members can open it after the meeting. Meetings from the last 30 days and the next 10 weeks.
               </p>
             </div>
             {uploadMeetings.length ? (
@@ -125,7 +126,7 @@ export default async function AdminMaterialsPage() {
             All materials, newest meeting first
           </h2>
           {materials.length ? (
-            <div className="overflow-x-auto" role="region" aria-label="Presentation materials table" tabIndex={0}>
+            <ScrollArea label="Presentation materials table">
               <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-line border-b">
@@ -182,7 +183,7 @@ export default async function AdminMaterialsPage() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
           ) : (
             <EmptyState title="No materials yet">Files, videos and website links added in Customize slides appear here.</EmptyState>
           )}

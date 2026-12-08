@@ -7,6 +7,7 @@ import { EmptyState, Pill } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Change History' };
 
@@ -100,7 +101,7 @@ export default async function AdminHistoryPage({ searchParams }: { searchParams:
         {rows.length === 0 ? (
           <EmptyState title="No changes recorded yet">Admin edits will appear here as they happen.</EmptyState>
         ) : (
-          <div className="card overflow-x-auto p-0">
+          <ScrollArea label="Change history table" className="card overflow-hidden p-0">
             <table className="w-full border-collapse text-[15px]">
               <thead>
                 <tr className="bg-line-soft text-ink-muted text-left text-xs tracking-wide uppercase">
@@ -146,7 +147,7 @@ export default async function AdminHistoryPage({ searchParams }: { searchParams:
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
 
         {/* "Recent emails", renamed and moved here from the Overview (owner, 2026-11-24). */}

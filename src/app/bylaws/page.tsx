@@ -8,6 +8,7 @@ import { groupLeadership } from '@/lib/leadership';
 import { meetingAgenda, site } from '@/lib/content';
 import { getLeadership } from '@/lib/data/public';
 import { bylaws, governanceEffective, procedures, purpose } from '@/lib/governance';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = {
   title: 'Bylaws & Procedures',
@@ -60,7 +61,10 @@ export default async function BylawsPage() {
         }
       />
       <div className="container-site flex flex-wrap items-start gap-10 py-12">
-        <nav aria-label="On this page" className="card flex min-w-0 flex-[1_1_220px] flex-col gap-2 p-5 text-[15px] lg:sticky lg:top-6">
+        <nav
+          aria-label="On this page"
+          className="card flex min-w-0 flex-[1_1_220px] flex-col gap-2 p-5 text-[15px] lg:sticky lg:top-[calc(var(--header-h,0px)+24px)]"
+        >
           <p className="eyebrow m-0">On this page</p>
           <a href="#bylaws">Bylaws</a>
           <a href="#procedures">Procedures</a>
@@ -158,7 +162,7 @@ export default async function BylawsPage() {
             </Block>
             <div id="agenda">
               <Block title="Meeting agenda">
-                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Meeting agenda table">
+                <ScrollArea label="Meeting agenda table">
                   <table className="data-table">
                     <caption className="sr-only">Meeting agenda, Pacific time</caption>
                     <thead>
@@ -176,7 +180,7 @@ export default async function BylawsPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollArea>
               </Block>
             </div>
             <div id="expectations" className="flex flex-col gap-5">

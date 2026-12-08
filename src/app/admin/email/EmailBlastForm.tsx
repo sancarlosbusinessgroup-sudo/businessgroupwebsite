@@ -139,7 +139,8 @@ export function EmailBlastForm(props: {
           Write an email
         </h2>
         <p className="text-ink-muted m-0 text-sm">
-          It goes out from Bay Area Referral Partners, in the same design as every other email from the site, and is signed “Warm regards, Bay Area Referral Partners”. Replies come to you ({props.senderEmail || 'your email'}).
+          It goes out from Bay Area Referral Partners, in the same design as every other email from the site, and is signed “Warm regards, Bay Area Referral
+          Partners”. Replies come to you ({props.senderEmail || 'your email'}).
         </p>
       </div>
 
@@ -165,10 +166,21 @@ export function EmailBlastForm(props: {
                   <label className="label" htmlFor="blast-filter">
                     Find a member
                   </label>
-                  <input id="blast-filter" type="search" className="field" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Name or business" />
+                  <input
+                    id="blast-filter"
+                    type="search"
+                    className="field"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    placeholder="Name or business"
+                  />
                 </div>
                 <div className="flex gap-2 pb-0.5">
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => set('selectedIds', [...new Set([...d.selectedIds, ...shown.map((m) => m.id)])])}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => set('selectedIds', [...new Set([...d.selectedIds, ...shown.map((m) => m.id)])])}
+                  >
                     Tick all shown
                   </button>
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => set('selectedIds', [])}>
@@ -252,8 +264,8 @@ export function EmailBlastForm(props: {
             onChange={(e) => set('body', e.target.value)}
             help={
               <>
-                Leave an empty line between paragraphs. Start a line with <strong>-</strong> and a space for a bullet, or <strong>##</strong> and a space for
-                a small heading. Put <strong>**</strong> on both sides of words to make them <strong>bold</strong>. Web and email addresses become links.
+                Leave an empty line between paragraphs. Start a line with <strong>-</strong> and a space for a bullet, or <strong>##</strong> and a space for a
+                small heading. Put <strong>**</strong> on both sides of words to make them <strong>bold</strong>. Web and email addresses become links.
               </>
             }
             error={errors?.body}
@@ -291,7 +303,12 @@ export function EmailBlastForm(props: {
               </>
             ) : (
               <>
-                <button type="button" className="btn btn-primary" disabled={!d.subject.trim() || !d.body.trim() || total === 0} onClick={() => setConfirming(true)}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!d.subject.trim() || !d.body.trim() || total === 0}
+                  onClick={() => setConfirming(true)}
+                >
                   Send email
                 </button>
                 <button type="submit" formAction={testAction} className="btn btn-outline">
@@ -331,7 +348,7 @@ export function EmailBlastForm(props: {
           )}
         </form>
 
-        <div className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-24 lg:self-start">
+        <div className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--header-h,0px)+24px)] lg:self-start">
           <p className="label m-0">Preview</p>
           <p className="text-ink-muted m-0 text-sm">
             <span className="font-semibold">Subject:</span> {email.subject}

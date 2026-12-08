@@ -115,7 +115,7 @@ export function NavLinks({ items, actions, stacked = false }: { items: readonly 
           <div className="border-line-soft flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-3 md:ml-auto md:border-0 md:pb-0">{actions}</div>
           <nav
             aria-label="Main"
-            className="border-line-soft flex flex-col gap-1 md:w-full md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-y-1 md:border-t md:pt-3"
+            className="site-header-tabs border-line-soft flex flex-col gap-1 md:w-full md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-y-1 md:border-t md:pt-3"
           >
             {tabs}
           </nav>

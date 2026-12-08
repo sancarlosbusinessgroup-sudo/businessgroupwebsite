@@ -10,6 +10,7 @@ import { getNextMeeting } from '@/lib/data/public';
 import { formatMeetingDate, formatMeetingTime, localDateKey, monthGrid } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { eventCategories, memberEventCategories } from '@/lib/validation';
+import { ScrollArea } from '@/components/ScrollArea';
 
 // One calendar page per kind: group meetings (/group-meetings) and member events (/events).
 
@@ -185,7 +186,7 @@ export async function CalendarPage({ kind, sp }: { kind: CalendarKind; sp: Calen
                   ›
                 </Link>
               </div>
-              <div className="overflow-x-auto" role="region" aria-label={`Calendar for ${MONTHS[m]} ${y}`} tabIndex={0}>
+              <ScrollArea label={`Calendar for ${MONTHS[m]} ${y}`}>
                 <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-1.5">
                   <caption className="sr-only">
                     {c.title} in {MONTHS[m]} {y}
@@ -234,7 +235,7 @@ export async function CalendarPage({ kind, sp }: { kind: CalendarKind; sp: Calen
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollArea>
               <div className="text-ink-muted flex flex-wrap gap-4 text-sm">
                 <span className="flex items-center gap-1.5">
                   <span className="bg-teal h-3 w-3 rounded-sm" aria-hidden="true" />

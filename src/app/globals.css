@@ -489,3 +489,81 @@
 [aria-roledescription='slide'] .live-on-dark .live-delta {
   color: #ffffff;
 }
+
+/* Fixed header (owner, 2026-12-08): in-page links land below it. */
+html {
+  scroll-padding-top: var(--header-h, 0px);
+}
+/* On computers the header gets shorter once the page is scrolled down (HeaderShell sets data-compact): smaller logo,
+   name and photo, less padding. Menus keep their full 44px tap height. Unlayered so it wins over the utility classes. */
+@media (min-width: 768px) {
+  .site-header-row,
+  .site-header-home,
+  .site-header-logo,
+  .site-header-name,
+  .site-header-sub,
+  .site-header-tabs,
+  .header-avatar > span {
+    transition:
+      padding 0.2s ease,
+      min-height 0.2s ease,
+      width 0.2s ease,
+      height 0.2s ease,
+      font-size 0.2s ease,
+      row-gap 0.2s ease;
+  }
+  .site-header[data-compact] .site-header-row {
+    padding-block: 4px;
+    row-gap: 2px;
+  }
+  .site-header[data-compact] .site-header-home {
+    min-height: 44px;
+    gap: 10px;
+  }
+  .site-header[data-compact] .site-header-logo {
+    width: 36px;
+    height: 36px;
+  }
+  .site-header[data-compact] .site-header-name {
+    font-size: 19px;
+  }
+  .site-header[data-compact] .site-header-sub {
+    font-size: 13px;
+  }
+  .site-header[data-compact] .site-header-tabs {
+    padding-top: 2px;
+  }
+  .site-header[data-compact] .header-avatar > span {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 11px !important;
+  }
+}
+
+/* "Swipe to see more" hint on wide tables (ScrollArea): the hand nudges sideways. */
+@keyframes swipe-hint {
+  0%,
+  100% {
+    transform: translateX(4px);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+}
+.swipe-hint-hand {
+  animation: swipe-hint 1.4s ease-in-out infinite;
+}
+
+/* Phones: an open menu taller than the screen scrolls inside the header, and stops above the bottom meeting bar
+   (same heights as the bar's spacer in MobileMeetingBar) so no menu link hides behind it. */
+@media (max-width: 767px) {
+  .site-header {
+    max-height: 100dvh;
+  }
+  body:has([data-mobile-meeting-bar='visitor']) .site-header {
+    max-height: calc(100dvh - 72px);
+  }
+  body:has([data-mobile-meeting-bar='member']) .site-header {
+    max-height: calc(100dvh - 136px);
+  }
+}

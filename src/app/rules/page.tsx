@@ -19,7 +19,10 @@ export default async function RulesPage() {
     <>
       <PageHero crumb="Rules" title="Rules" lead={<>The rules every member agrees to, from our Bylaws and Procedures (effective {governanceEffective}).</>} />
       <div className="container-site flex flex-wrap items-start gap-10 py-12">
-        <nav aria-label="On this page" className="card flex min-w-0 flex-[1_1_220px] flex-col gap-2 p-5 text-[15px] lg:sticky lg:top-6">
+        <nav
+          aria-label="On this page"
+          className="card flex min-w-0 flex-[1_1_220px] flex-col gap-2 p-5 text-[15px] lg:sticky lg:top-[calc(var(--header-h,0px)+24px)]"
+        >
           <p className="eyebrow m-0">On this page</p>
           <a href="#attendance">Attendance and absences</a>
           <a href="#tardiness">Arriving late and leaving early</a>

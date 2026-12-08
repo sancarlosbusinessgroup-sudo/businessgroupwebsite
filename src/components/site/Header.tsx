@@ -8,6 +8,7 @@ import { Avatar } from '../ui';
 import { AdminMenu } from './AdminMenu';
 import { NotificationBell } from './NotificationBell';
 import { NavLinks } from './NavLinks';
+import { HeaderShell } from './HeaderShell';
 
 export async function Header() {
   const viewer = await getViewer();
@@ -34,7 +35,9 @@ export async function Header() {
     actions = (
       <>
         <Link href="/dashboard" className="font-display text-heading flex min-h-11 w-full items-center gap-2.5 text-[15px] font-bold no-underline md:w-auto">
-          <Avatar name={name} size={38} photo={mediaUrl('profile-media', profile?.avatar_path)} />
+          <span className="header-avatar flex">
+            <Avatar name={name} size={38} photo={mediaUrl('profile-media', profile?.avatar_path)} />
+          </span>
           {name}
         </Link>
         {profile?.role === 'admin' ? (
@@ -68,20 +71,20 @@ export async function Header() {
   }
 
   return (
-    <header className="border-brand bg-surface font-display text-heading border-b-4">
+    <HeaderShell>
       <a href="#main" className="sr-only-focusable btn btn-primary absolute top-2 left-2 z-50">
         Skip to content
       </a>
-      <div className="container-site flex flex-wrap items-center gap-x-7 gap-y-3 py-3.5">
-        <Link href="/" className="flex min-h-14 flex-none items-center gap-3 leading-none no-underline" aria-label={`${site.name}, home`}>
-          <Image src="/images/barp-logo-mark.png" alt="" width={52} height={52} priority className="h-[52px] w-[52px]" />
+      <div className="site-header-row container-site flex flex-wrap items-center gap-x-7 gap-y-3 py-3.5">
+        <Link href="/" className="site-header-home flex min-h-14 flex-none items-center gap-3 leading-none no-underline" aria-label={`${site.name}, home`}>
+          <Image src="/images/barp-logo-mark.png" alt="" width={52} height={52} priority className="site-header-logo h-[52px] w-[52px]" />
           <span className="flex flex-col gap-1" aria-hidden="true">
-            <span className="text-heading text-[24px] font-extrabold tracking-tight">Bay Area</span>
-            <span className="text-teal-text text-[15px] font-semibold tracking-[0.04em]">Referral Partners</span>
+            <span className="site-header-name text-heading text-[24px] font-extrabold tracking-tight">Bay Area</span>
+            <span className="site-header-sub text-teal-text text-[15px] font-semibold tracking-[0.04em]">Referral Partners</span>
           </span>
         </Link>
         <NavLinks items={approved ? memberNav : publicNav} actions={actions} stacked={approved} />
       </div>
-    </header>
+    </HeaderShell>
   );
 }

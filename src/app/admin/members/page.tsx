@@ -6,6 +6,7 @@ import { EmptyState, Pill } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { AddPastMember } from './AddPastMember';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Members' };
 
@@ -84,7 +85,7 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
         {members.length === 0 ? (
           <EmptyState title="No members match">Try another name, or clear the filters.</EmptyState>
         ) : (
-          <div className="card overflow-x-auto p-0">
+          <ScrollArea label="Members table" className="card overflow-hidden p-0">
             <table className="w-full border-collapse text-[15px]">
               <caption className="sr-only">
                 {members.length} member{members.length === 1 ? '' : 's'}
@@ -139,7 +140,7 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
       </div>
     </div>

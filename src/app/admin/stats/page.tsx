@@ -11,6 +11,7 @@ import { getAdminStats, getLastMeetingDate } from '@/lib/data/member';
 import { PERIODS, describeRange, periodLabel } from '@/lib/periods';
 import { sortStatRows } from '@/lib/stats';
 import { matchesMember, parseStatsSearch, statsQuery, statValue, visibleStatColumns, type StatKey, type StatsSearch } from './params';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Member Stats' };
 
@@ -105,7 +106,7 @@ export default async function AdminStatsPage({ searchParams }: { searchParams: P
           {rows.length === 0 ? (
             <EmptyState title={sp.q ? 'No member matches that search' : 'No approved members yet'} />
           ) : (
-            <div className="overflow-x-auto">
+            <ScrollArea label="Member stats table">
               <table className="data-table">
                 <caption className="sr-only">Member stats, {describeRange(range)}. Column headers sort the table.</caption>
                 <thead>
@@ -153,7 +154,7 @@ export default async function AdminStatsPage({ searchParams }: { searchParams: P
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </ScrollArea>
           )}
           <p className="text-ink-muted m-0 text-sm">
             Column totals add up each member’s count, so a confirmed one-to-one appears twice (once for each member). Referrals received and closed business

@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { answerPanelSlot, cancelPanel, dismissPanelEmail, reopenPanelScheduling, removePanelSlot } from '../../../actions/guests';
 import { ConfirmSlotButton, EmailTimeButton, GuestStepsProvider, type GuestCardData } from '../../GuestSteps';
 import { AddSlotForm } from './AddSlotForm';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Panel interview', robots: { index: false } };
 
@@ -200,7 +201,7 @@ export default async function PanelInterviewPage({ params }: { params: Promise<{
                   : ` (${best.yes} yes${best.maybe ? `, ${best.maybe} if needed` : ''}${best.waiting ? `, ${best.waiting} still to answer` : ''})`}
               </p>
             ) : null}
-            <div className="overflow-x-auto">
+            <ScrollArea label="Proposed times table">
               <table className="data-table">
                 <caption className="sr-only">Proposed times and each panelist’s answer</caption>
                 <thead>
@@ -287,7 +288,7 @@ export default async function PanelInterviewPage({ params }: { params: Promise<{
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             {!scheduled ? <AddSlotForm interviewId={iv.id} /> : null}
           </section>
 

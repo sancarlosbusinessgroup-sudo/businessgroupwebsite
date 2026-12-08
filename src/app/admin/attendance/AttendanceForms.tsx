@@ -6,6 +6,7 @@ import { Pill } from '@/components/ui';
 import { idle, type ActionState } from '@/lib/validation';
 import { fetchFromZoom, resolveParticipant, saveAttendance, setVisitorDetails } from '../../actions/attendance';
 import { setGroupMeetingEnd } from '../../actions/group-end';
+import { ScrollArea } from '@/components/ScrollArea';
 
 function Status({ state }: { state: ActionState }) {
   if (state.status === 'success')
@@ -227,7 +228,7 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
   return (
     <form action={action} aria-label="Attendance for this meeting" className="flex flex-col gap-4">
       <input type="hidden" name="meetingId" value={meetingId} />
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Attendance table">
+      <ScrollArea label="Attendance table">
         <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-line border-b">
@@ -322,7 +323,7 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton pendingText="Saving…" className="btn btn-primary">
           Save attendance

@@ -7,6 +7,7 @@ import { resolveCorrection } from '../actions/admin';
 import { NewsletterSyncForm } from './NewsletterSyncForm';
 import { ResendEmailButton } from './ResendEmailButton';
 import { SeatForm } from './SeatForm';
+import { ScrollArea } from '@/components/ScrollArea';
 
 // Sections that used to be on Admin → Overview and now live on other tabs (owner, 2026-11-24):
 //   Attendance correction requests → Attendance; Onboarding and Category seats → Guest Invites & Applications;
@@ -77,7 +78,7 @@ export async function Onboarding() {
       {rows.length === 0 ? (
         <EmptyState title="No one is onboarding yet" />
       ) : (
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Onboarding table">
+        <ScrollArea label="Onboarding table">
           <table className="data-table">
             <caption className="sr-only">Members approved since email was set up, and whether they finished onboarding</caption>
             <thead>
@@ -107,7 +108,7 @@ export async function Onboarding() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </section>
   );
@@ -157,7 +158,7 @@ export async function EmailLogs() {
       {rows.length === 0 ? (
         <EmptyState title="No emails sent yet" />
       ) : (
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Email logs table">
+        <ScrollArea label="Email logs table">
           <table className="data-table">
             <caption className="sr-only">The last 25 emails the site sent</caption>
             <thead>
@@ -187,7 +188,7 @@ export async function EmailLogs() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </section>
   );
@@ -210,7 +211,7 @@ export async function DirectoryDownloads() {
       {data.length === 0 ? (
         <EmptyState title="No downloads yet" />
       ) : (
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Directory downloads table">
+        <ScrollArea label="Directory downloads table">
           <table className="data-table">
             <caption className="sr-only">Latest member directory downloads</caption>
             <thead>
@@ -235,7 +236,7 @@ export async function DirectoryDownloads() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </section>
   );

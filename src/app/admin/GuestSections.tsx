@@ -33,6 +33,7 @@ import {
 import { AddGuestForm } from './AddGuestForm';
 import { OpenApplicationOnHash } from './OpenApplicationOnHash';
 import { CopySignInLink } from './CopySignInLink';
+import { ScrollArea } from '@/components/ScrollArea';
 
 /** The admin pages that show these sections; Approve/Decline errors come back to the page the admin was on. */
 export type GuestSectionsPage = '/admin' | '/admin/guests';
@@ -316,12 +317,15 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
         {list.length === 0 ? (
           <EmptyState title="No guest requests yet" />
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollArea label="Guest invite requests table">
             <table className="data-table">
               <caption className="sr-only">Guest invite requests, one column per step</caption>
               <thead>
                 <tr>
-                  <th scope="col">Guest</th>
+                  {/* The guest column stays in place while the steps scroll sideways (owner, 2026-12-08). */}
+                  <th scope="col" data-sticky-col className="bg-surface md:sticky md:left-0 md:z-[1] md:shadow-[6px_0_6px_-6px_rgba(0,0,0,0.25)]">
+                    Guest
+                  </th>
                   {GUEST_STEPS.map((s) => (
                     <th key={s} scope="col">
                       {guestStepLabels[s]}
@@ -332,7 +336,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
               <tbody>
                 {list.map((g) => (
                   <tr key={g.id}>
-                    <td className="min-w-[230px] align-top">
+                    <td className="bg-surface min-w-[230px] align-top md:sticky md:left-0 md:z-[1] md:shadow-[6px_0_6px_-6px_rgba(0,0,0,0.25)]">
                       <div className="flex flex-col gap-1.5">
                         <strong className="text-heading">{g.name}</strong>
                         {g.business ? <span className="text-ink-muted text-sm">{g.business}</span> : null}
@@ -404,7 +408,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
         {archived.length ? (
           <details className="border-line rounded-xl border p-3">

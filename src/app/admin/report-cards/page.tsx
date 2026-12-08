@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/auth';
 import { loadReportCards } from '@/lib/data/report-cards';
 import { attendancePct, goalsSummary, quarterOf, quarterOptions, quarterRange, reportCardLines } from '@/lib/report-card';
 import { GoalsForm } from './GoalsForm';
+import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Report Cards' };
 
@@ -86,7 +87,7 @@ export default async function ReportCardsPage({ searchParams }: { searchParams: 
                       </summary>
                       <div className="flex flex-col gap-3 px-4 pb-4">
                         {m.business ? <p className="text-ink-muted m-0 text-sm">{m.business}</p> : null}
-                        <div className="overflow-x-auto">
+                        <ScrollArea label={`Report card for ${m.name}`}>
                           <table className="data-table">
                             <caption className="sr-only">
                               Report card for {m.name}, {range.label}
@@ -110,7 +111,7 @@ export default async function ReportCardsPage({ searchParams }: { searchParams: 
                               ))}
                             </tbody>
                           </table>
-                        </div>
+                        </ScrollArea>
                         <a className="btn btn-outline btn-sm self-start" href={`/api/admin/report-cards?q=${range.key}&m=${m.id}`} download>
                           Download {m.name}’s card (PDF)
                         </a>

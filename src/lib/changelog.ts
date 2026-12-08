@@ -38,6 +38,19 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-08',
+    kind: 'changed',
+    title: 'Wide tables have big ◀ ▶ buttons to scroll sideways, and a “Swipe to see more” hint on phones',
+    details:
+      'On every wide table (Guest Invites & Applications, Attendance, Member Stats and others). The buttons stay beside the table while you scroll the page, and each shows only when there is more to see that way. On Guest Invites the guest’s name column stays in place while the steps scroll.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
+    title: 'The menu at the top stays on screen while you scroll, and gets slimmer on computers',
+    details: 'On phones and computers. On a computer, scrolling down makes the logo, your photo and the spacing smaller; every menu stays visible.',
+  },
+  {
+    date: '2026-12-08',
     kind: 'new',
     title: '“Group meeting ended” button on the meeting slides, so people who stay to the end aren’t marked “Left early”',
     details:
