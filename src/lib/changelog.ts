@@ -37,7 +37,14 @@ export const changeKindLabels: Record<ChangeKind, string> = {
 export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
-    date: '2026-12-08',
+    date: '2026-12-07',
+    kind: 'new',
+    title: 'Member Recap: leave out visitors who didn’t come, and add your own message with forms to download',
+    details:
+      'On Admin → Member Recap, untick a visitor who asked to come but didn’t: they leave the recap and don’t get it. A message of your own (with an optional heading) can go at the bottom, styled like the rest of the email, with Download links to forms and documents uploaded on the same page. The links work for visitors too.',
+  },
+  {
+    date: '2026-12-07',
     kind: 'new',
     title: 'Changelog page for Super Admins',
     details: 'Admin → Changelog lists every change to the website and the date it was made. Only Super Admins can see it.',
