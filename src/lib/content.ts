@@ -26,7 +26,9 @@ export const publicNav = [
 ] as const;
 
 /** `keepWith`: menu entries with the same value stay side by side when the menu wraps to a second row. */
-export type NavItem = { href: string; label: string; keepWith?: string; children?: readonly { href: string; label: string }[] };
+/** `opens`: the entry opens a pop-up instead of a page ('suggest' = Suggest a Website Change, owner 2026-12-08). */
+export type NavChild = { href: string; label: string; opens?: 'suggest' };
+export type NavItem = { href: string; label: string; keepWith?: string; children?: readonly NavChild[] };
 
 export const memberNav: readonly NavItem[] = [
   // Owner 2026-10-30: Home first, same page as the logo.
@@ -71,6 +73,8 @@ export const memberNav: readonly NavItem[] = [
       // Owner 2026-11-24: the rules from the Bylaws and Procedures.
       { href: '/rules', label: 'Rules' },
       { href: '/support', label: 'Contact Us' },
+      // Owner, 2026-12-08: a pop-up for ideas and problems with the website, open from any page.
+      { href: '/support#suggest', label: 'Suggest a Website Change', opens: 'suggest' },
     ],
   },
 ] as const;

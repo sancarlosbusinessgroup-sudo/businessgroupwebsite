@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'new',
+    title: 'Suggest a Website Change: a pop-up for ideas and problems with the website',
+    details:
+      'Support → Suggest a Website Change opens it on any page; there is also a button on Contact Us. Members choose the kind (something isn’t working, change something, add something new), the page (filled in for them) and what they’d like. The website team checks new suggestions every day. No email is sent.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
     title: '“Group meeting ended” button on the meeting slides, so people who stay to the end aren’t marked “Left early”',
     details:
       'On the slides’ bottom bar, for everyone; it works only while the meeting is on. Left early is then judged against that time instead of when Zoom closed (Zoom often stays open for the management meeting). Admins can also type the time on Admin → Attendance.',

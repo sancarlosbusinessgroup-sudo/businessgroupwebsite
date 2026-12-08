@@ -1833,6 +1833,52 @@ export type Database = {
           { foreignKeyName: 'rsvps_profile_id_fkey'; columns: ['profile_id']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] },
         ];
       };
+      website_suggestions: {
+        Row: {
+          id: string;
+          kind: string;
+          area: string | null;
+          suggestion: string;
+          page_path: string | null;
+          submitted_by: string | null;
+          submitter_name: string;
+          status: string;
+          checked_at: string | null;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          kind?: string;
+          area?: string | null;
+          suggestion: string;
+          page_path?: string | null;
+          submitted_by?: string | null;
+          submitter_name: string;
+          status?: string;
+          checked_at?: string | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          kind?: string;
+          area?: string | null;
+          suggestion?: string;
+          page_path?: string | null;
+          status?: string;
+          checked_at?: string | null;
+          notes?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'website_suggestions_submitted_by_fkey';
+            columns: ['submitted_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       zoom_live_events: {
         Row: {
           id: string;

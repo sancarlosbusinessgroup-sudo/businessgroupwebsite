@@ -5,6 +5,7 @@ import { PageHero } from '@/components/ui';
 import { site, supportFaq, supportIntro, supportTeam, supportTopics } from '@/lib/content';
 import { tidioConfigFromEnv } from '@/lib/chat';
 import { requireMember } from '@/lib/auth';
+import { SuggestWebsiteChangeButton } from '@/components/WebsiteSuggestionDialog';
 import { SupportChatButton } from './SupportChatButton';
 
 const bands = ['bg-teal-tint', 'bg-green-tint', 'bg-amber-tint'];
@@ -36,6 +37,17 @@ export default async function SupportPage() {
           ) : null}
           <div>
             <SupportChatButton chatEnabled={chatEnabled} />
+          </div>
+        </div>
+        {/* Owner, 2026-12-08: the same pop-up as Support → Suggest a Website Change. */}
+        <div id="suggest" className="card flex min-w-0 flex-[1_1_320px] scroll-mt-24 flex-col gap-3 p-6">
+          <h2 className="font-display m-0 text-xl font-extrabold">Have an idea for the website?</h2>
+          <p className="text-ink-soft m-0 text-[15px]">
+            Something you&apos;d like changed or added, or something that isn&apos;t working? Send it to the website team. They check new suggestions every day.
+          </p>
+          <p className="text-ink-muted m-0 text-sm">You can also open this from any page: Support → Suggest a Website Change.</p>
+          <div>
+            <SuggestWebsiteChangeButton />
           </div>
         </div>
       </PageHero>
