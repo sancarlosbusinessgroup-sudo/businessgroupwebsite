@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anon, as, ids, withClient } from './helpers';
 
-// Migration 20261208000001_guest_vetting.sql (owner, 2026-12-08): Background Check items, the Final Vote by the
+// Migration 20261208000003_guest_vetting.sql (owner, 2026-12-08): Background Check items, the Final Vote by the
 // Management list, archive, interview comments, the guest-updates flag and the Late correction.
 
 type Q = (sql: string, p?: unknown[]) => Promise<Record<string, unknown>[]>;

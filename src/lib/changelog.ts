@@ -37,6 +37,81 @@ export const changeKindLabels: Record<ChangeKind, string> = {
 export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Guest steps: new Background Check between Application Form and Interviews',
+    details:
+      'A checklist pop-up (website, LinkedIn, Google and Yelp reviews, Better Business Bureau, business registration, licenses and insurance, time in business) with a “Look it up” link for each. Each tick shows who checked and when, with notes and a findings box. Only an approved Background Check moves a guest on to the Interviews. Guests already in Interviews with no interview done move back to the Background Check.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
+    title: 'Guest steps: interviews in a pop-up; two approved interviews move a guest on',
+    details:
+      'The Interviews column has a button that opens the three interviewers, with comments for each interview. Two interviews done and approved take the guest to the Final Vote; otherwise they stay. Forward no longer skips a step.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
+    title: 'Final Vote: everyone on the Management list votes; the majority decides',
+    details:
+      'Each person votes Approve or Disapprove for themselves and can change their vote until it is decided. The vote is decided as soon as one side has more than half.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Guest steps: Archive and Bring back',
+    details: 'Past guests can be put away from the list; they are listed under Archived guests.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Online applications are emailed to the Membership Committee as a PDF',
+    details: 'Every question and answer, with the date and time the application was sent.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Management: “Gets the guest update emails” checkbox',
+    details: 'People outside the Membership Committee can get the guest update emails too.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'New members: email to all members, a welcome slide, and a reminder for the Team Leader',
+    details:
+      'After the approval email, admins can email all members to welcome the new member. The next meeting’s slides welcome them with their photo and contact details, and the Team Leader gets a reminder the day before.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Interview Guidelines page',
+    details: 'The group’s vetting criteria on one page for members, linked from the interviews and the emails about them.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Attendance: admins can change a member’s Late status',
+    details: 'A Late column with “From Zoom”, “Late” and “Not late”, like Left early.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
+    title: '“Member Recap” is now “Follow Up Email”',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Meeting days: a pop-up with the Zoom link',
+    details: 'Members see it once per visit on the day of a meeting (not over the slides).',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'new',
+    title: 'Meetings → Past Meeting Slides',
+    details: 'Every past meeting’s slides, with the 5- and 10-minute presenters and their materials.',
+  },
+  {
     date: '2026-12-07',
     kind: 'new',
     title: 'Member Recap: leave out visitors who didn’t come, and add your own message with forms to download',

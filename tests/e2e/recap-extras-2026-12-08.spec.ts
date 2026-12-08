@@ -74,7 +74,7 @@ test('untick a visitor who didn’t come; write a message with a download link; 
     await expect(visitors.getByText('Saved. 1 visitor is left out of the recap.')).toBeVisible();
     await expect(frame.getByText(`Jason NoShow${stamp}`)).toHaveCount(0);
     await expect(frame.getByText(`Leigh Came${stamp}`)).toBeVisible();
-    await expect(page.getByRole('form', { name: 'Send the Member recap' })).not.toContainText(`Jason NoShow${stamp}`);
+    await expect(page.getByRole('form', { name: 'Send the Follow Up Email' })).not.toContainText(`Jason NoShow${stamp}`);
 
     // 2. Upload a form; it downloads from a link on the website, signed in or not.
     const upload = page.getByRole('form', { name: 'Upload a file' });
@@ -106,7 +106,7 @@ test('untick a visitor who didn’t come; write a message with a download link; 
     await expectAccessible(page, ['iframe[title="Recap email preview"]']);
 
     // 4. Send: Leigh gets it with the message; Jason doesn't.
-    const send = page.getByRole('form', { name: 'Send the Member recap' });
+    const send = page.getByRole('form', { name: 'Send the Follow Up Email' });
     await send.getByLabel('Also send to (saved list)').fill('');
     await send.getByRole('button', { name: 'Send recap' }).click();
     await send.getByRole('button', { name: /^Yes, send to \d+ people$/ }).click();
