@@ -3,6 +3,7 @@ import {
   absenceSummary,
   attendanceFlags,
   lateEarly,
+  lateStatus,
   leftEarlyStatus,
   matchParticipant,
   mergeParticipants,
@@ -163,13 +164,25 @@ describe('attendanceFlags', () => {
   const meeting = { starts_at: '2026-12-07T16:15:00Z', ends_at: '2026-12-07T17:45:00Z' };
   it('uses Zoom times, the real end and the admin correction', () => {
     const a = { zoom: true, joined_at: '2026-12-07T16:40:00Z', left_at: '2026-12-07T17:20:00Z', left_early: null };
-    expect(attendanceFlags(meeting, a)).toEqual({ late: true, autoLeftEarly: true, leftEarly: 'yes' });
-    expect(attendanceFlags(meeting, a, '2026-12-07T17:20:30Z')).toEqual({ late: true, autoLeftEarly: false, leftEarly: 'no' });
+    expect(attendanceFlags(meeting, a)).toEqual({ late: true, autoLate: true, autoLeftEarly: true, leftEarly: 'yes' });
+    expect(attendanceFlags(meeting, a, '2026-12-07T17:20:30Z')).toEqual({ late: true, autoLate: true, autoLeftEarly: false, leftEarly: 'no' });
     expect(attendanceFlags(meeting, { ...a, left_early: 'excused' }).leftEarly).toBe('excused');
     expect(attendanceFlags(meeting, { ...a, left_early: 'no' }).leftEarly).toBe('no');
   });
   it('an admin can mark someone left early even without Zoom times', () => {
     expect(attendanceFlags(meeting, { zoom: false, joined_at: null, left_at: null, left_early: 'yes' }).leftEarly).toBe('yes');
-    expect(attendanceFlags(meeting, undefined)).toEqual({ late: false, autoLeftEarly: false, leftEarly: 'no' });
+    expect(attendanceFlags(meeting, undefined)).toEqual({ late: false, autoLate: false, autoLeftEarly: false, leftEarly: 'no' });
+  });
+});
+
+describe('Late correction (owner, 2026-12-08)', () => {
+  const meeting = { starts_at: '2026-12-07T16:15:00Z', ends_at: '2026-12-07T17:45:00Z' };
+  const late = { zoom: true, joined_at: '2026-12-07T16:40:00Z', left_at: '2026-12-07T17:46:00Z' };
+  it('goes by Zoom unless an admin set it', () => {
+    expect(lateStatus(true, null)).toBe(true);
+    expect(lateStatus(false, 'yes')).toBe(true);
+    expect(lateStatus(true, 'no')).toBe(false);
+    expect(attendanceFlags(meeting, late)).toMatchObject({ late: true, autoLate: true });
+    expect(attendanceFlags(meeting, { ...late, late_override: 'no' })).toMatchObject({ late: false, autoLate: true });
   });
 });

@@ -61,7 +61,12 @@ describe('period picker (owner, 2026-11-25)', () => {
     });
   });
   it('reads any past month, including across a year', () => {
-    expect(pickPeriod('2026-07', now)).toMatchObject({ value: '2026-07', label: 'July 2026', range: { from: '2026-07-01', to: '2026-08-01' }, isCurrentMonth: false });
+    expect(pickPeriod('2026-07', now)).toMatchObject({
+      value: '2026-07',
+      label: 'July 2026',
+      range: { from: '2026-07-01', to: '2026-08-01' },
+      isCurrentMonth: false,
+    });
     expect(pickPeriod('2025-12', now).range).toEqual({ from: '2025-12-01', to: '2026-01-01' });
   });
   it('quarter, year and all time', () => {

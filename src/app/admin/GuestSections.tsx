@@ -159,7 +159,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const { data: interviewRows } = guests.length
     ? await supabase
         .from('guest_interviews')
-        .select('guest_id, seat, interviewer_id, done_at, decision')
+        .select('guest_id, seat, interviewer_id, done_at, decision, comment')
         .in(
           'guest_id',
           guests.map((g) => g.id),

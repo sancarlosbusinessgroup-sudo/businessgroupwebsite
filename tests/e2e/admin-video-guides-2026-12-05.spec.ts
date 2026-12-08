@@ -7,7 +7,11 @@ import { STACK, expectAccessible, login, serviceKey, users } from './support';
 async function setOwner(on: boolean) {
   const key = await serviceKey();
   const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-  const res = await fetch(`${STACK}/rest/v1/profiles?first_name=eq.Ada&last_name=eq.Admin`, { method: 'PATCH', headers, body: JSON.stringify({ is_owner: on }) });
+  const res = await fetch(`${STACK}/rest/v1/profiles?first_name=eq.Ada&last_name=eq.Admin`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ is_owner: on }),
+  });
   if (!res.ok) throw new Error(await res.text());
 }
 

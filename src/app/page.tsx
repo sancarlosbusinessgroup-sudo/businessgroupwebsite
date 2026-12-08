@@ -97,7 +97,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               : []),
           ].map((s) => (
             // Label after the value visually (column-reverse keeps dt before dd for screen readers); justify-end = top in reverse
-            <div key={s.l} className={`card flex flex-col-reverse justify-end gap-1.5 p-6${'wide' in s && s.wide ? ' sm:col-span-2 lg:col-span-3' : ''}`}>
+            <div key={s.l} className={`card flex flex-col-reverse justify-end gap-1.5 p-6${'wide' in s && s.wide ? 'sm:col-span-2 lg:col-span-3' : ''}`}>
               <dt className="text-ink-muted">{s.l}</dt>
               <dd className="font-display text-teal-text m-0 text-[34px] leading-tight font-extrabold">{s.v}</dd>
             </div>

@@ -95,20 +95,49 @@ test('Forward through every step: decision pop-ups, the email options, committee
     await expect(row).toContainText('Wedding and event flowers');
     await expect(row).toContainText('As a PDF by email');
 
-    // 4. Start the interviews (no email; the interviewers are chosen in the column).
-    await forward().click();
-    await page.getByRole('dialog', { name: 'Start Fern’s interviews?' }).getByRole('button', { name: 'Move to Interviews' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Moved to Interviews.' })).toBeVisible();
+    // 4. Owner, 2026-12-08: Forward opens the Background Check (every item ticked here in the database first).
+    const adminId = (await rest(`member_contacts?email=eq.${users.admin}&select=profile_id`))[0]!.profile_id as string;
+    for (const item of ['website', 'linkedin', 'google', 'yelp', 'bbb', 'registered', 'licenses', 'years'])
+      await rest('guest_background_checks', 'POST', { guest_id: g!.id, item, checked_by: adminId });
     await page.reload();
-    await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 4 of 6: Interviews');
-
-    // 5. Interviews done → the Final Vote pop-up: Approve + Confirm → the "membership approved" email.
+    await expect(forward()).toHaveText(/^Forward: Background Check →/);
     await forward().click();
-    await page.getByRole('dialog', { name: 'Are Fern’s interviews done?' }).getByRole('button', { name: 'Yes, on to the Final Vote' }).click();
-    const voteDialog = page.getByRole('dialog', { name: 'Final Vote for Fern' });
-    await voteDialog.getByLabel(`Final Vote for ${name}`).selectOption('approve');
-    await voteDialog.getByRole('button', { name: `Confirm the Final Vote for ${name}` }).click();
-    await page.getByRole('dialog', { name: 'Email Fern that their membership is approved?' }).getByRole('button', { name: 'Send email' }).click();
+    const bg = page.getByRole('dialog', { name: `Background Check: ${name}` });
+    await expect(bg).toContainText('Checked 8 of 8');
+    await bg.getByLabel('Approve or Disapprove').selectOption('approve');
+    await bg.getByRole('button', { name: 'Confirm the Background Check decision' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Background Check approved. Next: the Interviews.' })).toBeVisible();
+    const [checked] = await emailsTo(committee, new RegExp(`^Guest update: ${name}, Interviews$`));
+    expect(checked?.textContent).toContain('Background Check: APPROVED.');
+    // Emails about interviews link to the Interview Guidelines.
+    expect(checked?.htmlContent).toContain('/interview-guidelines');
+    await page.reload();
+    await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 5 of 7: Interviews');
+
+    // 5. Two interviews done and approved (written here), then Forward → the Final Vote pop-up. The test admin joins the
+    //    Management list; the other voters' votes are written first, so the admin's vote decides.
+    const [added] = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test voter', sort_order: 99, profile_id: adminId });
+    try {
+      const leaders = await rest('leadership?select=profile_id,profile:profiles(role,status)&profile_id=not.is.null');
+      const voters = [...new Set(leaders.filter((l) => (l.profile as { role: string } | null)?.role === 'admin').map((l) => l.profile_id as string))];
+      const now = new Date().toISOString();
+      for (const [n, id] of voters.slice(0, 2).entries())
+        await rest('guest_interviews', 'POST', { guest_id: g!.id, seat: n + 1, interviewer_id: id, done_at: now, decision: 'approve', decided_at: now });
+      await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { one_on_ones_done_at: now });
+      const others = voters.filter((v) => v !== adminId);
+      const needed = Math.floor(voters.length / 2) + 1;
+      for (const v of others.slice(0, needed - 1)) await rest('guest_final_votes', 'POST', { guest_id: g!.id, voter_id: v, vote: 'approve' });
+      await page.reload();
+      await expect(forward()).toHaveText(/^Forward: Final Vote →/);
+      await forward().click();
+      const voteDialog = page.getByRole('dialog', { name: `Final Vote: ${name}` });
+      await voteDialog.getByLabel('Your vote').selectOption('approve');
+      await voteDialog.getByRole('button', { name: `Confirm my vote for ${name}` }).click();
+      await page.getByRole('dialog', { name: 'Email Fern that their membership is approved?' }).getByRole('button', { name: 'Send email' }).click();
+      await page.getByRole('dialog', { name: 'Email all members to welcome Fern?' }).getByRole('button', { name: 'Not now' }).click();
+    } finally {
+      await rest(`leadership?id=eq.${added!.id}`, 'DELETE');
+    }
     const [approved] = await emailsTo(email, /^Your membership is approved, Fern!/);
     // Their account was made at the vote, so they choose a password first.
     expect(approved?.htmlContent).toContain('/forgot-password');
@@ -119,13 +148,14 @@ test('Forward through every step: decision pop-ups, the email options, committee
     // The paper answers became their member application.
     expect((await rest(`member_applications?profile_id=eq.${pid}&select=product_service`))[0]?.product_service).toBe('Wedding and event flowers');
     const [vote] = await emailsTo(committee, new RegExp(`^Guest update: ${name}, Membership Approved$`));
-    expect(vote?.textContent).toContain('Final Vote: APPROVED.');
+    expect(vote?.textContent).toContain('Final Vote: APPROVED by the majority of Management.');
     await page.reload();
     await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Member');
     await expect(forward()).toHaveCount(0);
   } finally {
     const [c] = await rest(`member_contacts?email=eq.${encodeURIComponent(email)}&select=profile_id`);
-    if (c) await fetch(`${STACK}/auth/v1/admin/users/${c.profile_id as string}`, { method: 'DELETE', headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    if (c)
+      await fetch(`${STACK}/auth/v1/admin/users/${c.profile_id as string}`, { method: 'DELETE', headers: { apikey: key, Authorization: `Bearer ${key}` } });
     await rest(`guest_requests?id=eq.${g?.id}`, 'DELETE');
   }
 });
@@ -137,7 +167,13 @@ test('application form: a reminder every Monday for 30 days, then one note to th
   const [g] = await rest('guest_requests', 'POST', { first_name: 'Monty', last_name: `Monday${stamp}`, email });
   await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { status: 'visited', pipeline_stage: 'send_application' });
   // The form went out on Thursday, March 4, 2027: due Saturday, April 3.
-  await rest('email_log', 'POST', { kind: 'apply_invite', dedupe_key: `${g!.id}:2027-03-04`, recipient: email, status: 'sent', created_at: '2027-03-04T18:00:00Z' });
+  await rest('email_log', 'POST', {
+    kind: 'apply_invite',
+    dedupe_key: `${g!.id}:2027-03-04`,
+    recipient: email,
+    status: 'sent',
+    created_at: '2027-03-04T18:00:00Z',
+  });
   const auth = { authorization: 'Bearer local-cron-secret' };
   try {
     // Tuesday: nothing. Monday: the reminder, once even if the job runs twice.

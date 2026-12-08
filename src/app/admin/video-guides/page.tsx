@@ -49,7 +49,9 @@ export default async function AdminVideoGuidesPage() {
             <h2 id="admin-chapters-h" className="h2">
               Chapter by chapter
             </h2>
-            <p className="text-ink-soft m-0">One short video per admin tab, in the same order as the tabs above. The Gallery chapter is only in its own clip.</p>
+            <p className="text-ink-soft m-0">
+              One short video per admin tab, in the same order as the tabs above. The Gallery chapter is only in its own clip.
+            </p>
           </div>
           <ol className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((c, i) => (

@@ -15,7 +15,10 @@ export function RetryBlastButton({ id, failed }: { id: string; failed: number })
         Try again for the {failed} that failed
       </SubmitButton>
       {state.message ? (
-        <p role={state.status === 'error' ? 'alert' : 'status'} className={`m-0 text-sm font-semibold ${state.status === 'error' ? 'text-red' : 'text-green-ink'}`}>
+        <p
+          role={state.status === 'error' ? 'alert' : 'status'}
+          className={`m-0 text-sm font-semibold ${state.status === 'error' ? 'text-red' : 'text-green-ink'}`}
+        >
           {state.message}
         </p>
       ) : null}

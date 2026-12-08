@@ -36,7 +36,8 @@ describe('presentation topics', () => {
       await actAs(c, ids.member);
       await c.query(`select public.set_speaker_topic($1, 'education', 'Umbrella insurance basics', 'Why it matters')`, [m]);
       await c.query('reset role');
-      const row = (await c.query(`select topic, topic_description, display_name from meeting_speakers where meeting_id = $1 and slot = 'education'`, [m])).rows[0];
+      const row = (await c.query(`select topic, topic_description, display_name from meeting_speakers where meeting_id = $1 and slot = 'education'`, [m]))
+        .rows[0];
       expect(row).toEqual({ topic: 'Umbrella insurance basics', topic_description: 'Why it matters', display_name: 'Morgan Member' });
 
       // Another member cannot change it.

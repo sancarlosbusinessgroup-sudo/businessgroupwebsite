@@ -73,9 +73,10 @@ export default async function AdminChampionPage({ searchParams }: { searchParams
         <HowThisWorks tab="/admin/champion">
           A champion at every meeting: the member with the most points earned since the previous meeting, up to the end of this meeting, so points reported
           during the meeting count. {P.referral} point for each referral given, {P.oneOnOne} for each one-to-one done (once per pair), {P.meeting} for attending
-          the meeting, {P.visitor} for each visitor brought who attended and {P.closed} for each closed business (to the member who gave the referral). From January 2027 also {P27.fiveMinute} for a 5-minute presentation and{' '}
-          {P27.tenMinute} for a 10-minute presentation. To qualify, a member attends the meeting (a substitute counts) once its attendance is taken. Ties go to
-          more closed business, then more referrals. Lifetime points keep adding up and never reset.
+          the meeting, {P.visitor} for each visitor brought who attended and {P.closed} for each closed business (to the member who gave the referral). From
+          January 2027 also {P27.fiveMinute} for a 5-minute presentation and {P27.tenMinute} for a 10-minute presentation. To qualify, a member attends the
+          meeting (a substitute counts) once its attendance is taken. Ties go to more closed business, then more referrals. Lifetime points keep adding up and
+          never reset.
         </HowThisWorks>
 
         <form action="/admin/champion" className="card flex flex-wrap items-end gap-3 p-5" aria-label="Choose a meeting">

@@ -184,7 +184,9 @@ test.describe('meeting slides follow the new agenda', () => {
     expect(errors).toEqual([]);
   });
 
-  test('admins add materials (PDF, website, YouTube) for the 5- and 10-minute presentations; they open in a new tab from the presentation slide (owner, 2026-12-07)', async ({ page }) => {
+  test('admins add materials (PDF, website, YouTube) for the 5- and 10-minute presentations; they open in a new tab from the presentation slide (owner, 2026-12-07)', async ({
+    page,
+  }) => {
     await login(page, users.admin, undefined, '/present/next');
     const deck = page.getByRole('region', { name: 'Meeting slides' });
     await deck.getByRole('link', { name: 'Customize slides' }).click();
@@ -238,7 +240,10 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(deck.getByRole('heading', { name: 'Umbrella insurance deck' })).toHaveCount(0);
 
     await goToSlide(deck, page, '10-Minute Presentation');
-    const video = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: /Client story/ });
+    const video = deck
+      .getByRole('list', { name: 'Presentation materials' })
+      .filter({ visible: true })
+      .getByRole('link', { name: /Client story/ });
     await expect(video).toContainText('YouTube video');
     const res = await page.request.get((await video.getAttribute('href'))!, { maxRedirects: 0 });
     expect(res.headers()['location']).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
@@ -466,9 +471,7 @@ test.describe('membership application', () => {
     ]);
   });
 
-  test('admins add a PowerPoint for a presentation; it opens in Microsoft’s viewer in a new tab (owner, 2026-10-27; 2026-12-07)', async ({
-    page,
-  }) => {
+  test('admins add a PowerPoint for a presentation; it opens in Microsoft’s viewer in a new tab (owner, 2026-10-27; 2026-12-07)', async ({ page }) => {
     // Microsoft's viewer is outside the test stack: record the request instead of loading it.
     const viewer: string[] = [];
     await page.route('https://view.officeapps.live.com/**', (r) => {
@@ -501,7 +504,10 @@ test.describe('membership application', () => {
     try {
       await page.getByRole('link', { name: 'Open the slides' }).click();
       await goToSlide(deck, page, '5-Minute Educational Presentation');
-      const open = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: /Roof care deck/ });
+      const open = deck
+        .getByRole('list', { name: 'Presentation materials' })
+        .filter({ visible: true })
+        .getByRole('link', { name: /Roof care deck/ });
       await expect(open).toContainText('PowerPoint');
       await expect(open).toHaveAttribute('target', '_blank');
       await expect(deck.locator('iframe')).toHaveCount(0);
