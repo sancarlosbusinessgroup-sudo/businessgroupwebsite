@@ -38,6 +38,13 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-08',
+    kind: 'data',
+    title: 'Laura Biche and Bob Padrick get the guest update emails again',
+    details:
+      'Ticked “Gets the guest update emails” for them on the Management list (they stopped getting them when they left the Membership Committee on Dec 7).',
+  },
+  {
+    date: '2026-12-08',
     kind: 'new',
     title: 'Guest steps: new Background Check between Application Form and Interviews',
     details:
