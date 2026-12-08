@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'data',
+    title: 'Dec 7 meeting: nobody is marked “Left early” any more',
+    details:
+      'The group meeting ended around 9:30 while Zoom stayed open for the management meeting, so 16 members were wrongly marked as leaving early. All 16 are now set to “Not left early” on Admin → Attendance.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'data',
     title: 'Laura Biche and Bob Padrick get the guest update emails again',
     details:
       'Ticked “Gets the guest update emails” for them on the Management list (they stopped getting them when they left the Membership Committee on Dec 7).',
