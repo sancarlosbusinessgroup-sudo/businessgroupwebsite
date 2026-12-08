@@ -96,12 +96,7 @@ export function normalizeButtonUrl(url: string | null | undefined, siteUrl: stri
 function preheaderOf(body: string): string {
   const first = body
     .split('\n')
-    .map((l) =>
-      l
-        .replace(/^\s*(#{1,3}|[-*•])\s+/, '')
-        .replace(/\*\*/g, '')
-        .trim(),
-    )
+    .map((l) => l.replace(/^\s*(#{1,3}|[-*•])\s+/, '').replace(/\*\*/g, '').trim())
     .find(Boolean);
   return (first ?? '').slice(0, 140);
 }
@@ -116,7 +111,10 @@ export function blastEmail(o: BlastContent & { siteUrl: string; firstName: strin
       siteUrl: o.siteUrl,
       preheader: preheaderOf(o.body),
       heading,
-      blocks: [...(o.greeting ? [{ p: `Hi ${o.firstName?.trim() || 'there'},` }] : []), ...parseBlastBody(o.body)],
+      blocks: [
+        ...(o.greeting ? [{ p: `Hi ${o.firstName?.trim() || 'there'},` }] : []),
+        ...parseBlastBody(o.body),
+      ],
       cta: button && o.buttonLabel ? { label: o.buttonLabel.trim(), href: button } : undefined,
       // Signed by the group, not the admin who wrote it (owner, 2026-12-05).
       signoff: site.name,

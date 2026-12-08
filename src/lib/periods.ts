@@ -98,7 +98,8 @@ export type PickedPeriod = {
 };
 
 const MONTH = /^(\d{4})-(\d{2})$/;
-const monthName = (y: number, m: number) => new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthName = (y: number, m: number) =>
+  new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** The range of one calendar month ("2026-11"), or null if it isn't a real month. */
 export function monthRange(ym: string): DateRange | null {

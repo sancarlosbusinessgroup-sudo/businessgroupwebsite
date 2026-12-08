@@ -55,8 +55,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               </h2>
               <GroupTotalsTiles totals={totals} label={period.label} />
               <p className="text-ink-muted m-0 mt-2 text-sm">
-                Closed business counts in the month it closed. Members are ranked by how many; dollar amounts show only as the group’s total. One-to-ones count
-                as soon as they’re reported, once for each member.
+                Closed business counts in the month it closed. Members are ranked by how many; dollar amounts show only as the group’s total. One-to-ones count as soon as they’re reported, once for each member.
               </p>
             </section>
             <div className="min-w-0 flex-[3_1_520px]">

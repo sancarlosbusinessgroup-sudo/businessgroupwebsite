@@ -128,10 +128,7 @@ test('a pasted Canva link is stored as Canva’s embed link and opens Canva in a
     const heading = deck.getByRole('heading', { name: '10-Minute Presentation' });
     for (let i = 0; i < 40 && !(await heading.isVisible()); i++) await page.keyboard.press('ArrowRight');
     await expect(heading).toBeVisible();
-    const open = deck
-      .getByRole('list', { name: 'Presentation materials' })
-      .filter({ visible: true })
-      .getByRole('link', { name: new RegExp(title) });
+    const open = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: new RegExp(title) });
     await expect(open).toContainText('Canva presentation');
     await expect(open).toHaveAttribute('href', 'https://www.canva.com/design/DAGtest1234/AbcToken_99/view');
     await expect(open).toHaveAttribute('target', '_blank');
