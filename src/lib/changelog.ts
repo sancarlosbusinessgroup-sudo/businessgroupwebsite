@@ -38,6 +38,13 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-08',
+    kind: 'fixed',
+    title: '“Chat with support” opens the chat again for signed-in members',
+    details:
+      'For at least one member the chat never started and “The chat window didn’t open” appeared instead. The chat now passes only the member’s name and email to the support team (no member number), and clears the old saved chat state in the browser once so it can start fresh.',
+  },
+  {
+    date: '2026-12-08',
     kind: 'changed',
     title: 'Video Guides re-recorded for members and admins, with the latest menus, buttons and pop-ups',
     details:

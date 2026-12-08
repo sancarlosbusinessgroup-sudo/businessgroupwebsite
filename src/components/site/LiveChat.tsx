@@ -2,17 +2,18 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { chatHiddenOn, tidioScriptUrl, type ChatVisitor } from '@/lib/chat';
+import { chatHiddenOn, clearStaleTidioState, tidioScriptUrl, type ChatVisitor } from '@/lib/chat';
 import { PHONE_QUERY, setChatOpen, tidioApi, widgetVisible } from '@/lib/chat-client';
 
 type Props = { publicKey: string; visitor?: ChatVisitor };
-type TidioDoc = Document & { tidioIdentify?: { distinct_id: string; name: string; email?: string } };
+type TidioDoc = Document & { tidioIdentify?: { name: string; email?: string } };
 
 /**
  * Loads the Tidio chat. On computers the bubble sits in the bottom corner of every page except the meeting slides.
  * On phones the widget stays off the page until the visitor opens the chat with the round button on the phone bar
  * (or "Chat with support"), and goes away again when they close it (owner, 2026-10-24).
- * Signed-in members' name and email are filled in so the support team knows who is asking.
+ * Signed-in members' name and email are filled in so the support team knows who is asking (no member id: see
+ * ChatVisitor in lib/chat.ts).
  */
 export function LiveChat({ publicKey, visitor }: Props) {
   const pathname = usePathname();
@@ -27,10 +28,15 @@ export function LiveChat({ publicKey, visitor }: Props) {
     if (hidden) return;
     const src = tidioScriptUrl({ publicKey });
     if (document.querySelector(`script[src="${src}"]`)) return;
+    // A member id saved by an earlier version of the site keeps Tidio from starting: clear it first.
+    try {
+      clearStaleTidioState(window.localStorage, publicKey);
+    } catch {
+      // Storage blocked (privacy settings): Tidio can't have saved anything either.
+    }
     // Tidio reads this when it starts, so it must be set before the script runs.
     if (visitor) {
       (document as TidioDoc).tidioIdentify = {
-        distinct_id: visitor.id,
         name: visitor.name,
         ...(visitor.email ? { email: visitor.email } : {}),
       };

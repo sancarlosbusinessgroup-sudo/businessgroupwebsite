@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatHiddenOn, chatVisitor, tidioConfig, tidioScriptUrl } from './chat';
+import { chatHiddenOn, chatVisitor, tidioConfig, tidioScriptUrl, tidioStateHasMemberId } from './chat';
 
 const KEY = 'tmit8jukbkhwergbpcrj6d7lrpfbghix';
 
@@ -47,9 +47,8 @@ describe('chatHiddenOn', () => {
 });
 
 describe('chatVisitor', () => {
-  it('passes a signed-in member’s id, name and email to the chat', () => {
+  it('passes a signed-in member’s name and email to the chat, never the member id', () => {
     expect(chatVisitor('u-1', { first_name: 'Laura', last_name: 'Biche' }, 'laura@example.com')).toEqual({
-      id: 'u-1',
       name: 'Laura Biche',
       email: 'laura@example.com',
     });
@@ -61,6 +60,20 @@ describe('chatVisitor', () => {
   });
 
   it('passes the name without an email when there is none', () => {
-    expect(chatVisitor('u-2', { first_name: 'Bob', last_name: null }, null)).toEqual({ id: 'u-2', name: 'Bob' });
+    expect(chatVisitor('u-2', { first_name: 'Bob', last_name: null }, null)).toEqual({ name: 'Bob' });
+  });
+});
+
+describe('tidioStateHasMemberId', () => {
+  it('spots a member id saved by the earlier version of the site', () => {
+    expect(tidioStateHasMemberId(JSON.stringify({ visitor: { distinct_id: 'u-1' } }))).toBe(true);
+    expect(tidioStateHasMemberId(JSON.stringify({ tidioIdentifyData: { distinct_id: 'u-1' } }))).toBe(true);
+  });
+
+  it('leaves state without a member id, empty or unreadable state alone', () => {
+    expect(tidioStateHasMemberId(JSON.stringify({ visitor: { distinct_id: null }, tidioIdentifyData: { name: 'A' } }))).toBe(false);
+    expect(tidioStateHasMemberId(null)).toBe(false);
+    expect(tidioStateHasMemberId('not json')).toBe(false);
+    expect(tidioStateHasMemberId('0')).toBe(false);
   });
 });
