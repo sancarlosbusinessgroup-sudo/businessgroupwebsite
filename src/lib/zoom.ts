@@ -164,7 +164,24 @@ export function noSessionMessage(zoomId: string, instances: { start_time: string
     : `Zoom has no past sessions of meeting ${id} at all. Was this meeting held with a different Zoom link, or hosted from another Zoom account?`;
 }
 
-type AttendanceTimes = { zoom?: boolean | null; joined_at: string | null; left_at: string | null; left_early?: string | null };
+type AttendanceTimes = {
+  zoom?: boolean | null;
+  joined_at: string | null;
+  left_at: string | null;
+  left_early?: string | null;
+  /** Owner, 2026-12-08: an admin's "Late" correction (yes / no); null = go by Zoom. */
+  late_override?: string | null;
+};
+
+/** An admin's "Late" choice for one member at one meeting (attendance.late_override); null = go by Zoom. */
+export type LateOverride = 'yes' | 'no' | null;
+
+/** Whether the member was late, after an admin's correction (owner, 2026-12-08). */
+export function lateStatus(auto: boolean, override: LateOverride | string | null | undefined): boolean {
+  if (override === 'yes') return true;
+  if (override === 'no') return false;
+  return auto;
+}
 
 /**
  * Late / left-early for one member at one meeting: from the Zoom times (measured against the real end when known),
@@ -172,5 +189,10 @@ type AttendanceTimes = { zoom?: boolean | null; joined_at: string | null; left_a
  */
 export function attendanceFlags(meeting: { starts_at: string; ends_at: string }, a: AttendanceTimes | null | undefined, endedAt?: string | null) {
   const auto = a?.zoom ? lateEarly(meeting, a.joined_at, a.left_at, endedAt) : { late: false, leftEarly: false };
-  return { late: auto.late, autoLeftEarly: auto.leftEarly, leftEarly: leftEarlyStatus(auto.leftEarly, a?.left_early) };
+  return {
+    late: lateStatus(auto.late, a?.late_override),
+    autoLate: auto.late,
+    autoLeftEarly: auto.leftEarly,
+    leftEarly: leftEarlyStatus(auto.leftEarly, a?.left_early),
+  };
 }

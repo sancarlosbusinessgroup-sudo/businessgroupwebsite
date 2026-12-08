@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { STACK, expectAccessible, login, serviceKey, users } from './support';
 
 // Owner batch 2026-10-30: wording, add-to-calendar menu, boxed stats on Home, BARP Champion points, "How This Works"
-// on every admin tab, the visitor sign-in link, and the Management recap email (Member recap renamed).
+// on every admin tab, the visitor sign-in link, and the Management recap email (Follow Up Email renamed).
 
 const BREVO = 'http://127.0.0.1:54327';
 type Sent = { subject: string; htmlContent: string; textContent: string };
@@ -123,7 +123,7 @@ test('every admin tab: short description under the menu, "Read more" drops down 
   }
   await page.goto('/admin/champion');
   await expect(page.getByText(/1 point for each referral given, 1 for each one-to-one done/).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Member recap' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Follow Up Email' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Management recap' })).toBeVisible();
 });
 

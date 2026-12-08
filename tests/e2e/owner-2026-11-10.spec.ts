@@ -3,7 +3,7 @@ import { STACK, expectAccessible, login, serviceKey, users } from './support';
 
 // Owner 2026-11-10: a visitor who was only in the Zoom report (never filled in the guest form, like Geoff Weakley) gets
 // "Invited by" on Admin → Attendance, and then shows in the Member and Management recaps with that member thanked.
-// The Member recap no longer has the "Claim a spot" button or the "Is your profile pulling its weight?" section.
+// The Follow Up Email no longer has the "Claim a spot" button or the "Is your profile pulling its weight?" section.
 
 const ZOOM = 'http://127.0.0.1:54328';
 const ZOOM_ID = '81234567891';
@@ -102,13 +102,13 @@ test.describe('Zoom-only visitors and who invited them', () => {
     await expect(page.getByRole('form', { name: 'Details for Geoff Weakley' }).getByLabel('Invited by')).toHaveValue(/[0-9a-f-]{36}/);
     await expect(page.getByRole('form', { name: 'Details for Geoff Weakley' }).getByLabel('Phone')).toHaveValue('650-555-0199');
 
-    // Member recap: Geoff is welcomed, Morgan thanked; the two removed parts are gone.
+    // Follow Up Email: Geoff is welcomed, Morgan thanked; the two removed parts are gone.
     await page.goto('/admin/recap');
     await page.getByText('Plain-text version').click();
     const text = page.locator('pre');
     await expect(text).toContainText(/Geoff Weakley\s+Weakley Consulting\s+geoff@weakley\.example\s+650-555-0199/);
     // He is on the list of people the recap goes to.
-    await expect(page.getByRole('form', { name: 'Send the Member recap' })).toContainText('Geoff Weakley');
+    await expect(page.getByRole('form', { name: 'Send the Follow Up Email' })).toContainText('Geoff Weakley');
     await expect(text).toContainText('Thanks to Morgan for inviting our guest!');
     await expect(text).not.toContainText('Claim a spot for future presentations');
     await expect(text).not.toContainText('pulling its weight');

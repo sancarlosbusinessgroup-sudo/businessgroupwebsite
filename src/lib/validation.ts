@@ -435,6 +435,11 @@ export const leadershipSchema = z.object({
     .optional()
     .transform((v) => (v ? Number(v) : 0))
     .refine((v) => Number.isInteger(v) && v >= 0 && v <= 999, 'Use a whole number from 0 to 999'),
+  // Owner, 2026-12-08: also gets the Membership Committee's guest update emails (Laura and Bob).
+  guestUpdates: z
+    .string()
+    .optional()
+    .transform((v) => v === 'on'),
 });
 
 export const seatLimitSchema = z.object({

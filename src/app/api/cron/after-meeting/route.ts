@@ -1,6 +1,6 @@
 // After-meeting job: imports Zoom attendance for meetings that just ended (Phase D), then sends the Management recap and
 // records each meeting's BARP Champion.
-// The Member recap is not sent from here (owner, 2026-11-10): admins send it with the button on Admin → Member recap.
+// The Follow Up Email is not sent from here (owner, 2026-11-10): admins send it with the button on Admin → Follow Up Email.
 // Meeting recap job, called by Vercel Cron (see vercel.json) around noon Pacific with "Authorization: Bearer $CRON_SECRET".
 import { NextResponse } from 'next/server';
 import { finalizeMeetingChampions } from '@/lib/data/champion';

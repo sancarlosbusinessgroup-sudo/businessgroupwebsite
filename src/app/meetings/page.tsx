@@ -43,7 +43,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
       .order('starts_at', { ascending: false }),
     supabase
       .from('attendance')
-      .select('meeting_id, status, checked_in_at, method, zoom, substitute, joined_at, left_at, minutes, left_early')
+      .select('meeting_id, status, checked_in_at, method, zoom, substitute, joined_at, left_at, minutes, left_early, late_override')
       .eq('profile_id', me.id),
     supabase
       .from('meeting_speakers')

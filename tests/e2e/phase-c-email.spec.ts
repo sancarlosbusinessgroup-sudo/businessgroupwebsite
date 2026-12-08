@@ -140,7 +140,9 @@ test.describe('email notifications', () => {
     expect(await emailsTo(users.member2, new RegExp(prospect), 2500)).toHaveLength(0);
   });
 
-  test('one-to-ones: a request emails the invitee, the answer emails the requester; a report sends no email (counts at once since 2026-12-03)', async ({ page }) => {
+  test('one-to-ones: a request emails the invitee, the answer emails the requester; a report sends no email (counts at once since 2026-12-03)', async ({
+    page,
+  }) => {
     const note = `Email test coffee ${Date.now()}`;
     await login(page, users.member2, undefined, '/one-on-ones');
     const form = page.getByRole('form', { name: 'Request a one-to-one' });
@@ -291,12 +293,12 @@ test.describe('email notifications', () => {
     }
   });
 
-  test('Member recap: an admin sends it with the button to members, the visitor and extra addresses, once each; respects the opt-out', async ({
+  test('Follow Up Email: an admin sends it with the button to members, the visitor and extra addresses, once each; respects the opt-out', async ({
     request,
     page,
   }) => {
     expect((await request.get('/api/cron/after-meeting')).status()).toBe(401);
-    // A regular meeting that ended a minute ago, so Admin → Member recap shows it (owner, 2026-11-10: sent by hand only).
+    // A regular meeting that ended a minute ago, so Admin → Follow Up Email shows it (owner, 2026-11-10: sent by hand only).
     const slug = `recap-test-${Date.now()}`;
     const [m] = await rest('meetings', 'POST', {
       slug,
@@ -352,7 +354,7 @@ test.describe('email notifications', () => {
       // An admin checks it and sends it, with one extra address.
       await page.context().clearCookies();
       await login(page, users.admin, undefined, '/admin/recap');
-      const form = page.getByRole('form', { name: 'Send the Member recap' });
+      const form = page.getByRole('form', { name: 'Send the Follow Up Email' });
       await expect(form).toContainText('Vera Visitor');
       await form.getByLabel('Also send to (saved list)').fill(`not-an-email, ${extraEmail}`);
       await form.getByRole('button', { name: 'Send recap' }).click();

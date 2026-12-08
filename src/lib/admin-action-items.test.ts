@@ -41,7 +41,7 @@ describe('Items that Need Immediate Action (owner, 2026-11-24)', () => {
     expect(buildActionItems(quiet)).toEqual([]);
   });
 
-  it('asks for attendance, Zoom names and the Member recap for the last meeting; urgent after 20 hours', () => {
+  it('asks for attendance, Zoom names and the Follow Up Email for the last meeting; urgent after 20 hours', () => {
     const items = buildActionItems({ ...quiet, lastAttendanceTaken: false, lastZoomToReview: 3, lastMemberRecapSent: 0 });
     expect(items.map((i) => i.key)).toEqual(['attendance', 'zoom-review', 'member-recap']);
     expect(items[0]).toMatchObject({ tone: 'red', href: '/admin/attendance?m=m1' });

@@ -8,7 +8,7 @@ import { idle, leadershipSchema } from '@/lib/validation';
 import { addLeader, updateLeader } from '../../actions/admin';
 
 type Member = { id: string; label: string };
-type Leader = { id: string; name: string; role: string; bio: string | null; profile_id: string | null; sort_order: number };
+type Leader = { id: string; name: string; role: string; bio: string | null; profile_id: string | null; sort_order: number; guest_updates: boolean };
 
 function Fields({
   prefix,
@@ -54,6 +54,22 @@ function Fields({
       <div className="md:col-span-2">
         <TextArea id={`${prefix}-bio`} name="bio" label="Short bio" defaultValue={v.bio ?? d?.bio ?? ''} error={errors.bio} maxLength={1000} />
       </div>
+      {/* Owner, 2026-12-08: people outside the Membership Committee who still get its guest update emails. */}
+      <label htmlFor={`${prefix}-gu`} className="flex min-h-9 items-start gap-2.5 py-1.5 md:col-span-2">
+        <input
+          id={`${prefix}-gu`}
+          name="guestUpdates"
+          type="checkbox"
+          defaultChecked={v.guestUpdates ? v.guestUpdates === 'on' : !!d?.guest_updates}
+          className="mt-[3px] h-5 w-5 flex-none accent-[var(--teal)]"
+        />
+        <span>
+          Gets the guest update emails
+          <span className="text-ink-muted block text-sm">
+            Everyone whose role includes “Membership Committee” gets them already. Tick this for anyone else who should (needs a linked member profile).
+          </span>
+        </span>
+      </label>
     </div>
   );
 }

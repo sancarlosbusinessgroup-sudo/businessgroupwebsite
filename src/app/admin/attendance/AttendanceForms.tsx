@@ -165,7 +165,12 @@ export type AttendanceRow = {
   name: string;
   choice: 'present' | 'substitute' | 'excused' | 'absent';
   zoom: string | null;
+  /** After the admin's correction (owner, 2026-12-08). */
   late: boolean;
+  /** What Zoom says about Late, before any correction. */
+  autoLate: boolean;
+  /** The admin's Late correction, or null (go by Zoom). */
+  lateOverride: 'yes' | 'no' | null;
   /** After the admin's correction. */
   leftEarly: 'yes' | 'no' | 'excused';
   /** What Zoom says, before any correction. */
@@ -182,7 +187,7 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
     <form action={action} aria-label="Attendance for this meeting" className="flex flex-col gap-4">
       <input type="hidden" name="meetingId" value={meetingId} />
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Attendance table">
-        <table className="w-full min-w-[860px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-line border-b">
               <th scope="col" className="py-2 pr-3">
@@ -196,6 +201,9 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
               </th>
               <th scope="col" className="py-2 pr-3">
                 Attendance
+              </th>
+              <th scope="col" className="py-2 pr-3">
+                Late
               </th>
               <th scope="col" className="py-2">
                 Left early
@@ -238,6 +246,23 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
                     <option value="substitute">Sent a substitute</option>
                     <option value="excused">Excused (told a leader)</option>
                     <option value="absent">Absent</option>
+                  </select>
+                </td>
+                <td className="py-2 pr-3">
+                  <label className="sr-only" htmlFor={`l-${r.id}`}>
+                    Late: {r.name}
+                  </label>
+                  {/* Owner 2026-12-08: Management can change a member's Late status. */}
+                  <select
+                    key={r.lateOverride ?? 'auto'}
+                    id={`l-${r.id}`}
+                    name={`l_${r.id}`}
+                    defaultValue={r.lateOverride ?? 'auto'}
+                    className="field min-h-11 py-1"
+                  >
+                    <option value="auto">{r.autoLate ? 'From Zoom: late' : 'From Zoom: on time'}</option>
+                    <option value="yes">Late</option>
+                    <option value="no">Not late</option>
                   </select>
                 </td>
                 <td className="py-2">

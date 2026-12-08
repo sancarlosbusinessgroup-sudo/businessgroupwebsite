@@ -487,6 +487,66 @@ export function buildSlides(d: DeckData): DeckSlide[] {
       suffix,
     );
 
+  // Welcome our new members (owner, 2026-12-08): name, photo, email, phone and business, two per slide.
+  let welcomed = false;
+  const addWelcome = (at?: number) => {
+    welcomed = true;
+    const groups = chunk(d.newMembers, 2);
+    const made: Spec[] = groups.map((group, i) => ({
+      id: `new-members${groups.length > 1 ? `-${i + 1}` : ''}`,
+      label: `Welcome our new member${d.newMembers.length === 1 ? '' : 's'}${groups.length > 1 ? ` (${i + 1} of ${groups.length})` : ''}`,
+      render: (ctx) => (
+        <Page ctx={ctx} title={`Please welcome our new member${d.newMembers.length === 1 ? '' : 's'}!`}>
+          <ul className={`m-0 grid list-none gap-[2cqw] p-0 ${group.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`} data-testid="new-members-slide">
+            {group.map((m) => (
+              <li key={m.id} className={`${card()} flex items-start gap-[2cqw] p-[2cqw]`}>
+                <span className="rounded-[1.2cqw] shadow-[0_0.4cqw_1.2cqw_rgba(18,52,110,0.25)]">
+                  <Face name={m.name} path={m.photo} size={group.length > 1 ? 12 : 17} square />
+                </span>
+                <span className="flex min-w-0 flex-col gap-[0.5cqw] leading-tight">
+                  <span className="font-display text-[2.8cqw] font-extrabold" style={{ color: NAVY }}>
+                    {m.name}
+                  </span>
+                  <span className="text-[2cqw] font-bold" style={{ color: BLUE }}>
+                    {m.business}
+                  </span>
+                  {m.category ? (
+                    <span className="text-[1.6cqw] italic" style={{ color: MUTED }}>
+                      {m.category}
+                    </span>
+                  ) : null}
+                  {m.email ? (
+                    <span className="text-[1.6cqw] break-all" style={{ color: INK }}>
+                      {m.email}
+                    </span>
+                  ) : null}
+                  {m.phone ? (
+                    <span className="text-[1.6cqw]" style={{ color: INK }}>
+                      {m.phone}
+                    </span>
+                  ) : null}
+                  {m.website ? (
+                    <span className="text-[1.5cqw] break-all" style={{ color: INK }}>
+                      {m.website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+                    </span>
+                  ) : null}
+                  {m.about ? (
+                    <span className="mt-[0.4cqw] line-clamp-4 text-[1.5cqw]" style={{ color: MUTED }}>
+                      {m.about}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Page>
+      ),
+    }));
+    if (at === undefined) specs.push(...made);
+    else specs.splice(at, 0, ...made);
+  };
+  if (!d.newMembers.length) welcomed = true;
+
   for (const key of d.slides) {
     switch (key) {
       case 'welcome':
@@ -1245,7 +1305,10 @@ export function buildSlides(d: DeckData): DeckSlide[] {
         break;
     }
     addMedia(key);
+    // Owner, 2026-12-08: new members are welcomed right after the Management Team (or after "Let's begin").
+    if (!welcomed && (key === 'leadership' || (key === 'call_to_order' && !shown.has('leadership')))) addWelcome();
   }
+  if (!welcomed && d.newMembers.length) addWelcome(Math.min(1, specs.length));
   // Added slides placed after a slide that is hidden for this meeting go at the end, so none are lost.
   for (const anchor of new Set(d.media.map((m) => m.afterSlide))) {
     if (shown.has(anchor)) continue;

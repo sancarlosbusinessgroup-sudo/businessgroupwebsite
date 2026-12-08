@@ -126,7 +126,7 @@ const visitorSchema = z.object({
 
 /**
  * Owner 2026-11-10: a visitor who was only in the Zoom report (never filled in the guest form) gets the member who
- * invited them, and optionally their company, email and phone, so the recaps list them properly and the Member recap
+ * invited them, and optionally their company, email and phone, so the recaps list them properly and the Follow Up Email
  * can be sent to them. Blank clears a field.
  */
 export async function setVisitorDetails(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -157,6 +157,7 @@ async function countPresent(meetingId: string) {
 
 const CHOICES = ['present', 'substitute', 'excused', 'absent'] as const;
 const EARLY = ['auto', 'yes', 'no', 'excused'] as const;
+const LATE = ['auto', 'yes', 'no'] as const;
 type Early = 'yes' | 'no' | 'excused' | null;
 
 /**
@@ -168,7 +169,10 @@ export async function saveAttendance(_prev: ActionState, formData: FormData): Pr
   const meetingId = z.uuid().safeParse(formData.get('meetingId'));
   if (!meetingId.success) return { status: 'error', message: GENERIC };
   const supabase = await createClient();
-  const { data: existing } = await supabase.from('attendance').select('profile_id, status, substitute, left_early').eq('meeting_id', meetingId.data);
+  const { data: existing } = await supabase
+    .from('attendance')
+    .select('profile_id, status, substitute, left_early, late_override')
+    .eq('meeting_id', meetingId.data);
   const had = new Map((existing ?? []).map((r) => [r.profile_id, r]));
   const early = new Map<string, Early>();
   for (const [k, v] of formData.entries()) {
@@ -176,7 +180,21 @@ export async function saveAttendance(_prev: ActionState, formData: FormData): Pr
     if (!m || typeof v !== 'string' || !(EARLY as readonly string[]).includes(v)) continue;
     early.set(m[1]!, v === 'auto' ? null : (v as Early));
   }
-  const rows: { meeting_id: string; profile_id: string; status: 'present' | 'excused' | 'absent'; substitute: boolean; left_early: Early }[] = [];
+  // Owner, 2026-12-08: the Late correction, like Left early.
+  const late = new Map<string, 'yes' | 'no' | null>();
+  for (const [k, v] of formData.entries()) {
+    const m = k.match(/^l_([0-9a-f-]{36})$/);
+    if (!m || typeof v !== 'string' || !(LATE as readonly string[]).includes(v)) continue;
+    late.set(m[1]!, v === 'auto' ? null : (v as 'yes' | 'no'));
+  }
+  const rows: {
+    meeting_id: string;
+    profile_id: string;
+    status: 'present' | 'excused' | 'absent';
+    substitute: boolean;
+    left_early: Early;
+    late_override: 'yes' | 'no' | null;
+  }[] = [];
   for (const [k, v] of formData.entries()) {
     const m = k.match(/^s_([0-9a-f-]{36})$/);
     if (!m || typeof v !== 'string' || !(CHOICES as readonly string[]).includes(v)) continue;
@@ -186,10 +204,12 @@ export async function saveAttendance(_prev: ActionState, formData: FormData): Pr
     const status = choice === 'substitute' ? 'present' : choice;
     const substitute = choice === 'substitute';
     const leftEarly = early.has(profileId) ? early.get(profileId)! : (prev?.left_early ?? null);
+    const prevLate = prev?.late_override === 'yes' || prev?.late_override === 'no' ? prev.late_override : null;
+    const lateOverride = late.has(profileId) ? late.get(profileId)! : prevLate;
     // No row and absent: nothing to store (no row already means absent).
     if (!prev && choice === 'absent') continue;
-    if (prev && prev.status === status && prev.substitute === substitute && (prev.left_early ?? null) === leftEarly) continue;
-    rows.push({ meeting_id: meetingId.data, profile_id: profileId, status, substitute, left_early: leftEarly });
+    if (prev && prev.status === status && prev.substitute === substitute && (prev.left_early ?? null) === leftEarly && prevLate === lateOverride) continue;
+    rows.push({ meeting_id: meetingId.data, profile_id: profileId, status, substitute, left_early: leftEarly, late_override: lateOverride });
   }
   if (rows.length) {
     const { error } = await supabase.from('attendance').upsert(

@@ -4,13 +4,14 @@ import { FilingNoticeHost } from '@/components/FilingNoticeDialog';
 import { Footer } from '@/components/site/Footer';
 import { Header } from '@/components/site/Header';
 import { LiveChat } from '@/components/site/LiveChat';
+import { MeetingDayZoomPopup } from '@/components/MeetingDayZoomPopup';
 import { MobileMeetingBar } from '@/components/site/MobileMeetingBar';
 import { ServiceWorker } from '@/components/site/ServiceWorker';
 import { getViewer } from '@/lib/auth';
 import { chatVisitor, tidioConfigFromEnv } from '@/lib/chat';
 import { site } from '@/lib/content';
 import { getNextMeeting } from '@/lib/data/public';
-import { formatMeetingDate, formatMeetingTime } from '@/lib/dates';
+import { formatMeetingDate, formatMeetingTime, localDateKey, nowMs } from '@/lib/dates';
 import { env } from '@/lib/env';
 import { jakarta, sourceSans } from './fonts';
 import './globals.css';
@@ -34,6 +35,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const [viewer, next] = await Promise.all([getViewer(), getNextMeeting().catch(() => null)]);
   const approved = viewer?.profile?.status === 'approved';
   const nextStart = next ? new Date(next.starts_at) : null;
+  // Owner, 2026-12-08: on a meeting day, members get a pop-up with the Zoom link when they come to the site.
+  const now = nowMs();
+  const meetingToday = approved && next && nextStart && next.is_online && localDateKey(nextStart) === localDateKey(new Date(now)) ? next : null;
   return (
     <html lang="en" className={`${jakarta.variable} ${sourceSans.variable}`}>
       <body>
@@ -43,6 +47,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Footer />
         {/* Pop-up after filing activity: counts now or waits for confirmation (owner, 2026-11-26). */}
         {approved ? <FilingNoticeHost /> : null}
+        {meetingToday && nextStart ? (
+          <MeetingDayZoomPopup
+            meetingId={meetingToday.id}
+            title={meetingToday.title}
+            when={`Today, ${formatMeetingTime(nextStart)}–${formatMeetingTime(new Date(meetingToday.ends_at))} PT`}
+            live={now >= nextStart.getTime() - 30 * 60_000}
+          />
+        ) : null}
         {next || chat ? (
           <MobileMeetingBar
             meetingId={next?.id ?? null}

@@ -62,7 +62,10 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
         .select('id, name, email, minutes, resolution, invited_by, visitor_business, visitor_email, visitor_phone')
         .eq('meeting_id', meeting.id)
         .order('name'),
-      supabase.from('attendance').select('profile_id, status, substitute, zoom, joined_at, left_at, minutes, left_early').eq('meeting_id', meeting.id),
+      supabase
+        .from('attendance')
+        .select('profile_id, status, substitute, zoom, joined_at, left_at, minutes, left_early, late_override')
+        .eq('meeting_id', meeting.id),
       supabase.from('meeting_links').select('join_url').eq('meeting_id', meeting.id).maybeSingle(),
       loadLiveAttendance(supabase, meeting.id),
     ]);
@@ -84,6 +87,8 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
         choice: !a ? 'absent' : a.substitute ? 'substitute' : a.status,
         zoom: a?.zoom ? `${timeOf(a.joined_at) ?? '?'}–${timeOf(a.left_at) ?? '?'} · ${a.minutes ?? 0} min` : null,
         late: flags.late,
+        autoLate: flags.autoLate,
+        lateOverride: a?.late_override === 'yes' || a?.late_override === 'no' ? a.late_override : null,
         leftEarly: flags.leftEarly,
         autoLeftEarly: flags.autoLeftEarly,
         override: a?.left_early ?? null,
@@ -155,7 +160,7 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
               <>
                 <p className="text-ink-muted m-0 text-sm">
                   These visitors were in the Zoom report but didn’t sign up on the website. Choose the member who invited each one, add their company, email and
-                  phone if you know them, and save. The recaps then list them and thank that member, and the Member recap is sent to the email.
+                  phone if you know them, and save. The recaps then list them and thank that member, and the Follow Up Email is sent to the email.
                 </p>
                 <ul className="m-0 list-none p-0">
                   {zoomVisitors.map((v) => (
@@ -196,8 +201,8 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
             Change anyone’s attendance and save. “Sent a substitute” counts as present; “Excused” still counts as a missed meeting. Late means joining Zoom
             after 8:30 AM; left early means leaving before 9:45 AM, or before the meeting really ended if it finished earlier
             {imp?.ended_at ? ` (this meeting ended at ${formatMeetingTime(new Date(imp.ended_at))})` : ''}. Zoom isn’t always right, so set{' '}
-            <strong>Left early</strong> by hand when needed: “Excused – left early” is for an emergency the member told us about, and doesn’t stop their
-            60-second infomercial at the next meeting.
+            <strong>Late</strong> and <strong>Left early</strong> by hand when needed: “Excused – left early” is for an emergency the member told us about, and
+            doesn’t stop their 60-second infomercial at the next meeting.
           </p>
           <AttendanceTable meetingId={meeting.id} rows={rows} limit={ABSENCE_LIMIT} />
         </section>

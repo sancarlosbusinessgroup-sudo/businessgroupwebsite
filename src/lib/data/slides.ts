@@ -35,7 +35,8 @@ export type DeckData = {
   leadership: { id: string; name: string; role: string; photo: string | null; business: string | null }[];
   media: SlideMedia[];
   openCategories: string[];
-  newMembers: { first_name: string; last_name: string; business_name: string }[];
+  /** Members approved since the last meeting (owner, 2026-12-08: a welcome slide with their photo and contact details). */
+  newMembers: NewMemberCard[];
   visitors: { display_name: string; business_name: string | null; invited_by: string | null }[];
   asks: { first_name: string; last_name: string; business_name: string; weekly_ask: string }[];
   five: SpeakerCard | null;
@@ -67,6 +68,18 @@ const yearLabel = (d: Date) => d.toLocaleDateString('en-US', { year: 'numeric', 
 function fail(what: string, error: { message: string } | null): never {
   throw new Error(`Could not load ${what}${error ? `: ${error.message}` : ''}`);
 }
+
+export type NewMemberCard = {
+  id: string;
+  name: string;
+  business: string;
+  category: string | null;
+  photo: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  about: string | null;
+};
 
 export async function getDeckData(slug: string): Promise<DeckData | null> {
   const meeting = await getMeetingBySlug(slug);
@@ -112,39 +125,54 @@ export async function getDeckData(slug: string): Promise<DeckData | null> {
   const nextSpeakers = ((nextRes.data as MeetingWithSpeakers | null)?.meeting_speakers ?? []) as Speaker[];
   const speakerIds = [...meeting.meeting_speakers, ...nextSpeakers].map((s) => s.profile_id).filter((x): x is string => !!x);
   const meetingMonth = Number(meetingDay.slice(5, 7));
-  const [visitorsRes, newRes, asksRes, avatarsRes, seats, cycleT, monthT, yearT, leadersMonth, leadersYear, groupEvents, memberEvents, leadership, birthdaysRes] =
-    await Promise.all([
-      supabase.rpc('meeting_visitors', { p_meeting: meeting.id }),
-      supabase
-        .from('profiles')
-        .select('first_name, last_name, business_name')
-        .eq('status', 'approved')
-        .gte('approved_at', prevStart)
-        .lte('approved_at', start)
-        .order('first_name'),
-      supabase
-        .from('profiles')
-        .select('first_name, last_name, business_name, weekly_ask')
-        .eq('status', 'approved')
-        .not('weekly_ask', 'is', null)
-        .order('first_name'),
-      speakerIds.length ? supabase.from('profiles').select('id, avatar_path').in('id', speakerIds) : Promise.resolve({ data: [], error: null }),
-      getCategorySeats(),
-      getGroupTotalsWindow(cycleWindow),
-      getGroupTotals(periodRange({ period: 'month' })),
-      getGroupTotals(periodRange({ period: 'year' })),
-      getLeaderboard(periodRange({ period: 'month' })),
-      getLeaderboard(periodRange({ period: 'year' })),
-      getUpcomingMeetings(12),
-      getUpcomingMemberEvents(12),
-      getLeadership(),
-      supabase
-        .from('profiles')
-        .select('id, first_name, last_name, avatar_path, birthday_day')
-        .eq('status', 'approved')
-        .eq('birthday_month', meetingMonth)
-        .order('birthday_day'),
-    ]);
+  const [
+    visitorsRes,
+    newRes,
+    asksRes,
+    avatarsRes,
+    seats,
+    cycleT,
+    monthT,
+    yearT,
+    leadersMonth,
+    leadersYear,
+    groupEvents,
+    memberEvents,
+    leadership,
+    birthdaysRes,
+  ] = await Promise.all([
+    supabase.rpc('meeting_visitors', { p_meeting: meeting.id }),
+    supabase
+      .from('profiles')
+      .select('id, first_name, last_name, business_name, avatar_path, website, about, categories(name), member_contacts(email, phone)')
+      .eq('status', 'approved')
+      .eq('is_past_member', false)
+      .gte('approved_at', prevStart)
+      .lte('approved_at', start)
+      .order('first_name'),
+    supabase
+      .from('profiles')
+      .select('first_name, last_name, business_name, weekly_ask')
+      .eq('status', 'approved')
+      .not('weekly_ask', 'is', null)
+      .order('first_name'),
+    speakerIds.length ? supabase.from('profiles').select('id, avatar_path').in('id', speakerIds) : Promise.resolve({ data: [], error: null }),
+    getCategorySeats(),
+    getGroupTotalsWindow(cycleWindow),
+    getGroupTotals(periodRange({ period: 'month' })),
+    getGroupTotals(periodRange({ period: 'year' })),
+    getLeaderboard(periodRange({ period: 'month' })),
+    getLeaderboard(periodRange({ period: 'year' })),
+    getUpcomingMeetings(12),
+    getUpcomingMemberEvents(12),
+    getLeadership(),
+    supabase
+      .from('profiles')
+      .select('id, first_name, last_name, avatar_path, birthday_day')
+      .eq('status', 'approved')
+      .eq('birthday_month', meetingMonth)
+      .order('birthday_day'),
+  ]);
   if (visitorsRes.error || newRes.error || asksRes.error || avatarsRes.error) fail('the slides', visitorsRes.error ?? newRes.error ?? asksRes.error);
 
   const avatar = new Map((avatarsRes.data ?? []).map((a) => [a.id, a.avatar_path]));
@@ -210,7 +238,21 @@ export async function getDeckData(slug: string): Promise<DeckData | null> {
     })),
     media,
     openCategories: seats.filter((c) => c.open && c.name !== 'Other').map((c) => c.name),
-    newMembers: newRes.data,
+    newMembers: (newRes.data ?? []).map((p) => {
+      const c = (Array.isArray(p.member_contacts) ? p.member_contacts[0] : p.member_contacts) as { email: string | null; phone: string | null } | null;
+      const cat = (Array.isArray(p.categories) ? p.categories[0] : p.categories) as { name: string } | null;
+      return {
+        id: p.id,
+        name: `${p.first_name} ${p.last_name}`,
+        business: p.business_name,
+        category: cat?.name ?? null,
+        photo: p.avatar_path,
+        email: c?.email ?? null,
+        phone: c?.phone ?? null,
+        website: p.website,
+        about: p.about,
+      };
+    }),
     visitors: visitorsRes.data ?? [],
     asks: asksRes.data.filter((a): a is typeof a & { weekly_ask: string } => !!a.weekly_ask),
     five: card('education'),

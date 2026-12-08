@@ -55,7 +55,7 @@ export async function loadReportCards(
   const ids = meetings.map((m) => m.id);
   const [attRes, spRes] = await Promise.all([
     ids.length
-      ? db.from('attendance').select('meeting_id, profile_id, status, substitute, zoom, joined_at, left_at, left_early').in('meeting_id', ids)
+      ? db.from('attendance').select('meeting_id, profile_id, status, substitute, zoom, joined_at, left_at, left_early, late_override').in('meeting_id', ids)
       : Promise.resolve({ data: [], error: null }),
     db
       .from('meeting_speakers')

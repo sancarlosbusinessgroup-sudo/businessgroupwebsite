@@ -32,7 +32,7 @@ export async function managementRecapFor(db: Db, m: MgmtMeeting, now: Date): Pro
   const nowIso = now.toISOString();
   const [impRes, attRes, membersRes, guestsRes, zoomRes, pendingRes, waitingRes, nextRes, zoomVisitorsRes] = await Promise.all([
     db.from('attendance_imports').select('source, status, ended_at').eq('meeting_id', m.id).maybeSingle(),
-    db.from('attendance').select('profile_id, status, substitute, zoom, joined_at, left_at, left_early').eq('meeting_id', m.id),
+    db.from('attendance').select('profile_id, status, substitute, zoom, joined_at, left_at, left_early, late_override').eq('meeting_id', m.id),
     db
       .from('profiles')
       .select('id, first_name, last_name, approved_at, member_since, created_at')

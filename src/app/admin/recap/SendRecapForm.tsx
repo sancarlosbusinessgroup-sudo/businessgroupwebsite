@@ -6,7 +6,7 @@ import { SubmitButton } from '@/components/forms';
 import { idle } from '@/lib/validation';
 
 /**
- * Send the Member recap after checking the preview (owner, 2026-11-10). Extra addresses are optional; Send asks once
+ * Send the Follow Up Email after checking the preview (owner, 2026-11-10). Extra addresses are optional; Send asks once
  * more before anything goes out.
  */
 export function SendRecapForm({ meetingId, members, visitors, saved }: { meetingId: string; members: number; visitors: string[]; saved: string[] }) {
@@ -17,7 +17,7 @@ export function SendRecapForm({ meetingId, members, visitors, saved }: { meeting
   const extraCount = extra.split(/[\s,;]+/).filter(Boolean).length;
   const total = members + visitors.length + extraCount;
   return (
-    <form action={(fd) => (setConfirming(false), action(fd))} className="flex flex-col gap-3" aria-label="Send the Member recap">
+    <form action={(fd) => (setConfirming(false), action(fd))} className="flex flex-col gap-3" aria-label="Send the Follow Up Email">
       <input type="hidden" name="meetingId" value={meetingId} />
       <p className="m-0 text-sm">
         Goes to <strong>{members}</strong> {members === 1 ? 'member' : 'members'} (everyone except those who turned the recap off) and{' '}

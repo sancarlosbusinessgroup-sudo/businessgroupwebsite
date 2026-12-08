@@ -30,7 +30,7 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
       'What needs an admin now, pulled from every tab: attendance to take, recaps to send, guests to move along, applications to approve, open presentation slots and failed emails. Below it: the Zoom host button and a card for every admin tab.',
     steps: [
       'Items that Need Immediate Action: each line says what to do, where things stand (for guests, the stage they are at) and has a button to the tab that does it. Urgent items come first. A line disappears by itself once it is done.',
-      'It checks: attendance and Zoom names for the last meeting, the Member recap (never sent automatically) and the Management recap, the absence limit, attendance correction requests, every guest from Zoom link to approval, applications, onboarding, the next meeting’s Zoom link and presentation slots, and emails that failed this week.',
+      'It checks: attendance and Zoom names for the last meeting, the Follow Up Email (never sent automatically) and the Management recap, the absence limit, attendance correction requests, every guest from Zoom link to approval, applications, onboarding, the next meeting’s Zoom link and presentation slots, and emails that failed this week.',
       'Zoom: shows the next meeting and its Zoom number. “Start meeting as host” opens Zoom as the host; the first manager in makes the others co-hosts.',
       'Admin tabs: a short description of every tab, with a button to open it.',
     ],
@@ -148,7 +148,7 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
     summary:
       "The email members and visitors get after a meeting: today's visitors, the slides and presentations, member events and who presents next. Check it here, then send it.",
     steps: [
-      'The Member recap is the email members and that meeting’s visitors get after each meeting. It is never sent automatically: you send it from this page.',
+      'The Follow Up Email is the email members and that meeting’s visitors get after each meeting. It is never sent automatically: you send it from this page.',
       'It welcomes the day’s visitors and thanks who invited them, links the slides and the presenters’ materials, lists member events and who presents next time.',
       'The preview below is built from the most recent meeting’s live data, exactly as members will see it (with your first name in the greeting).',
       'When it looks right, check the “Also send to” list (saved from last time; edit it and press Save list any time), press Send recap, then confirm. Each address gets it once per meeting; sending again only reaches new addresses.',

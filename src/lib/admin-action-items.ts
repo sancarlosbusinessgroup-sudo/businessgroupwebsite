@@ -27,7 +27,7 @@ export type ActionInput = {
   lastAttendanceTaken: boolean;
   /** Zoom names from that meeting still to match to a member or visitor. */
   lastZoomToReview: number;
-  /** How many Member recap emails went out for that meeting. */
+  /** How many Follow Up Email emails went out for that meeting. */
   lastMemberRecapSent: number;
   /** How many Management recap emails went out for that meeting. */
   lastManagementRecapSent: number;
@@ -110,11 +110,11 @@ export function buildActionItems(d: ActionInput): ActionItem[] {
     if (d.lastMemberRecapSent === 0) {
       items.push({
         key: 'member-recap',
-        title: `Send the Member recap for the ${when} meeting`,
+        title: `Send the Follow Up Email for the ${when} meeting`,
         detail: d.lastAttendanceTaken
           ? 'It is never sent automatically. Check the preview, then press Send recap.'
           : 'It is never sent automatically. Take attendance first so the day’s visitors are included, then check the preview and send it.',
-        tab: 'Member Recap',
+        tab: 'Follow Up Email',
         href: '/admin/recap',
         tone: 'amber',
       });

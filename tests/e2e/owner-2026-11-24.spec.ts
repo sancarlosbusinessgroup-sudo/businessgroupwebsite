@@ -21,7 +21,7 @@ const tabOrder = [
   'Meeting Slides',
   'Presentation Materials',
   'Attendance',
-  'Member Recap',
+  'Follow Up Email',
   'Management Recap',
   // Added 2026-12-05 (owner): Email Blast after the recaps, Admin Video Guides last.
   'Email Blast',

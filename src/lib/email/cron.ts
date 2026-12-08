@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { formatMeetingDate, formatMeetingTime, formatMoney, formatShortDate, localDateKey } from '../dates';
 import { createAdminClient } from '../supabase/admin';
 import { applicationRemindersDue, applicationWait, isGuestStage, type GuestStage } from '../guest-pipeline';
+import { roleParts } from '../leadership';
 import { onGuestStep } from './events';
 import { deliver, loadAdmins, loadOptOuts, loadRecipients, siteUrl } from './notify';
 import { managementRecapFor } from './management-recap';
@@ -27,6 +28,7 @@ export type DailyReport = {
   managementRecaps: number;
   applicationReminders: number;
   applicationDeadlines: number;
+  welcomeReminders: number;
 };
 
 function pacificWeekday(now: Date): number {
@@ -47,6 +49,7 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
     managementRecaps: 0,
     applicationReminders: 0,
     applicationDeadlines: 0,
+    welcomeReminders: 0,
   };
   const db = createAdminClient();
   if (!db) return report;
@@ -282,7 +285,7 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
     }
   }
 
-  // 5. The Member recap is no longer sent automatically (owner, 2026-11-10): admins press Send on Admin → Member recap.
+  // 5. The Follow Up Email is no longer sent automatically (owner, 2026-11-10): admins press Send on Admin → Follow Up Email.
   // 6. Management recap, sent by now even if attendance was never taken (with a note to take it).
   report.managementRecaps = await runManagementRecaps(now);
 
@@ -292,7 +295,79 @@ export async function runDaily(now: Date = new Date()): Promise<DailyReport> {
   report.applicationReminders = forms.reminders;
   report.applicationDeadlines = forms.deadlines;
 
+  // 8. New members to welcome (owner, 2026-12-08): the day before a meeting with members approved since the previous
+  //    one (the meeting's welcome slide shows them), the Team Leader gets a reminder to welcome them personally.
+  report.welcomeReminders = await runWelcomeReminders(now);
+
   return report;
+}
+
+/** The Team Leader's "welcome the new members tomorrow" reminder. Once per meeting. */
+export async function runWelcomeReminders(now: Date = new Date()): Promise<number> {
+  const db = createAdminClient();
+  if (!db) return 0;
+  const tomorrow = localDateKey(new Date(now.getTime() + DAY));
+  const { data: soon } = await db
+    .from('meetings')
+    .select('id, slug, starts_at')
+    .eq('category', 'Networking')
+    .is('cancelled_reason', null)
+    .eq('hidden', false)
+    .gte('starts_at', new Date(now.getTime()).toISOString())
+    .lt('starts_at', new Date(now.getTime() + 2 * DAY).toISOString())
+    .order('starts_at');
+  const meetings = (soon ?? []).filter((m) => localDateKey(new Date(m.starts_at)) === tomorrow);
+  if (!meetings.length) return 0;
+  const { data: leaders } = await db.from('leadership').select('role, profile_id').not('profile_id', 'is', null);
+  const leaderIds = [
+    ...new Set((leaders ?? []).filter((l) => roleParts(l.role ?? '').some((r) => /^team leader$/i.test(r))).map((l) => l.profile_id as string)),
+  ];
+  if (!leaderIds.length) return 0;
+  const people = await loadRecipients(leaderIds);
+  let sent = 0;
+  for (const m of meetings) {
+    // Same window as the meeting's welcome slide: approved since the previous meeting started.
+    const { data: prev } = await db
+      .from('meetings')
+      .select('starts_at')
+      .eq('category', 'Networking')
+      .lt('starts_at', m.starts_at)
+      .order('starts_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const from = prev?.starts_at ?? new Date(Date.parse(m.starts_at) - 14 * DAY).toISOString();
+    const { data: fresh } = await db
+      .from('profiles')
+      .select('first_name, last_name, business_name, categories(name)')
+      .eq('status', 'approved')
+      .eq('is_past_member', false)
+      .gte('approved_at', from)
+      .lte('approved_at', m.starts_at)
+      .order('first_name');
+    if (!fresh?.length) continue;
+    const members = fresh.map((p) => {
+      const cat = (Array.isArray(p.categories) ? p.categories[0] : p.categories) as { name: string } | null;
+      return { name: `${p.first_name} ${p.last_name}`, business: p.business_name, category: cat?.name ?? null };
+    });
+    const start = new Date(m.starts_at);
+    for (const r of people.values()) {
+      if (r.status !== 'approved') continue;
+      const s = await deliver({
+        kind: 'welcome_new_members_reminder',
+        dedupeKey: m.id,
+        to: { email: r.email, name: `${r.firstName} ${r.lastName}`, profileId: r.id },
+        email: T.welcomeNewMembersReminderEmail({
+          siteUrl: siteUrl(),
+          firstName: r.firstName,
+          when: `${formatMeetingDate(start)} at ${formatMeetingTime(start)} PT`,
+          members,
+          slidesHref: `${siteUrl()}/present/${m.slug}`,
+        }),
+      });
+      if (s === 'sent') sent++;
+    }
+  }
+  return sent;
 }
 
 const DEADLINE_NOTE = 'Application form deadline passed (30 days); the Membership Committee was emailed';
@@ -360,7 +435,7 @@ export async function runApplicationReminders(now: Date = new Date()): Promise<{
 export type RecapSendResult = { members: number; visitors: number; extra: number; already: number; failed: number };
 
 /**
- * The Member recap, sent only when an admin presses Send on Admin → Member recap (owner, 2026-11-10: no automatic
+ * The Follow Up Email, sent only when an admin presses Send on Admin → Follow Up Email (owner, 2026-11-10: no automatic
  * send, so it is always checked first). Goes to every approved member (except those who turned the recap off), to the
  * meeting's visitors who left an email, and to any extra addresses the admin typed. Once per address per meeting
  * (email_log), so pressing Send again only reaches addresses that haven't had it yet.

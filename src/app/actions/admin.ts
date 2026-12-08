@@ -86,7 +86,7 @@ export async function setSeatLimit(_prev: ActionState, formData: FormData): Prom
 // --- Management list (About page) ------------------------------------------
 
 function leadershipRow(d: z.output<typeof leadershipSchema>) {
-  return { name: d.name, role: d.role, bio: d.bio ?? null, profile_id: d.profileId, sort_order: d.sortOrder };
+  return { name: d.name, role: d.role, bio: d.bio ?? null, profile_id: d.profileId, sort_order: d.sortOrder, guest_updates: d.guestUpdates };
 }
 
 export async function addLeader(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -241,7 +241,11 @@ export async function inviteToApply(_prev: ActionState, formData: FormData): Pro
     const due = formatShortDate(applicationDue(new Date()));
     after(() =>
       safely('guest step update', () =>
-        onGuestStep(guestId, `The application form was emailed to them. They have until ${due} to send it back (a reminder goes out every Monday).`, auth.user?.id),
+        onGuestStep(
+          guestId,
+          `The application form was emailed to them. They have until ${due} to send it back (a reminder goes out every Monday).`,
+          auth.user?.id,
+        ),
       ),
     );
   }
@@ -313,7 +317,7 @@ export async function setGuestOneOnOnes(formData: FormData): Promise<void> {
   revalidatePath('/admin/guests');
 }
 
-/** The saved "also send to" list on Admin → Member recap: commas, semicolons, spaces or new lines between addresses. */
+/** The saved "also send to" list on Admin → Follow Up Email: commas, semicolons, spaces or new lines between addresses. */
 function parseRecapList(raw: string): { ok: true; emails: string[] } | { ok: false; message: string } {
   const parts = [
     ...new Set(
@@ -342,7 +346,7 @@ async function saveRecapListFor(emails: string[]) {
   return !error && !!data?.length;
 }
 
-/** Admin → Member recap: save the "also send to" list without sending (owner, 2026-11-10). */
+/** Admin → Follow Up Email: save the "also send to" list without sending (owner, 2026-11-10). */
 export async function saveRecapList(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
   const list = parseRecapList(String(formData.get('extraEmails') ?? ''));
@@ -352,7 +356,7 @@ export async function saveRecapList(_prev: ActionState, formData: FormData): Pro
   return { status: 'success', message: `List saved (${list.emails.length} ${list.emails.length === 1 ? 'address' : 'addresses'}).` };
 }
 
-/** Admin → Member recap: save the list, then send the checked recap now (owner, 2026-11-10: no automatic send). */
+/** Admin → Follow Up Email: save the list, then send the checked recap now (owner, 2026-11-10: no automatic send). */
 export async function sendMemberRecapNow(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
   const meetingId = z.uuid().safeParse(formData.get('meetingId'));

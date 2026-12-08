@@ -115,7 +115,7 @@ test.describe('members invite a guest', () => {
       'Meeting Slides',
       'Presentation Materials',
       'Attendance',
-      'Member Recap',
+      'Follow Up Email',
       'Management Recap',
       // Added 2026-12-05 (owner): Email Blast, and Admin Video Guides at the end.
       'Email Blast',

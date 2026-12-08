@@ -14,12 +14,12 @@ import { recapVisitorRecipients } from '@/lib/email/cron';
 import { SendRecapForm } from './SendRecapForm';
 import { RecapMessage, RecapVisitors, type RecapFileRow, type RecapVisitorChoice } from './RecapOptions';
 
-export const metadata: Metadata = { title: 'Member Recap' };
+export const metadata: Metadata = { title: 'Follow Up Email' };
 // Sending goes through every recipient one by one.
 export const maxDuration = 60;
 
 /**
- * The Member recap, built from the live data of the most recent meeting. Nothing is sent automatically (owner,
+ * The Follow Up Email, built from the live data of the most recent meeting. Nothing is sent automatically (owner,
  * 2026-11-10): an admin checks the preview and presses Send, optionally with extra addresses. The greeting uses the
  * admin's first name.
  */
@@ -92,7 +92,7 @@ export default async function AdminRecapPage() {
   return (
     <div className="bg-canvas">
       <div className="container-site flex flex-col gap-6 pt-8 pb-16">
-        <h1 className="font-display m-0 text-[clamp(28px,3.4vw,40px)] font-extrabold">Member Recap</h1>
+        <h1 className="font-display m-0 text-[clamp(28px,3.4vw,40px)] font-extrabold">Follow Up Email</h1>
         <AdminNav current="/admin/recap" />
         <HowThisWorks tab="/admin/recap" />
         <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="recap-h">

@@ -32,7 +32,15 @@ export const memberNav: readonly NavItem[] = [
   // Owner 2026-10-30: Home first, same page as the logo.
   { href: '/', label: 'Home' },
   { href: '/dashboard', label: 'Dashboard' },
-  { href: '/meetings', label: 'Meetings' },
+  // Owner, 2026-12-08: Past Meeting Slides under Meetings.
+  {
+    href: '/meetings',
+    label: 'Meetings',
+    children: [
+      { href: '/meetings', label: 'Meetings' },
+      { href: '/past-meeting-slides', label: 'Past Meeting Slides' },
+    ],
+  },
   {
     href: '/referrals',
     label: 'Report Activity',
@@ -121,7 +129,12 @@ export const adminGuideVideos = {
       text: 'Presenters’ files and links, uploads for presenters and storage used.',
     },
     { file: '06-attendance', title: 'Attendance', duration: '1:33', text: 'Zoom attendance, by-hand changes and the absence limit.' },
-    { file: '07-member-recap', title: 'Member Recap', duration: '1:23', text: 'Check the after-meeting email, send it, and see it as a member receives it.' },
+    {
+      file: '07-member-recap',
+      title: 'Follow Up Email',
+      duration: '1:23',
+      text: 'Check the after-meeting email, send it, and see it as a member receives it.',
+    },
     { file: '08-management-recap', title: 'Management Recap', duration: '0:43', text: 'The Management Team’s attendance email and its switch.' },
     { file: '09-email-blast', title: 'Email Blast', duration: '2:28', text: 'Write your own email, send a test, send it, and see it in a member’s inbox.' },
     {
@@ -168,7 +181,7 @@ export const adminLinks = [
     label: 'Attendance',
     blurb: 'Who came to each meeting, from Zoom or by hand, attendance correction requests and the absence limit.',
   },
-  { href: '/admin/recap', label: 'Member Recap', blurb: 'Preview and send the after-meeting email to members and the day’s visitors.' },
+  { href: '/admin/recap', label: 'Follow Up Email', blurb: 'Preview and send the after-meeting email to members and the day’s visitors.' },
   {
     href: '/admin/management-recap',
     label: 'Management Recap',
