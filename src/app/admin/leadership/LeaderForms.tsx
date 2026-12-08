@@ -66,7 +66,7 @@ function Fields({
         <span>
           Gets the guest update emails
           <span className="text-ink-muted block text-sm">
-            Everyone whose role includes “Membership Committee” gets them already. Tick this for anyone else who should (needs a linked member profile).
+            The Membership Committee gets them already. Tick this for anyone else on this list who should (they need to be linked to their account).
           </span>
         </span>
       </label>

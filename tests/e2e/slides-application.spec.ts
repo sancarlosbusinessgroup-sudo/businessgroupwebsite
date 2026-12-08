@@ -58,6 +58,13 @@ test.describe('meeting slides follow the new agenda', () => {
       await expect(g.getByRole('timer')).toHaveCount(0);
       await page.keyboard.press('ArrowRight');
     }
+    // Owner, 2026-12-08: members approved since the last meeting get welcome slides right after the Management Team.
+    const welcome = labels.flatMap((l, i) => (/^Welcome our new members?( \(\d+ of \d+\))?$/.test(l) ? [i] : []));
+    if (welcome.length) {
+      expect(labels[welcome[0]! - 1]).toBe('Meet the Management Team');
+      expect(welcome).toEqual(welcome.map((_, k) => welcome[0]! + k));
+    }
+    labels.splice(welcome[0] ?? labels.length, welcome.length);
     expect(labels).toEqual([
       'Logo',
       'Welcome (open networking)',
@@ -129,7 +136,8 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(mgmt.getByRole('heading', { name: 'Membership Committee' })).toBeVisible();
     // No small coloured bar in front of the group headings (owner, 2026-10-24).
     for (const h of ['Membership Committee', 'Attendance Managers']) await expect(mgmt.getByRole('heading', { name: h }).locator('span')).toHaveCount(0);
-    await page.keyboard.press('ArrowRight');
+    // Past any welcome slides for new members (owner, 2026-12-08).
+    for (let k = 0; k <= welcome.length; k++) await page.keyboard.press('ArrowRight');
     // "Introduction of Guests" is no longer in the standard deck (owner, 2026-10-22): the infomercial slide comes next.
     await expect(deck.getByRole('heading', { name: 'Introduction of Guests' })).toHaveCount(0);
     const info = deck.getByRole('group').filter({ visible: true });
@@ -184,7 +192,9 @@ test.describe('meeting slides follow the new agenda', () => {
     expect(errors).toEqual([]);
   });
 
-  test('admins add materials (PDF, website, YouTube) for the 5- and 10-minute presentations; they open in a new tab from the presentation slide (owner, 2026-12-07)', async ({ page }) => {
+  test('admins add materials (PDF, website, YouTube) for the 5- and 10-minute presentations; they open in a new tab from the presentation slide (owner, 2026-12-07)', async ({
+    page,
+  }) => {
     await login(page, users.admin, undefined, '/present/next');
     const deck = page.getByRole('region', { name: 'Meeting slides' });
     await deck.getByRole('link', { name: 'Customize slides' }).click();
@@ -238,7 +248,10 @@ test.describe('meeting slides follow the new agenda', () => {
     await expect(deck.getByRole('heading', { name: 'Umbrella insurance deck' })).toHaveCount(0);
 
     await goToSlide(deck, page, '10-Minute Presentation');
-    const video = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: /Client story/ });
+    const video = deck
+      .getByRole('list', { name: 'Presentation materials' })
+      .filter({ visible: true })
+      .getByRole('link', { name: /Client story/ });
     await expect(video).toContainText('YouTube video');
     const res = await page.request.get((await video.getAttribute('href'))!, { maxRedirects: 0 });
     expect(res.headers()['location']).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
@@ -399,8 +412,8 @@ test.describe('membership application', () => {
     const row = page.getByRole('table', { name: 'Guest invite requests, one column per step' }).getByRole('row').filter({ hasText: email });
     await row.getByRole('button', { name: 'Accept Ivy Applicant' }).click();
     await page.getByRole('dialog', { name: 'Send the Zoom link email to Ivy?' }).getByRole('button', { name: 'Not now' }).click();
+    // Owner, 2026-12-05: First Zoom Done itself asks about the application form email.
     await row.getByRole('button', { name: 'First Zoom Done for Ivy Applicant' }).click();
-    await row.getByRole('button', { name: 'Send Form to Ivy Applicant' }).click();
     await page.getByRole('dialog', { name: 'Email the application form to Ivy?' }).getByRole('button', { name: 'Send email' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Invite sent.' })).toBeVisible();
     let mail: { subject: string; htmlContent: string; textContent: string } | undefined;
@@ -466,9 +479,7 @@ test.describe('membership application', () => {
     ]);
   });
 
-  test('admins add a PowerPoint for a presentation; it opens in Microsoft’s viewer in a new tab (owner, 2026-10-27; 2026-12-07)', async ({
-    page,
-  }) => {
+  test('admins add a PowerPoint for a presentation; it opens in Microsoft’s viewer in a new tab (owner, 2026-10-27; 2026-12-07)', async ({ page }) => {
     // Microsoft's viewer is outside the test stack: record the request instead of loading it.
     const viewer: string[] = [];
     await page.route('https://view.officeapps.live.com/**', (r) => {
@@ -501,7 +512,10 @@ test.describe('membership application', () => {
     try {
       await page.getByRole('link', { name: 'Open the slides' }).click();
       await goToSlide(deck, page, '5-Minute Educational Presentation');
-      const open = deck.getByRole('list', { name: 'Presentation materials' }).filter({ visible: true }).getByRole('link', { name: /Roof care deck/ });
+      const open = deck
+        .getByRole('list', { name: 'Presentation materials' })
+        .filter({ visible: true })
+        .getByRole('link', { name: /Roof care deck/ });
       await expect(open).toContainText('PowerPoint');
       await expect(open).toHaveAttribute('target', '_blank');
       await expect(deck.locator('iframe')).toHaveCount(0);
