@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode
 import { LiveScope } from '@/components/LiveNumber';
 import { useLiveActivity } from '@/components/useLiveActivity';
 import { SLIDE_KINDS } from '@/lib/live-activity';
+import { GroupEndButton, type GroupEnd } from './GroupEndButton';
 
 export type DeckSlide = { id: string; label: string; node: ReactNode };
 
@@ -23,6 +24,7 @@ export function Deck({
   customizeHref,
   exitHref,
   liveVersion = null,
+  groupEnd = null,
 }: {
   title: string;
   slides: DeckSlide[];
@@ -30,6 +32,8 @@ export function Deck({
   exitHref: string;
   /** Activity total the slides were built with (owner, 2026-11-25: stats, leaderboards and champion update live). */
   liveVersion?: number | null;
+  /** "Group meeting ended" button (owner, 2026-12-08); only on a regular meeting's deck. */
+  groupEnd?: GroupEnd | null;
 }) {
   const [i, setI] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -165,6 +169,7 @@ export function Deck({
               Live
               {live.updatedAt ? ` · updated ${live.updatedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}
             </span>
+            {groupEnd ? <GroupEndButton end={groupEnd} /> : null}
             <button type="button" className="btn btn-ghost-band btn-sm" onClick={refresh} disabled={refreshing} aria-describedby="deck-refreshed">
               {refreshing ? 'Refreshing…' : 'Refresh'}
             </button>

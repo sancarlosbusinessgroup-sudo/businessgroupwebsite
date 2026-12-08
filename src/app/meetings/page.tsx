@@ -29,7 +29,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
   const since = new Date(Math.max(Date.parse(me.approved_at ?? me.created_at), nowMs() - 365 * 86400000)).toISOString();
 
-  const [upcoming, rsvpRes, pastRes, attRes, spokeRes, endsRes, lastHeldRes] = await Promise.all([
+  const [upcoming, rsvpRes, pastRes, attRes, spokeRes, endsRes, groupEndsRes, lastHeldRes] = await Promise.all([
     getUpcomingMeetings(80),
     supabase.from('rsvps').select('meeting_id, attending').eq('profile_id', me.id),
     supabase
@@ -54,6 +54,8 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
       .limit(1),
     // When each meeting really ended (leaving early is measured against it, owner 2026-11-24).
     supabase.from('attendance_imports').select('meeting_id, ended_at').gte('imported_at', since),
+    // When the group meeting really ended, if someone pressed "Group meeting ended" (owner, 2026-12-08).
+    supabase.from('meeting_group_ends').select('meeting_id, ended_at').gte('ended_at', since),
     // The last meeting that was held, for "Last meeting's slides" (owner, 2026-12-07).
     supabase
       .from('meetings')
@@ -75,6 +77,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   const lastSpoke = spokeRes.data?.[0];
   const detail = new Map((attRes.data ?? []).map((a) => [a.meeting_id, a]));
   const endedAt = new Map((endsRes.data ?? []).map((r) => [r.meeting_id, r.ended_at]));
+  const groupEnded = new Map((groupEndsRes.data ?? []).map((r) => [r.meeting_id, r.ended_at]));
   const lastHeld = lastHeldRes.data;
   const missed = (await absencesFor(supabase, [{ id: me.id, since: memberSince(me) }])).get(me.id);
   const now = new Date();
@@ -374,7 +377,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                 <tbody>
                   {history.items.slice(0, 12).map((i) => {
                     const a = detail.get(i.meeting.id);
-                    const flags = attendanceFlags(i.meeting, a, endedAt.get(i.meeting.id));
+                    const flags = attendanceFlags({ ...i.meeting, group_ended_at: groupEnded.get(i.meeting.id) }, a, endedAt.get(i.meeting.id));
                     const sub = !!a?.substitute;
                     return (
                       <tr key={i.meeting.id}>

@@ -4,14 +4,14 @@ import { HowThisWorks } from '@/components/HowThisWorks';
 import { EmptyState, Notice } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { absencesFor, memberSince } from '@/lib/data/attendance';
-import { formatMeetingDate, formatMeetingTime } from '@/lib/dates';
+import { formatMeetingDate, formatMeetingTime, isoToPacificLocal } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { loadLiveAttendance } from '@/lib/data/live-attendance';
 import { ABSENCE_LIMIT, attendanceFlags, parseZoomMeetingId } from '@/lib/zoom';
 import { AttendanceRulesBox } from '@/components/Rules';
 import { zoomConfigured } from '@/lib/zoom-api';
 import { isLiveWindow } from '@/lib/zoom-live';
-import { AttendanceTable, FetchZoomButton, ReviewRow, VisitorInviterRow, type AttendanceRow } from './AttendanceForms';
+import { AttendanceTable, FetchZoomButton, GroupEndForm, ReviewRow, VisitorInviterRow, type AttendanceRow } from './AttendanceForms';
 import { LiveAttendance } from './LiveAttendance';
 import { CorrectionRequests } from '../MovedSections';
 
@@ -55,7 +55,7 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
   let body = <EmptyState title="No meetings yet">Attendance appears here after the first meeting.</EmptyState>;
   if (meeting) {
     const live = isLiveWindow(meeting, now) && !meeting.cancelled_reason;
-    const [impRes, partRes, attRes, linkRes, liveData] = await Promise.all([
+    const [impRes, partRes, attRes, linkRes, liveData, groupRes] = await Promise.all([
       supabase.from('attendance_imports').select('*').eq('meeting_id', meeting.id).maybeSingle(),
       supabase
         .from('zoom_participants')
@@ -68,7 +68,11 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
         .eq('meeting_id', meeting.id),
       supabase.from('meeting_links').select('join_url').eq('meeting_id', meeting.id).maybeSingle(),
       loadLiveAttendance(supabase, meeting.id),
+      // When the group meeting really ended (owner, 2026-12-08): pressed on the slides or typed below.
+      supabase.from('meeting_group_ends').select('ended_at, ended_by').eq('meeting_id', meeting.id).maybeSingle(),
     ]);
+    const groupEnd = groupRes.data;
+    const groupEndBy = groupEnd?.ended_by ? members.find((x) => x.id === groupEnd.ended_by) : undefined;
     const imp = impRes.data;
     const parts = partRes.data ?? [];
     const pending = parts.filter((p) => p.resolution === 'pending');
@@ -79,7 +83,7 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
     const hasZoomLink = !!parseZoomMeetingId(linkRes.data?.join_url);
     const rows: AttendanceRow[] = members.map((p) => {
       const a = att.get(p.id);
-      const flags = attendanceFlags(meeting, a, imp?.ended_at);
+      const flags = attendanceFlags({ ...meeting, group_ended_at: groupEnd?.ended_at }, a, imp?.ended_at);
       const sum = absences.get(p.id);
       return {
         id: p.id,
@@ -199,11 +203,23 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
           </h2>
           <p className="text-ink-muted m-0 text-sm">
             Change anyone’s attendance and save. “Sent a substitute” counts as present; “Excused” still counts as a missed meeting. Late means joining Zoom
-            after 8:30 AM; left early means leaving before 9:45 AM, or before the meeting really ended if it finished earlier
-            {imp?.ended_at ? ` (this meeting ended at ${formatMeetingTime(new Date(imp.ended_at))})` : ''}. Zoom isn’t always right, so set{' '}
-            <strong>Late</strong> and <strong>Left early</strong> by hand when needed: “Excused – left early” is for an emergency the member told us about, and
-            doesn’t stop their 60-second infomercial at the next meeting.
+            after 8:30 AM; left early means leaving before the group meeting ended
+            {groupEnd
+              ? ` (${formatMeetingTime(new Date(groupEnd.ended_at))}, set below)`
+              : `: 9:45 AM, or when the meeting really ended if it finished earlier${imp?.ended_at ? ` (Zoom ended at ${formatMeetingTime(new Date(imp.ended_at))})` : ''}`}
+            . Zoom isn’t always right, so set <strong>Late</strong> and <strong>Left early</strong> by hand when needed: “Excused – left early” is for an
+            emergency the member told us about, and doesn’t stop their 60-second infomercial at the next meeting.
           </p>
+          <GroupEndForm
+            key={meeting.id}
+            meetingId={meeting.id}
+            value={groupEnd ? isoToPacificLocal(groupEnd.ended_at).slice(11) : ''}
+            note={
+              groupEnd
+                ? `The group meeting ended at ${formatMeetingTime(new Date(groupEnd.ended_at))}${groupEndBy ? ` (set by ${groupEndBy.first_name} ${groupEndBy.last_name})` : ''}. Members who stayed until then aren’t marked Left early, even if Zoom stayed open longer.`
+                : null
+            }
+          />
           <AttendanceTable meetingId={meeting.id} rows={rows} limit={ABSENCE_LIMIT} />
         </section>
       </>

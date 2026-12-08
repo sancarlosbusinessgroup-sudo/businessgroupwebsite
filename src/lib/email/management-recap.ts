@@ -30,7 +30,7 @@ export async function latestEndedMeetingForMgmt(db: Db, now: Date): Promise<Mgmt
 
 export async function managementRecapFor(db: Db, m: MgmtMeeting, now: Date): Promise<ManagementRecap> {
   const nowIso = now.toISOString();
-  const [impRes, attRes, membersRes, guestsRes, zoomRes, pendingRes, waitingRes, nextRes, zoomVisitorsRes] = await Promise.all([
+  const [impRes, attRes, membersRes, guestsRes, zoomRes, pendingRes, waitingRes, nextRes, zoomVisitorsRes, groupRes] = await Promise.all([
     db.from('attendance_imports').select('source, status, ended_at').eq('meeting_id', m.id).maybeSingle(),
     db.from('attendance').select('profile_id, status, substitute, zoom, joined_at, left_at, left_early, late_override').eq('meeting_id', m.id),
     db
@@ -71,6 +71,8 @@ export async function managementRecapFor(db: Db, m: MgmtMeeting, now: Date): Pro
       .eq('meeting_id', m.id)
       .eq('resolution', 'visitor')
       .order('name'),
+    // When the group meeting really ended, if someone pressed "Group meeting ended" (owner, 2026-12-08).
+    db.from('meeting_group_ends').select('ended_at').eq('meeting_id', m.id).maybeSingle(),
   ]);
 
   // Members who joined after this meeting don't count for it.
@@ -89,7 +91,7 @@ export async function managementRecapFor(db: Db, m: MgmtMeeting, now: Date): Pro
     if (a?.status === 'present' && a.substitute) substitutes.push(name);
     else if (a?.status === 'present') {
       present.push(name);
-      const f = attendanceFlags(m, a, impRes.data?.ended_at);
+      const f = attendanceFlags({ ...m, group_ended_at: groupRes.data?.ended_at }, a, impRes.data?.ended_at);
       if (f.late) late.push(name);
       if (f.leftEarly === 'yes') leftEarly.push(name);
     } else if (a?.status === 'excused') excused.push(name);

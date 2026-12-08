@@ -1144,6 +1144,41 @@ export type Database = {
         };
         Relationships: [];
       };
+      meeting_group_ends: {
+        Row: {
+          meeting_id: string;
+          ended_at: string;
+          ended_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          meeting_id: string;
+          ended_at: string;
+          ended_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          ended_at?: string;
+          ended_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'meeting_group_ends_meeting_id_fkey';
+            columns: ['meeting_id'];
+            isOneToOne: true;
+            referencedRelation: 'meetings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'meeting_group_ends_ended_by_fkey';
+            columns: ['ended_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       meeting_links: {
         Row: { join_url: string; meeting_id: string; passcode: string | null };
         Insert: { join_url: string; meeting_id: string; passcode?: string | null };

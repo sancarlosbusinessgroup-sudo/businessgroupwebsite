@@ -184,7 +184,7 @@ test('one-to-ones: counted as soon as reported; a second report of the same day 
   const form = member2.page.locator('form[aria-labelledby="report-h"]');
   await form.getByLabel('Who did you meet with?').selectOption({ label: 'Morgan Member · Test Member Studio' });
   await form.getByRole('button', { name: 'Report one-to-one' }).click();
-  await expect(member2.page.getByText(/One-on-one reported/)).toBeVisible();
+  await expect(member2.page.getByText(/One-to-one reported/)).toBeVisible();
   await closeFilingNotice(member2.page);
   const row = activity.getByRole('listitem').filter({ hasText: 'Riley Second with Morgan Member' }).first();
   await expect(row).toContainText('Confirmed');

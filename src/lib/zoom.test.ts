@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   absenceSummary,
   attendanceFlags,
+  groupEndOpen,
   lateEarly,
   lateStatus,
   leftEarlyStatus,
@@ -184,5 +185,33 @@ describe('Late correction (owner, 2026-12-08)', () => {
     expect(lateStatus(true, 'no')).toBe(false);
     expect(attendanceFlags(meeting, late)).toMatchObject({ late: true, autoLate: true });
     expect(attendanceFlags(meeting, { ...late, late_override: 'no' })).toMatchObject({ late: false, autoLate: true });
+  });
+});
+
+describe('Group meeting ended (owner, 2026-12-08)', () => {
+  const meeting = { starts_at: '2026-12-07T16:15:00Z', ends_at: '2026-12-07T17:45:00Z' }; // 8:15–9:45 AM PST
+  const zoomEnd = '2026-12-07T18:07:00Z'; // Zoom stayed open for the management meeting until 10:07
+  const left930 = { zoom: true, joined_at: '2026-12-07T16:20:00Z', left_at: '2026-12-07T17:30:00Z', left_early: null };
+  it('leaving at 9:30 is not early when the group meeting ended at 9:30', () => {
+    expect(attendanceFlags(meeting, left930, zoomEnd).leftEarly).toBe('yes');
+    expect(attendanceFlags({ ...meeting, group_ended_at: '2026-12-07T17:30:00Z' }, left930, zoomEnd)).toMatchObject({ autoLeftEarly: false, leftEarly: 'no' });
+  });
+  it('leaving before the group meeting ended is still early, and a later end counts too', () => {
+    expect(lateEarly({ ...meeting, group_ended_at: '2026-12-07T17:30:00Z' }, null, '2026-12-07T17:14:00Z', zoomEnd).leftEarly).toBe(true);
+    // The group meeting ran past 9:45, to 9:55: leaving at 9:46 is early.
+    expect(lateEarly({ ...meeting, group_ended_at: '2026-12-07T17:55:00Z' }, null, '2026-12-07T17:46:00Z', zoomEnd).leftEarly).toBe(true);
+    expect(lateEarly({ ...meeting, group_ended_at: '2026-12-07T17:55:00Z' }, null, '2026-12-07T17:54:30Z', zoomEnd).leftEarly).toBe(false);
+  });
+  it('an admin correction still wins, and an unreadable time is ignored', () => {
+    expect(attendanceFlags({ ...meeting, group_ended_at: '2026-12-07T17:30:00Z' }, { ...left930, left_early: 'yes' }).leftEarly).toBe('yes');
+    expect(lateEarly({ ...meeting, group_ended_at: 'nope' }, null, '2026-12-07T17:30:00Z').leftEarly).toBe(true);
+  });
+  it('can be pressed only while the meeting is on', () => {
+    expect(groupEndOpen(meeting, new Date('2026-12-07T16:14:00Z'))).toBe(false);
+    expect(groupEndOpen(meeting, new Date('2026-12-07T16:15:00Z'))).toBe(true);
+    expect(groupEndOpen(meeting, new Date('2026-12-07T17:30:00Z'))).toBe(true);
+    expect(groupEndOpen(meeting, new Date('2026-12-07T18:45:00Z'))).toBe(true);
+    expect(groupEndOpen(meeting, new Date('2026-12-07T18:46:00Z'))).toBe(false);
+    expect(groupEndOpen(meeting, new Date('2026-12-08T17:30:00Z'))).toBe(false);
   });
 });

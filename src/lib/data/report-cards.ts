@@ -32,7 +32,7 @@ export async function loadReportCards(
       .order('last_name'),
     db
       .from('meetings')
-      .select('id, starts_at, ends_at, attendance_imports(status, ended_at)')
+      .select('id, starts_at, ends_at, attendance_imports(status, ended_at), meeting_group_ends(ended_at)')
       .eq('category', 'Networking')
       .is('cancelled_reason', null)
       .gte('starts_at', wideFrom)
@@ -49,7 +49,9 @@ export async function loadReportCards(
     })
     .map((m) => {
       const imp = (Array.isArray(m.attendance_imports) ? m.attendance_imports[0] : m.attendance_imports) as { status: string; ended_at: string | null } | null;
-      return { ...m, taken: imp?.status === 'done', endedAt: imp?.ended_at ?? null };
+      // When the group meeting really ended, if someone pressed "Group meeting ended" (owner, 2026-12-08).
+      const ge = (Array.isArray(m.meeting_group_ends) ? m.meeting_group_ends[0] : m.meeting_group_ends) as { ended_at: string } | null;
+      return { ...m, taken: imp?.status === 'done', endedAt: imp?.ended_at ?? null, group_ended_at: ge?.ended_at ?? null };
     })
     .filter((m) => m.taken);
   const ids = meetings.map((m) => m.id);

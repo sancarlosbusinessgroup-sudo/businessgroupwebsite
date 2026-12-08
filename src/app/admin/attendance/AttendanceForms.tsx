@@ -5,6 +5,7 @@ import { SubmitButton } from '@/components/forms';
 import { Pill } from '@/components/ui';
 import { idle, type ActionState } from '@/lib/validation';
 import { fetchFromZoom, resolveParticipant, saveAttendance, setVisitorDetails } from '../../actions/attendance';
+import { setGroupMeetingEnd } from '../../actions/group-end';
 
 function Status({ state }: { state: ActionState }) {
   if (state.status === 'success')
@@ -36,6 +37,46 @@ export function FetchZoomButton({ meetingId, disabled, again }: { meetingId: str
           {again ? 'Fetch from Zoom again' : 'Fetch from Zoom'}
         </SubmitButton>
       )}
+      <Status state={state} />
+    </form>
+  );
+}
+
+/**
+ * When the group meeting really ended (owner, 2026-12-08): normally pressed on the slides ("Group meeting ended"); typed
+ * here when nobody pressed it, or to correct it. "Left early" is judged against this time when it is set.
+ */
+export function GroupEndForm({ meetingId, value, note }: { meetingId: string; value: string; note: string | null }) {
+  const [state, action] = useActionState(setGroupMeetingEnd, idle);
+  return (
+    <form action={action} className="flex flex-col gap-2" aria-label="When the group meeting ended">
+      <input type="hidden" name="meetingId" value={meetingId} />
+      <div className="flex flex-wrap items-end gap-2">
+        <div>
+          <label className="label" htmlFor={`group-end-${meetingId}`}>
+            Group meeting ended at (Pacific)
+          </label>
+          <input
+            id={`group-end-${meetingId}`}
+            name="time"
+            type="time"
+            className="field"
+            defaultValue={value}
+            aria-describedby={`group-end-note-${meetingId}`}
+          />
+        </div>
+        <SubmitButton pendingText="Saving…" className="btn btn-outline btn-sm">
+          Save time
+        </SubmitButton>
+        {value ? (
+          <button type="submit" name="clear" value="1" className="btn btn-ghost btn-sm">
+            Clear
+          </button>
+        ) : null}
+      </div>
+      <p id={`group-end-note-${meetingId}`} className="text-ink-muted m-0 text-sm">
+        {note ?? 'Not set: Left early goes by the Zoom times. Press “Group meeting ended” on the slides when the group meeting ends, or type the time here.'}
+      </p>
       <Status state={state} />
     </form>
   );

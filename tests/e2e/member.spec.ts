@@ -105,7 +105,7 @@ test.describe('member area', () => {
     await page.getByLabel('Who did you meet with?').selectOption({ label: 'Riley Second · Second Test Bakery' });
     await page.getByLabel('Private note').fill('Great fit for catering referrals.');
     await page.getByRole('button', { name: 'Report one-to-one' }).click();
-    await expect(page.getByText(/One-on-one reported/)).toBeVisible();
+    await expect(page.getByText(/One-to-one reported/)).toBeVisible();
     await closeFilingNotice(page);
     await expect(page.getByText('Morgan Member had a one-to-one with Riley Second.').first()).toBeVisible();
 

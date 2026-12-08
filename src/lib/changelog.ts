@@ -38,6 +38,13 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-08',
+    kind: 'new',
+    title: '“Group meeting ended” button on the meeting slides, so people who stay to the end aren’t marked “Left early”',
+    details:
+      'On the slides’ bottom bar, for everyone; it works only while the meeting is on. Left early is then judged against that time instead of when Zoom closed (Zoom often stays open for the management meeting). Admins can also type the time on Admin → Attendance.',
+  },
+  {
+    date: '2026-12-08',
     kind: 'data',
     title: 'Dec 7 meeting: nobody is marked “Left early” any more',
     details:

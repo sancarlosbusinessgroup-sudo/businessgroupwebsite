@@ -42,8 +42,9 @@ export async function loadNoInfomercialList(db: Db, meetingId?: string | null, n
   const forMeeting = { id: meeting.id, starts_at: meeting.starts_at, title: meeting.title };
   if (!previous) return { meeting: forMeeting, previous: null, taken: false, people: [] };
 
-  const [impRes, attRes] = await Promise.all([
+  const [impRes, groupRes, attRes] = await Promise.all([
     db.from('attendance_imports').select('status, ended_at').eq('meeting_id', previous.id).maybeSingle(),
+    db.from('meeting_group_ends').select('ended_at').eq('meeting_id', previous.id).maybeSingle(),
     db
       .from('attendance')
       .select('profile_id, status, substitute, zoom, joined_at, left_at, left_early, profiles(first_name, last_name, business_name)')
@@ -54,7 +55,7 @@ export async function loadNoInfomercialList(db: Db, meetingId?: string | null, n
   const taken = impRes.data?.status === 'done';
   const people: NoInfomercialPerson[] = [];
   for (const a of attRes.data ?? []) {
-    const f = attendanceFlags(previous, a, impRes.data?.ended_at);
+    const f = attendanceFlags({ ...previous, group_ended_at: groupRes.data?.ended_at }, a, impRes.data?.ended_at);
     if (f.leftEarly !== 'yes') continue;
     const p = (Array.isArray(a.profiles) ? a.profiles[0] : a.profiles) as { first_name: string; last_name: string; business_name: string | null } | null;
     if (!p) continue;

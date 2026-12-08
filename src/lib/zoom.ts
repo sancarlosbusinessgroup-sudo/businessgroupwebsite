@@ -87,17 +87,35 @@ export function matchParticipant(p: Participant, members: MemberRef[], guests: G
   return { kind: 'pending' };
 }
 
+/** A meeting's times; `group_ended_at` is when the group meeting really ended, if someone recorded it (owner, 2026-12-08). */
+export type MeetingTimes = { starts_at: string; ends_at: string; group_ended_at?: string | null };
+
+/** How long after the scheduled end "Group meeting ended" can still be pressed on the slides. */
+export const GROUP_END_GRACE_MS = 60 * 60_000;
+
+/**
+ * Whether the meeting is on, so "Group meeting ended" can be pressed (owner, 2026-12-08): from the start until an hour
+ * after the scheduled end. Outside that (the slides opened afterwards for a recap, or the night before) it is disabled.
+ */
+export function groupEndOpen(meeting: { starts_at: string; ends_at: string }, now: Date) {
+  const t = now.getTime();
+  return t >= new Date(meeting.starts_at).getTime() && t <= new Date(meeting.ends_at).getTime() + GROUP_END_GRACE_MS;
+}
+
 /**
  * Bylaws: arriving after 8:30 AM (15 minutes after the 8:15 start) or leaving before the 9:45 finish. One minute's grace.
  * When the Zoom meeting really ended earlier than scheduled (`endedAt`: the last person to leave), leaving is measured
  * against that instead, so a meeting that finished early doesn't flag everyone (owner, 2026-11-24).
+ * When someone pressed "Group meeting ended" (`meeting.group_ended_at`, owner 2026-12-08), leaving is measured against
+ * that time only, earlier or later than 9:45: Zoom often stays open for the management meeting afterwards.
  */
-export function lateEarly(meeting: { starts_at: string; ends_at: string }, joinedAt: string | null, leftAt: string | null, endedAt?: string | null) {
+export function lateEarly(meeting: MeetingTimes, joinedAt: string | null, leftAt: string | null, endedAt?: string | null) {
   const grace = 60_000;
   const calledToOrder = new Date(meeting.starts_at).getTime() + 15 * 60_000;
   const scheduled = new Date(meeting.ends_at).getTime();
   const real = endedAt ? new Date(endedAt).getTime() : NaN;
-  const end = Number.isFinite(real) ? Math.min(scheduled, real) : scheduled;
+  const group = meeting.group_ended_at ? new Date(meeting.group_ended_at).getTime() : NaN;
+  const end = Number.isFinite(group) ? group : Number.isFinite(real) ? Math.min(scheduled, real) : scheduled;
   return {
     late: !!joinedAt && new Date(joinedAt).getTime() > calledToOrder + grace,
     leftEarly: !!leftAt && new Date(leftAt).getTime() < end - grace,
@@ -187,7 +205,7 @@ export function lateStatus(auto: boolean, override: LateOverride | string | null
  * Late / left-early for one member at one meeting: from the Zoom times (measured against the real end when known),
  * then the admin's left-early correction on top (owner, 2026-11-24).
  */
-export function attendanceFlags(meeting: { starts_at: string; ends_at: string }, a: AttendanceTimes | null | undefined, endedAt?: string | null) {
+export function attendanceFlags(meeting: MeetingTimes, a: AttendanceTimes | null | undefined, endedAt?: string | null) {
   const auto = a?.zoom ? lateEarly(meeting, a.joined_at, a.left_at, endedAt) : { late: false, leftEarly: false };
   return {
     late: lateStatus(auto.late, a?.late_override),
