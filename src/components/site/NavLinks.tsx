@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import type { NavItem } from '@/lib/content';
 import { openWebsiteSuggestion } from '../WebsiteSuggestionDialog';
 import { useDropdown } from './useDropdown';
@@ -105,6 +105,12 @@ export function NavLinks({ items, actions, stacked = false }: { items: readonly 
 
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`));
 
+  // Phones (owner, 2026-12-09): tapping any link in the open menu closes it, including the account links and the
+  // Admin dropdown's links, which live in `actions`, so the new page can be seen and scrolled straight away.
+  const closeOnLink = (e: MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('a[href]')) setOpen(false);
+  };
+
   const renderItem = (item: NavItem) =>
     item.children?.length ? (
       <SubMenu key={item.label} item={item} isActive={isActive} onNavigate={() => setOpen(false)} alignRight={item === items[items.length - 1]} />
@@ -140,7 +146,7 @@ export function NavLinks({ items, actions, stacked = false }: { items: readonly 
     return (
       <>
         {menuButton}
-        <div id="site-nav" className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-3 md:contents`}>
+        <div id="site-nav" onClick={closeOnLink} className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-3 md:contents`}>
           <div className="border-line-soft flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-3 md:ml-auto md:border-0 md:pb-0">{actions}</div>
           <nav
             aria-label="Main"
@@ -158,6 +164,7 @@ export function NavLinks({ items, actions, stacked = false }: { items: readonly 
       {menuButton}
       <div
         id="site-nav"
+        onClick={closeOnLink}
         className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-3 md:flex md:w-auto md:flex-1 md:flex-row md:flex-wrap md:items-center md:justify-between`}
       >
         <nav aria-label="Main" className="flex flex-col gap-1 md:flex-row md:flex-wrap">

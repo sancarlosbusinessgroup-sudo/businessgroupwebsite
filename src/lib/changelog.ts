@@ -39,6 +39,14 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'fixed',
+    title: 'Phones: tapping a page in the Admin menu now closes the menu, so the page can be scrolled right away',
+    details:
+      'The main menu links already did this. Now the Admin dropdown’s links, your name and My profile close the phone menu too.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'fixed',
+    ref: '181d4be',
     title: '“Chat with support” opens the chat again for signed-in members',
     details:
       'For at least one member the chat never started and “The chat window didn’t open” appeared instead. The chat now passes only the member’s name and email to the support team (no member number), and clears the old saved chat state in the browser once so it can start fresh.',
