@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default async function VideoGuidesPage() {
   // Members only, like Support → Contact Us.
   const viewer = await requireMember('/video-guides');
-  const { full, chapters } = memberGuideVideos;
+  const { full, chapters, narrated } = memberGuideVideos;
   return (
     <>
       <PageHero
@@ -31,8 +31,11 @@ export default async function VideoGuidesPage() {
             The full tour
           </h2>
           <p className="text-ink-soft m-0 max-w-[760px]">
-            All 14 chapters in one video ({full.duration}). A voice reads each step aloud, and the captions at the bottom say the same thing. They were recorded
-            with made-up sample members, so the names you see are not real.
+            All {chapters.length} chapters in one video ({full.duration}).{' '}
+            {narrated
+              ? 'A voice reads each step aloud, and the captions at the bottom say the same thing.'
+              : 'Captions at the bottom of the screen explain each step, and you see every button, pop-up and the emails each action sends.'}{' '}
+            They were recorded with made-up sample members, so the names you see are not real.
           </p>
         </div>
         <div className="card overflow-hidden p-2 sm:p-3">

@@ -24,17 +24,18 @@ test.describe('video guides (2026-11-24)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Support' })).toBeVisible();
   });
 
-  test('the Video Guides page has the full Member’s Guide and 14 chapter clips, all playable files', async ({ page, request }) => {
+  test('the Video Guides page has the full Member’s Guide and 15 chapter clips, all playable files', async ({ page, request }) => {
     await login(page, users.member, undefined, '/video-guides');
     await expect(page.getByRole('heading', { name: 'The full tour' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Chapter by chapter' })).toBeVisible();
     const chapters = page.locator('section[aria-labelledby="chapters-h"] ol > li');
-    await expect(chapters).toHaveCount(14);
+    // 15 since the 2026-12-08 re-recording (new Leaderboard chapter; Getting help shows Suggest a Website Change).
+    await expect(chapters).toHaveCount(15);
     await expect(chapters.first().getByRole('heading')).toHaveText('1. Logging in for the first time');
 
     const sources = await page.locator('video source').evaluateAll((els) => els.map((e) => (e as HTMLSourceElement).getAttribute('src')));
     const posters = await page.locator('video').evaluateAll((els) => els.map((e) => (e as HTMLVideoElement).getAttribute('poster')));
-    expect(sources).toHaveLength(15);
+    expect(sources).toHaveLength(16);
     for (const url of [...sources, ...posters]) {
       const res = await request.head(url!);
       expect(res.status(), url!).toBe(200);

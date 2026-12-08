@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'changed',
+    title: 'Video Guides re-recorded for members and admins, with the latest menus, buttons and pop-ups',
+    details:
+      'Every chapter of the Member’s Guide (now 15, with a new Leaderboard chapter and Suggest a Website Change under Getting help) and the Admin Guide (now 19, with a new Changelog chapter for Super Admins). After each action that sends an email, the video shows that email as it arrives and says who gets it. Captions explain each step; there is no voice-over this time.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
     ref: '6021b91',
     title: 'Wide tables have big ◀ ▶ buttons to scroll sideways, and a “Swipe to see more” hint on phones',
     details:
@@ -57,6 +64,7 @@ export const changelog: readonly ChangelogEntry[] = [
     title: 'Suggest a Website Change: a pop-up for ideas and problems with the website',
     details:
       'Support → Suggest a Website Change opens it on any page; there is also a button on Contact Us. Members choose the kind (something isn’t working, change something, add something new), the page (filled in for them) and what they’d like. The website team checks new suggestions every day. No email is sent.',
+    ref: '8c9d6e2',
   },
   {
     date: '2026-12-08',
