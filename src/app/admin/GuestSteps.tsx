@@ -6,6 +6,7 @@ import { inviteToApply, sendZoomLink } from '@/app/actions/admin';
 import {
   acceptGuest,
   approveApplicant,
+  approveVotedMembership,
   archiveGuest,
   castFinalVote,
   confirmPanelSlot,
@@ -19,6 +20,7 @@ import {
   saveBackgroundNotes,
   sendMemberAnnouncement,
   sendReceivedEmail,
+  sendVotingInvitation,
   setBackgroundDecision,
   setBackgroundItem,
   setInterviewComment,
@@ -49,6 +51,7 @@ import {
   previousStage,
   stageRank,
   stepState,
+  votePassed,
   type GuestFlow,
   type GuestStep,
   type InterviewDecision,
@@ -110,13 +113,13 @@ type Ask =
   /** The "please welcome" email to all members (owner, 2026-12-08); `guestId` when it comes from the guest list. */
   | { kind: 'announce'; g: { id: string; name: string }; profileId?: string; guestId?: string }
   | { kind: 'panel_email'; g: { id: string; name: string }; interviewId: string }
-  | { kind: 'reject' | 'undo' | 'received' | 'vote' | 'forward' | 'background' | 'interviews'; g: GuestCardData };
+  | { kind: 'reject' | 'undo' | 'received' | 'vote' | 'forward' | 'background' | 'interviews' | 'approve_membership' | 'voting_invite'; g: GuestCardData };
 
 type Ctx = {
   ask: (a: Ask) => void;
   /**
    * Runs an action that returns a message; the result is shown at the bottom of the screen. `keep`: the pop-up stays
-   * open (Background Check, Interviews, Final Vote are worked in their pop-up).
+   * open (Background Check, Interviews, Voting are worked in their pop-up).
    */
   run: (
     g: { id: string; name: string },
@@ -127,7 +130,7 @@ type Ctx = {
   pending: boolean;
   /** Everyone on the Management list, for the Interviewer dropdowns (owner, 2026-12-05). */
   interviewers: PanelistOption[];
-  /** The signed-in admin (owner, 2026-12-08: each votes for themselves in the Final Vote). */
+  /** The signed-in admin (owner, 2026-12-08: each votes for themselves in Voting). */
   meId: string;
   /** The latest data of a guest, so an open pop-up shows each change as it is saved. */
   fresh: (g: GuestCardData) => GuestCardData;
@@ -300,7 +303,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
             {g.name} gets the “membership approved” email with the link to set up their profile (and to choose a password if their application came on paper),
             and joins the members’ newsletter list.
           </p>
-          {reminder('Membership Approved')}
+          {reminder('Membership Approval')}
           {actions(
             <>
               <button
@@ -349,7 +352,7 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
             Every member gets a “Please welcome {g.name}!” email with their business, category, email, phone and website, asking them to welcome {first} at the
             next meeting. The next meeting’s slides welcome them too, and the Team Leader gets a reminder the day before.
           </p>
-          {asking.guestId ? reminder('Membership Approved') : null}
+          {asking.guestId ? reminder('Membership Approval') : null}
           {actions(
             <>
               <button
@@ -409,13 +412,12 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
         </Modal>
       );
     }
-    case 'undo': {
-      const back = previousStage(asking.g.stage);
+    case 'undo':
       return (
         <Modal open close={close} title={`Undo: take back ${first}’s membership approval?`}>
           <p className="m-0">
-            Their account goes back to pending, so they leave the members’ directory until they are approved again. They move back to the{' '}
-            {back ? 'Final Vote' : 'previous step'}. No email is sent.
+            Their account goes back to pending, so they leave the members’ directory until they are approved again. They move back to the Membership Approval,
+            waiting for Approve membership (the votes stay). No email is sent.
           </p>
           {actions(
             <>
@@ -429,7 +431,6 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
           )}
         </Modal>
       );
-    }
     case 'received':
       return (
         <Modal open close={close} title={`Email ${first} that their application was received?`}>
@@ -448,6 +449,50 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
       );
     case 'vote':
       return <VoteDialog g={asking.g} close={close} />;
+    // Owner, 2026-12-09: the formal approval after the vote; the welcome email pop-up follows.
+    case 'approve_membership':
+      return (
+        <Modal open close={close} title={`Approve ${first}’s membership?`}>
+          <p className="m-0">
+            The vote approved {g.name}. Approving makes them a member
+            {asking.g.paperApplication ? ' (their application came on paper, so the website makes their member account)' : ''}. Nothing is emailed yet: the next
+            pop-up asks about the welcome email.
+          </p>
+          {actions(
+            <>
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(g, approveVotedMembership, form({ id: g.id }))}>
+                {pending ? 'Approving…' : 'Approve membership'}
+              </button>
+              <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+                Cancel
+              </button>
+            </>,
+          )}
+        </Modal>
+      );
+    // Owner, 2026-12-09: "Send Voting Invitation to All Management".
+    case 'voting_invite': {
+      const n = asking.g.votes.length;
+      return (
+        <Modal open close={close} title="Send Voting Invitation to All Management?">
+          <p className="m-0">
+            Everyone on the Management list who votes ({n} {n === 1 ? 'person' : 'people'}) gets an email: {g.name} passed the interviews and is up for their
+            vote, with a link to vote here. Nothing is emailed to {first}.
+          </p>
+          {asking.g.votingInvitedOn ? <Muted>The voting invitation was last sent {asking.g.votingInvitedOn}. Sending again works as a reminder.</Muted> : null}
+          {actions(
+            <>
+              <button type="button" className="btn btn-primary" disabled={pending || !n} onClick={() => run(g, sendVotingInvitation, form({ id: g.id }))}>
+                {pending ? 'Sending…' : 'Send to all Management'}
+              </button>
+              <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
+                Cancel
+              </button>
+            </>,
+          )}
+        </Modal>
+      );
+    }
     case 'forward':
       return <ForwardDialog g={asking.g} close={close} />;
   }
@@ -665,7 +710,7 @@ function InterviewComment({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
 export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
   const { ask, run, meId } = useSteps();
   const reminders = guestReminders(g).filter((r) => r.step === step);
-  const state = stepState(g.stage, step, atVote(g));
+  const state = stepState(g.stage, step, atVote(g), votePassed(g));
   const reached = (s: Parameters<typeof stageRank>[0]) => stageRank(g.stage) >= stageRank(s);
   const tel = g.phone ? (
     <a href={`tel:${g.phone.replace(/[^\d+]/g, '')}`} className="font-bold">
@@ -880,9 +925,10 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
       break;
     }
 
-    // Owner, 2026-12-05: the decision moved to Final Vote; this column shows the result and the welcome email.
+    // Owner, 2026-12-09: Voting comes first; here, after the vote approves them, someone presses Approve membership, then
+    // the welcome email to them and the announcement to all members.
     case 'membership':
-      if (g.declined) break;
+      if (g.declined || g.membershipDeclined) break;
       if (g.status === 'joined') {
         body.push(
           <Pill key="p" tone="green">
@@ -928,18 +974,18 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
               </LinkForm>
             </div>,
           );
-      } else if (g.membershipDeclined)
+      } else if (votePassed(g))
         body.push(
-          <Pill key="p" tone="red">
-            Not approved
-          </Pill>,
+          <Btn key="b" primary onClick={() => ask({ kind: 'approve_membership', g })} sr={`for ${g.name}`}>
+            Approve membership
+          </Btn>,
         );
-      else if (reached('application_done')) body.push(<Muted key="w">After the Final Vote</Muted>);
+      else if (reached('application_done')) body.push(<Muted key="w">After Voting</Muted>);
       break;
 
     case 'vote':
       if (g.declined) break;
-      if (g.status === 'joined')
+      if (g.status === 'joined' || votePassed(g))
         body.push(
           <Pill key="p" tone="green">
             Approved
@@ -967,14 +1013,27 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
         // Owner, 2026-12-08: each person on the Management list votes; the majority decides.
         const t = finalVoteTally(g.votes);
         const mine = g.votes.find((v) => v.voterId === meId);
+        // Owner, 2026-12-09: the voting invitation to all of Management, confirmed in a pop-up.
         body.push(
+          g.votingInvitedOn ? (
+            <div key="inv" className="flex flex-col items-start gap-0.5">
+              <Muted>Voting invitation sent {g.votingInvitedOn}</Muted>
+              <button type="button" className={linkButton} onClick={() => ask({ kind: 'voting_invite', g })}>
+                Send again<span className="sr-only"> the voting invitation for {g.name}</span>
+              </button>
+            </div>
+          ) : (
+            <Btn key="inv" primary onClick={() => ask({ kind: 'voting_invite', g })} sr={`(${g.name})`}>
+              Send Voting Invitation to All Management
+            </Btn>
+          ),
           <Pill key="t" tone="amber">
             {t.approve} approve · {t.disapprove} disapprove
           </Pill>,
           <Muted key="n">
             {t.waiting} of {g.votes.length} still to vote · {t.needed} decide
           </Muted>,
-          <Btn key="b" primary={!!mine && !mine.vote} onClick={() => ask({ kind: 'vote', g })} sr={`for ${g.name}`}>
+          <Btn key="b" primary={!!mine && !mine.vote && !!g.votingInvitedOn} onClick={() => ask({ kind: 'vote', g })} sr={`for ${g.name}`}>
             {mine ? (mine.vote ? 'Change my vote' : 'Vote') : 'See the votes'}
           </Btn>,
         );
@@ -995,7 +1054,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
   );
 }
 
-/** The guest's interviews are passed (two done and approved): they wait for the Final Vote (owner, 2026-12-08). */
+/** The guest's interviews are passed (two done and approved): they are at Voting (owner, 2026-12-08). */
 const atVote = (g: GuestCardData) => g.stage === 'interview' && g.interviewDone;
 
 /** "Undo: back to …": moves the guest back one step, taking back what moved them on. */
@@ -1010,7 +1069,13 @@ export function UndoStep({ g }: { g: GuestCardData }) {
     );
   const back = previousStage(g.stage);
   if (!back) return null;
-  const label = atVote(g) ? 'back to Interviews' : g.stage === 'approved' ? `back to ${guestStepLabels.vote}` : `back to ${stageStepLabel(back)}`;
+  const label = votePassed(g)
+    ? `back to ${guestStepLabels.vote}`
+    : atVote(g)
+      ? 'back to Interviews'
+      : g.stage === 'approved'
+        ? 'take back the membership approval'
+        : `back to ${stageStepLabel(back)}`;
   return (
     <button
       type="button"
@@ -1038,7 +1103,7 @@ export function forwardQuestion(g: GuestCardData): string | null {
     case 'application_done':
       return 'Background Check';
     case 'interview':
-      return g.interviewDone ? 'Final Vote' : 'Interviews';
+      return votePassed(g) ? 'Approve membership' : g.interviewDone ? 'Voting' : 'Interviews';
   }
 }
 
@@ -1047,7 +1112,16 @@ export function ForwardStep({ g }: { g: GuestCardData }) {
   const { ask, pending } = useSteps();
   const q = forwardQuestion(g);
   if (!q) return null;
-  const kind = g.stage === 'application_done' ? 'background' : g.stage === 'interview' ? (g.interviewDone ? 'vote' : 'interviews') : 'forward';
+  const kind =
+    g.stage === 'application_done'
+      ? 'background'
+      : g.stage === 'interview'
+        ? votePassed(g)
+          ? 'approve_membership'
+          : g.interviewDone
+            ? 'vote'
+            : 'interviews'
+        : 'forward';
   return (
     <button type="button" className={linkButton} disabled={pending} onClick={() => ask({ kind, g })}>
       Forward: {q} →<span className="sr-only"> ({g.name})</span>
@@ -1352,11 +1426,11 @@ function InterviewsDialog({ g: given, close }: { g: GuestCardData; close: () => 
     <Modal open close={close} title={`Interviews: ${g.name}`} wide>
       <p className="m-0">
         Choose up to three interviewers from Management. After each interview, press Interview Done, then choose Approve or Disapprove and press Confirm. When{' '}
-        <strong>two interviews are done and approved</strong>, {first} moves on to the Final Vote. Nothing is emailed to {first}. <GuidelinesLink />
+        <strong>two interviews are done and approved</strong>, {first} moves on to Voting. Nothing is emailed to {first}. <GuidelinesLink />
       </p>
       <p className="m-0">
         {g.interviewDone ? (
-          <Pill tone="green">Passed: on to the Final Vote</Pill>
+          <Pill tone="green">Passed: on to Voting</Pill>
         ) : (
           <Pill tone={t.blocked ? 'red' : 'amber'}>
             Approved {t.approve} of {INTERVIEWS_TO_PASS} needed · {t.done} done
@@ -1382,7 +1456,7 @@ function InterviewsDialog({ g: given, close }: { g: GuestCardData; close: () => 
 }
 
 /**
- * Final Vote pop-up (owner, 2026-12-08): everyone on the Management list with their vote so far, and the signed-in
+ * Voting pop-up (owner, 2026-12-08; "Final Vote" until 2026-12-09): everyone on the Management list with their vote so far, and the signed-in
  * admin's own Approve / Disapprove with Confirm. The majority of everyone who votes decides.
  */
 function VoteDialog({ g: given, close }: { g: GuestCardData; close: () => void }) {
@@ -1393,12 +1467,12 @@ function VoteDialog({ g: given, close }: { g: GuestCardData; close: () => void }
   const [vote, setVote] = useState<'' | 'approve' | 'disapprove'>('');
   const id = useId();
   const first = g.name.split(' ')[0];
-  const decided = g.status === 'joined' || !!g.membershipDeclined;
+  const decided = g.status === 'joined' || !!g.membershipDeclined || votePassed(g);
   return (
-    <Modal open close={close} title={`Final Vote: ${g.name}`}>
+    <Modal open close={close} title={`Voting: ${g.name}`}>
       <p className="m-0">
-        Everyone on the Management list votes. The majority decides: {t.needed} of {g.votes.length} votes. The vote that reaches {t.needed} approves {first}{' '}
-        (then asks about the “membership approved” email) or disapproves them (no email; call them).
+        Everyone on the Management list votes. The majority decides: {t.needed} of {g.votes.length} votes. The vote that reaches {t.needed} approves {first} (on
+        to the Membership Approval, where someone presses Approve membership and sends the welcome email) or disapproves them (no email; call them).
       </p>
       <p className="m-0">
         <Pill tone="amber">
@@ -1418,7 +1492,7 @@ function VoteDialog({ g: given, close }: { g: GuestCardData; close: () => void }
         ))}
       </ul>
       {decided ? (
-        <Muted>The Final Vote is decided.</Muted>
+        <Muted>The vote is decided.</Muted>
       ) : mine ? (
         <div className="flex flex-wrap items-end gap-2">
           <div>
@@ -1485,16 +1559,16 @@ export function ApplicationDetails({ name, app }: { name: string; app: Applicati
   );
 }
 
-/** Six-part progress bar: one part per step, filled as the guest moves on. */
+/** Seven-part progress bar: one part per step, filled as the guest moves on. */
 export function GuestProgress({ g }: { g: GuestCardData }) {
-  const { step, done } = guestProgress(g.stage, atVote(g));
+  const { step, done } = guestProgress(g.stage, atVote(g), votePassed(g));
   const n = GUEST_STEPS.length;
   const label = g.declined
     ? 'Rejected'
     : g.stage === 'approved'
       ? 'Member'
       : g.membershipDeclined
-        ? 'Final Vote: disapproved'
+        ? 'Voting: disapproved'
         : `Step ${step + 1} of ${n}: ${guestStepLabels[GUEST_STEPS[step]!]}`;
   return (
     <div className="flex flex-col gap-1">

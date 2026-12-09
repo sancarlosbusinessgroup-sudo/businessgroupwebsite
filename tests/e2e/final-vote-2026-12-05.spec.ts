@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { STACK, expectAccessible, login, serviceKey, users } from './support';
 
+// Owner, 2026-12-09: the Final Vote is now "Voting", followed by the Membership Approval (Approve membership).
 // Owner, 2026-12-05: "Forward" on every guest (the step's decision in a pop-up, then the email option), the Final Vote
 // column, an update email to the Membership Committee at every step, application forms kept from paper or PDF (the
 // Final Vote then makes the member account), and a 30-day deadline with a reminder every Monday.
@@ -114,7 +115,7 @@ test('Forward through every step: decision pop-ups, the email options, committee
     await page.reload();
     await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 5 of 7: Interviews');
 
-    // 5. Two interviews done and approved (written here), then Forward → the Final Vote pop-up. The test admin joins the
+    // 5. Two interviews done and approved (written here), then Forward → the Voting pop-up ("Final Vote" until 2026-12-09). The test admin joins the
     //    Management list; the other voters' votes are written first, so the admin's vote decides.
     const [added] = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test voter', sort_order: 99, profile_id: adminId });
     try {
@@ -128,11 +129,20 @@ test('Forward through every step: decision pop-ups, the email options, committee
       const needed = Math.floor(voters.length / 2) + 1;
       for (const v of others.slice(0, needed - 1)) await rest('guest_final_votes', 'POST', { guest_id: g!.id, voter_id: v, vote: 'approve' });
       await page.reload();
-      await expect(forward()).toHaveText(/^Forward: Final Vote →/);
+      await expect(forward()).toHaveText(/^Forward: Voting →/);
       await forward().click();
-      const voteDialog = page.getByRole('dialog', { name: `Final Vote: ${name}` });
+      const voteDialog = page.getByRole('dialog', { name: `Voting: ${name}` });
       await voteDialog.getByLabel('Your vote').selectOption('approve');
       await voteDialog.getByRole('button', { name: `Confirm my vote for ${name}` }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Your vote decided it: approved.' })).toBeVisible();
+      const [voted] = await emailsTo(committee, new RegExp(`^Guest update: ${name}, Membership Approval$`));
+      expect(voted?.textContent).toContain('Voting: APPROVED by the majority of Management.');
+      await voteDialog.getByRole('button', { name: 'Close' }).click();
+      // Owner, 2026-12-09: then the Membership Approval, where someone presses Approve membership.
+      await page.reload();
+      await expect(forward()).toHaveText(/^Forward: Approve membership →/);
+      await forward().click();
+      await page.getByRole('dialog', { name: 'Approve Fern’s membership?' }).getByRole('button', { name: 'Approve membership' }).click();
       await page.getByRole('dialog', { name: 'Email Fern that their membership is approved?' }).getByRole('button', { name: 'Send email' }).click();
       await page.getByRole('dialog', { name: 'Email all members to welcome Fern?' }).getByRole('button', { name: 'Not now' }).click();
     } finally {
@@ -148,7 +158,7 @@ test('Forward through every step: decision pop-ups, the email options, committee
     // The paper answers became their member application.
     expect((await rest(`member_applications?profile_id=eq.${pid}&select=product_service`))[0]?.product_service).toBe('Wedding and event flowers');
     const [vote] = await emailsTo(committee, new RegExp(`^Guest update: ${name}, Membership Approved$`));
-    expect(vote?.textContent).toContain('Final Vote: APPROVED by the majority of Management.');
+    expect(vote?.textContent).toContain('Membership APPROVED. They are now a member.');
     await page.reload();
     await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Member');
     await expect(forward()).toHaveCount(0);

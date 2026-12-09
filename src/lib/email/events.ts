@@ -5,7 +5,7 @@ import 'server-only';
 import { applicationPdfBlocks, applicationPdfName, submittedAtLabel, type SubmittedApplication } from '../application-pdf';
 import { referralStatusLabels, site } from '../content';
 import { buildPdf } from '../pdf';
-import { GUEST_STEPS, applicationDue, guestProgress, guestStepLabels, isGuestStage } from '../guest-pipeline';
+import { GUEST_STEPS, applicationDue, finalVoteTally, guestProgress, guestStepLabels, isGuestStage } from '../guest-pipeline';
 import { roleParts } from '../leadership';
 import { formatMeetingDate, formatMeetingTime, formatMoney, formatShortDate } from '../dates';
 import { createAdminClient } from '../supabase/admin';
@@ -294,13 +294,32 @@ export async function loadCommittee(): Promise<Recipient[]> {
   });
 }
 
-/** The step a guest is on, for the committee's update ("Application Form", "Final Vote", "Membership Approved"). */
-function stepNow(g: { pipeline_stage: string; one_on_ones_done_at: string | null; declined_at: string | null; membership_declined_at: string | null }) {
+/** The step a guest is on, for the committee's update ("Application Form", "Voting", "Membership Approval"). */
+function stepNow(
+  g: { pipeline_stage: string; one_on_ones_done_at: string | null; declined_at: string | null; membership_declined_at: string | null },
+  votePassed = false,
+) {
   if (g.declined_at) return 'Rejected';
-  if (g.membership_declined_at) return 'Final Vote: not approved';
-  if (g.pipeline_stage === 'approved') return guestStepLabels.membership;
+  if (g.membership_declined_at) return 'Voting: not approved';
+  if (g.pipeline_stage === 'approved') return 'Membership Approved';
   const stage = isGuestStage(g.pipeline_stage) ? g.pipeline_stage : 'review';
-  return guestStepLabels[GUEST_STEPS[guestProgress(stage, !!g.one_on_ones_done_at).step]!];
+  return guestStepLabels[GUEST_STEPS[guestProgress(stage, !!g.one_on_ones_done_at, votePassed).step]!];
+}
+
+/** Whether Management's vote approved a guest (owner, 2026-12-09): the majority of the Management list with an admin login. */
+async function guestVotePassed(db: NonNullable<ReturnType<typeof createAdminClient>>, guestId: string): Promise<boolean> {
+  const [{ data: leaders }, { data: votes }] = await Promise.all([
+    db.from('leadership').select('profile:profiles(id, role, status)').not('profile_id', 'is', null),
+    db.from('guest_final_votes').select('voter_id, vote').eq('guest_id', guestId),
+  ]);
+  const ids = new Set<string>();
+  for (const l of leaders ?? []) {
+    const p = (Array.isArray(l.profile) ? l.profile[0] : l.profile) as { id: string; role: string; status: string } | null;
+    if (p && p.role === 'admin' && p.status === 'approved') ids.add(p.id);
+  }
+  return (
+    finalVoteTally([...ids].map((id) => ({ voterId: id, name: '', vote: votes?.find((v) => v.voter_id === id)?.vote ?? null, at: null }))).result === 'approve'
+  );
 }
 
 /**
@@ -326,7 +345,8 @@ export async function onGuestStep(guestId: string, update: string, actorId?: str
     committee.map((c) => c.id),
     'visitors',
   );
-  const step = stepNow(g);
+  const atVote = g.pipeline_stage === 'interview' && !!g.one_on_ones_done_at && !g.membership_declined_at && !g.declined_at;
+  const step = stepNow(g, atVote && (await guestVotePassed(db, g.id)));
   // Every update is its own email: the same step can happen again after an Undo.
   const key = `${g.id}:${Date.now()}`;
   for (const c of committee) {

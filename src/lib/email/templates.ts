@@ -143,7 +143,7 @@ const prefsFooter = (siteUrl: string) =>
 const accountFooter = `You get this email because of your ${site.name} account.`;
 
 /**
- * The "membership approved" email (owner, 2026-12-05: offered after the Final Vote approves a guest). `newAccount`: the
+ * The "membership approved" email (owner, 2026-12-05: offered once a guest's membership is approved, after the vote). `newAccount`: the
  * site made their account at the vote (their application came on paper), so they first choose a password.
  */
 export function welcomeEmail(o: { siteUrl: string; firstName: string; newAccount?: boolean }): Email {
@@ -886,6 +886,42 @@ export function guestStepUpdateEmail(o: {
       ],
       cta: { label: 'Open Guest Invites & Applications', href: `${o.siteUrl}/admin/guests` },
       footer: `You get this email because you are on the ${site.name} Membership Committee or get its guest updates.`,
+    }),
+  };
+}
+
+/**
+ * "Send Voting Invitation to All Management" (owner, 2026-12-09): a guest passed the interviews and is up for the vote.
+ * Everyone on the Management list who votes gets it, after an admin confirms.
+ */
+export function votingInvitationEmail(o: {
+  siteUrl: string;
+  toFirstName: string;
+  guestName: string;
+  business?: string | null;
+  by?: string | null;
+  /** How many people vote (the Management list). */
+  voters: number;
+}): Email {
+  const needed = Math.floor(o.voters / 2) + 1;
+  const list: [string, string][] = [['Guest', o.guestName]];
+  if (o.business) list.push(['Business', o.business]);
+  if (o.by) list.push(['Sent by', o.by]);
+  return {
+    subject: `Please vote: ${o.guestName} for membership`,
+    ...layout({
+      siteUrl: o.siteUrl,
+      preheader: `${o.guestName} passed the interviews and is up for your vote.`,
+      heading: `Your vote: ${o.guestName}`,
+      blocks: [
+        { p: `Hi ${o.toFirstName}, ${o.guestName} passed the interviews and is up for the Management vote.` },
+        { list },
+        {
+          p: `Please log in and vote Approve or Disapprove in the Voting column of Guest Invites & Applications. The majority decides: ${needed} of ${o.voters} votes. You can change your vote until it is decided.`,
+        },
+      ],
+      cta: { label: 'Vote now', href: `${o.siteUrl}/admin/guests` },
+      footer: `You get this email because you are on the ${site.name} Management list.`,
     }),
   };
 }

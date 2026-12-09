@@ -16,6 +16,7 @@ import {
   applicationWait,
   isGuestStage,
   stepState,
+  votePassed,
   zoomLinkSender,
 } from '@/lib/guest-pipeline';
 import {
@@ -176,7 +177,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
 
   // Background Check (owner, 2026-12-08): ticked items, who ticked them and who decided.
   const ids = guests.map((g) => g.id);
-  const [checksRes, votesRes, announcedRes, viewer] = await Promise.all([
+  const [checksRes, votesRes, announcedRes, viewer, invitesToVoteRes] = await Promise.all([
     ids.length
       ? supabase.from('guest_background_checks').select('guest_id, item, checked_at, checked_by, note').in('guest_id', ids)
       : Promise.resolve({ data: [] as { guest_id: string; item: string; checked_at: string; checked_by: string | null; note: string | null }[] }),
@@ -185,6 +186,8 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       : Promise.resolve({ data: [] as { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at: string }[] }),
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'new_member_announcement').eq('status', 'sent').order('created_at').limit(2000),
     getViewer(),
+    // Owner, 2026-12-09: when the voting invitation last went to Management (one email per person, same key).
+    supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'voting_invitation').eq('status', 'sent').order('created_at').limit(2000),
   ]);
   const peopleIds = [
     ...new Set([
@@ -202,7 +205,8 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const votesByGuest = new Map<string, NonNullable<typeof votesRes.data>>();
   for (const v of votesRes.data ?? []) votesByGuest.set(v.guest_id, [...(votesByGuest.get(v.guest_id) ?? []), v]);
   const announcedOn = lastSent(announcedRes.data);
-  // Final Vote (owner, 2026-12-08): everyone on the Management list with an admin login votes.
+  const votingInvitedOn = lastSent(invitesToVoteRes.data);
+  // Voting (owner, 2026-12-08): everyone on the Management list with an admin login votes.
   const voters: { id: string; name: string }[] = [];
   for (const l of leadersRes.data ?? []) {
     const p = firstOf(l.profile) as { id: string; first_name: string; last_name: string; role: string; status: string } | null;
@@ -266,6 +270,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
         const x = (votesByGuest.get(g.id) ?? []).find((r) => r.voter_id === v.id);
         return { voterId: v.id, name: v.name, vote: x?.vote ?? null, at: x ? stamp(x.voted_at) : null };
       }),
+      votingInvitedOn: votingInvitedOn.get(g.id) ?? null,
       archived: !!g.archived_at,
       announcedOn: memberId ? (announcedOn.get(memberId) ?? null) : null,
       announceDismissed: !!g.announce_dismissed_at,
@@ -395,7 +400,11 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                       </div>
                     </td>
                     {GUEST_STEPS.map((s) => {
-                      const st = g.declined ? (s === 'accept' ? 'declined' : 'off') : stepState(g.stage, s, g.stage === 'interview' && g.interviewDone);
+                      const st = g.declined
+                        ? s === 'accept'
+                          ? 'declined'
+                          : 'off'
+                        : stepState(g.stage, s, g.stage === 'interview' && g.interviewDone, votePassed(g));
                       // The top edge of each step cell is one part of the guest's progress bar.
                       const bar = st === 'declined' ? 'border-t-red' : st === 'done' ? 'border-t-teal' : st === 'current' ? 'border-t-accent' : 'border-t-line';
                       return (

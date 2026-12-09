@@ -91,6 +91,7 @@ export default async function PanelInterviewPage({ params }: { params: Promise<{
     interviewDone: !!guest.one_on_ones_done_at,
     background: emptyBackground(),
     votes: [],
+    votingInvitedOn: null,
     archived: false,
     announcedOn: null,
     announceDismissed: false,

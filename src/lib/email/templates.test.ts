@@ -333,3 +333,16 @@ describe('management recap email (owner, 2026-10-30)', () => {
     expect(e.text).toContain('Nothing needs attention right now.');
   });
 });
+
+describe('voting invitation email (owner, 2026-12-09)', () => {
+  it('names the guest, who sent it and how many votes decide, and links to the guest list', () => {
+    const e = t.votingInvitationEmail({ siteUrl, toFirstName: 'Ana', guestName: 'Gina <Guest>', business: 'G & Co', by: 'Bo Admin', voters: 10 });
+    expect(e.subject).toBe('Please vote: Gina <Guest> for membership');
+    expect(e.html).toContain('Gina &lt;Guest&gt;');
+    expect(e.html).toContain('G &amp; Co');
+    expect(e.text).toContain('Hi Ana');
+    expect(e.text).toContain('Sent by: Bo Admin');
+    expect(e.text).toContain('6 of 10 votes');
+    expect(e.html).toContain('https://example.test/admin/guests');
+  });
+});

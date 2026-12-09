@@ -179,15 +179,15 @@ export function buildActionItems(d: ActionInput): ActionItem[] {
           ? {
               ...base,
               key: `guest-${g.id}`,
-              title: `Final Vote for ${g.name}`,
-              detail: `Applied ${short(app.created_at)}; two interviews approved. Everyone on the Management list votes; the majority decides.`,
+              title: `Voting for ${g.name}`,
+              detail: `Applied ${short(app.created_at)}; two interviews approved. Everyone on the Management list votes; the majority decides. Then Membership Approval.`,
               tone: 'amber',
             }
           : {
               ...base,
               key: `guest-${g.id}`,
               title: `Background Check and interviews for ${g.name}`,
-              detail: `Applied ${short(app.created_at)}. Approve the Background Check; then two interviews done and approved take them to the Final Vote.`,
+              detail: `Applied ${short(app.created_at)}. Approve the Background Check; then two interviews done and approved take them to Voting.`,
               tone: 'teal',
             },
       );

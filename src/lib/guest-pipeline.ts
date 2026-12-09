@@ -25,7 +25,7 @@ export const guestStageHints: Record<GuestStage, string> = {
   zoom_sent: 'Accepted. Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   send_application: 'They have been to a Zoom. Send the application form when the Membership Committee agrees.',
   application_done: 'They filled in the application. Check their background online, then approve the Background Check.',
-  interview: 'Interviews with members of Management. Two interviews done and approved move them on to the Final Vote.',
+  interview: 'Interviews with members of Management. Two interviews done and approved move them on to Voting.',
   approved: 'Welcome aboard: their membership is approved.',
 };
 
@@ -76,7 +76,10 @@ export function groupByStage<C extends { stage: GuestStage; changedAt: string }>
 // Final Vote once their interviews are done (the "interview" stage with the interviews marked done).
 
 // Owner, 2026-12-08: "Background Check" between Application Form and Interviews (seven steps).
-export const GUEST_STEPS = ['accept', 'zoom', 'form', 'background', 'panel', 'membership', 'vote'] as const;
+// Owner, 2026-12-09: "Final Vote" is now "Voting" and comes before "Membership Approval" (was "Membership Approved").
+// Voting is where Management votes; Membership Approval is the formal approval after the vote passes: someone presses
+// Approve membership and the welcome email goes to the new member.
+export const GUEST_STEPS = ['accept', 'zoom', 'form', 'background', 'panel', 'vote', 'membership'] as const;
 export type GuestStep = (typeof GUEST_STEPS)[number];
 
 export const guestStepLabels: Record<GuestStep, string> = {
@@ -85,22 +88,29 @@ export const guestStepLabels: Record<GuestStep, string> = {
   form: 'Application Form',
   background: 'Background Check',
   panel: 'Interviews',
-  membership: 'Membership Approved',
-  vote: 'Final Vote',
+  vote: 'Voting',
+  membership: 'Membership Approval',
 };
 
 const VOTE_STEP = GUEST_STEPS.indexOf('vote');
 const MEMBERSHIP_STEP = GUEST_STEPS.indexOf('membership');
-const stepOfStage: Record<GuestStage, number> = { review: 0, zoom_sent: 1, send_application: 2, application_done: 3, interview: 4, approved: VOTE_STEP };
+const stepOfStage: Record<GuestStage, number> = {
+  review: 0,
+  zoom_sent: 1,
+  send_application: 2,
+  application_done: 3,
+  interview: 4,
+  approved: MEMBERSHIP_STEP,
+};
 
 /**
- * How far along a guest is: the step they are on (0–5), and how many of the six are complete. `atVote`: their
- * interviews are done, so they wait for the Final Vote.
+ * How far along a guest is: the step they are on (0–6), and how many of the seven are complete. `atVote`: their
+ * interviews are passed, so they are at Voting. `votePassed`: the vote approved them, so they wait for the Membership
+ * Approval.
  */
-export function guestProgress(stage: GuestStage, atVote = false): { step: number; done: number } {
-  if (stage === 'approved') return { step: VOTE_STEP, done: GUEST_STEPS.length };
-  // "Membership Approved" fills only with the approval, so a guest at the vote has five steps done.
-  if (stage === 'interview' && atVote) return { step: VOTE_STEP, done: MEMBERSHIP_STEP };
+export function guestProgress(stage: GuestStage, atVote = false, votePassed = false): { step: number; done: number } {
+  if (stage === 'approved') return { step: MEMBERSHIP_STEP, done: GUEST_STEPS.length };
+  if (stage === 'interview' && atVote) return votePassed ? { step: MEMBERSHIP_STEP, done: MEMBERSHIP_STEP } : { step: VOTE_STEP, done: VOTE_STEP };
   const step = stepOfStage[stage];
   return { step, done: step };
 }
@@ -113,21 +123,20 @@ export const guestStepHints: Record<GuestStep, string> = {
   background:
     'Press Background Check to look them up online (website, LinkedIn, Google and Yelp reviews, BBB, licenses). Tick each item you checked and add notes. Approving it moves them on to the Interviews.',
   panel:
-    'Press Interviews to choose up to three interviewers from Management. Each interview is marked done, then approved or disapproved. Two interviews done and approved move them on to the Final Vote.',
-  membership: 'Shows the result of the Final Vote, the welcome email to them, and the announcement to all members.',
-  vote: 'Everyone on the Management list votes Approve or Disapprove. The majority decides. Approving then offers the “membership approved” email; disapproving sends no email (call them).',
+    'Press Interviews to choose up to three interviewers from Management. Each interview is marked done, then approved or disapproved. Two interviews done and approved move them on to Voting.',
+  vote: 'Send the voting invitation to all of Management. Everyone on the Management list votes Approve or Disapprove; the majority decides. Approved moves them on to the Membership Approval; disapproved sends no email (call them).',
+  membership:
+    'After the vote approves them: press Approve membership to make them a member, then send the welcome email to them and the announcement to all members.',
 };
 
 /** The step (column of the guest list) a stage belongs to, by name: "Undo: back to Zoom Link". */
 export const stageStepLabel = (stage: GuestStage) => guestStepLabels[GUEST_STEPS[stepOfStage[stage]]!];
 
 /** "done", "current" or "todo" for one step of a guest. */
-export function stepState(stage: GuestStage, step: GuestStep, atVote = false): 'done' | 'current' | 'todo' {
+export function stepState(stage: GuestStage, step: GuestStep, atVote = false, votePassed = false): 'done' | 'current' | 'todo' {
   if (stage === 'approved') return 'done';
-  // Membership Approved is a result, never a step to work on.
-  if (step === 'membership') return 'todo';
   const i = GUEST_STEPS.indexOf(step);
-  const { step: at } = guestProgress(stage, atVote);
+  const { step: at } = guestProgress(stage, atVote, votePassed);
   return i < at ? 'done' : i === at ? 'current' : 'todo';
 }
 
@@ -262,7 +271,7 @@ export function interviewSeats(
   });
 }
 
-/** Owner, 2026-12-08: two interviews done and approved move a guest on to the Final Vote. */
+/** Owner, 2026-12-08: two interviews done and approved move a guest on to Voting (was "Final Vote"). */
 export const INTERVIEWS_TO_PASS = 2;
 
 /**
@@ -363,7 +372,7 @@ export function backgroundTally(b: BackgroundCheck): { checked: number; total: n
   return { checked, total: BACKGROUND_ITEMS.length, complete: checked === BACKGROUND_ITEMS.length };
 }
 
-// --- Final Vote (owner, 2026-12-08) ---------------------------------------------------------------------------------
+// --- Voting (owner, 2026-12-08; called "Final Vote" until 2026-12-09) -------------------------------------------------
 // Everyone on the Management list votes for themselves (Approve or Disapprove). The majority decides: more than half
 // of everyone who can vote. The decision is made the moment one side has that many votes.
 
@@ -385,6 +394,14 @@ export function finalVoteTally(votes: FinalVote[]): {
   return { approve, disapprove, waiting, needed, result, tied: !result && waiting === 0 && votes.length > 0 };
 }
 
+/**
+ * Owner, 2026-12-09: the vote approved them, and they wait for the Membership Approval (someone presses Approve
+ * membership, then the welcome email). Not once they are a member or the vote disapproved them.
+ */
+export function votePassed(g: { stage: GuestStage; interviewDone: boolean; status: string; membershipDeclined: unknown; votes: FinalVote[] }): boolean {
+  return g.stage === 'interview' && g.interviewDone && g.status !== 'joined' && !g.membershipDeclined && finalVoteTally(g.votes).result === 'approve';
+}
+
 /** What a guest's steps need to show their buttons, states and reminders. */
 export type GuestFlow = {
   name: string;
@@ -400,14 +417,16 @@ export type GuestFlow = {
   formDue: { on: string; overdue: boolean } | null;
   /** Their application came back on paper or as a PDF (kept with the guest until they are approved). */
   paperApplication: boolean;
-  /** Their interviews are passed (two done and approved, owner 2026-12-08): they are at the Final Vote. */
+  /** Their interviews are passed (two done and approved, owner 2026-12-08): they are at Voting. */
   interviewDone: boolean;
   /** The three interviewers (owner, 2026-12-05), always three seats. */
   interviews: InterviewSeat[];
   /** Background Check (owner, 2026-12-08). */
   background: BackgroundCheck;
-  /** Final Vote (owner, 2026-12-08): one entry per person on the Management list. */
+  /** Voting (owner, 2026-12-08): one entry per person on the Management list. */
   votes: FinalVote[];
+  /** When the latest voting invitation went to Management (owner, 2026-12-09). */
+  votingInvitedOn: string | null;
   /** Put away from the guest list (owner, 2026-12-08). */
   archived: boolean;
   /** The "please welcome" email to all members (owner, 2026-12-08). */
@@ -469,12 +488,15 @@ export function guestReminders(g: GuestFlow): GuestReminder[] {
     out.push({ step: 'panel', text: `Too many interviews disapproved to reach two approvals. Call ${g.name}${phone}, or archive them.`, tone: 'red' });
   if (g.membershipDeclined) {
     if (!g.membershipDeclined.called)
-      out.push({ step: 'vote', text: `Call ${g.name}${phone}: the Final Vote did not approve them (no email is sent).`, tone: 'red' });
+      out.push({ step: 'vote', text: `Call ${g.name}${phone}: the vote did not approve them (no email is sent).`, tone: 'red' });
   } else if (g.status === 'joined') {
     if (!g.welcomeSentOn && !g.welcomeDismissed) out.push({ step: 'membership', text: 'Approval email not sent yet.', tone: 'amber' });
     if (!g.announcedOn && !g.announceDismissed) out.push({ step: 'membership', text: 'Members not told about them yet.', tone: 'teal' });
+  } else if (votePassed(g)) {
+    out.push({ step: 'membership', text: 'The vote approved them: press Approve membership.', tone: 'amber' });
   } else if (g.stage === 'interview' && g.interviewDone) {
     const t = finalVoteTally(g.votes);
+    if (!g.votingInvitedOn && !t.approve && !t.disapprove) out.push({ step: 'vote', text: 'Voting invitation not sent to Management yet.', tone: 'amber' });
     if (t.tied) out.push({ step: 'vote', text: 'The vote is tied. Someone can change their vote, or talk it over at Management.', tone: 'amber' });
     else if (t.waiting) out.push({ step: 'vote', text: `Waiting for ${t.waiting} of ${g.votes.length} votes (${t.needed} decide).`, tone: 'teal' });
   }

@@ -26,6 +26,7 @@ import {
   previousStage,
   rankSlots,
   stepState,
+  votePassed,
   zoomLinkSender,
   type GuestFlow,
 } from './guest-pipeline';
@@ -92,6 +93,7 @@ const flowFor = (o: Partial<GuestFlow> = {}): GuestFlow => ({
   interviews: interviewSeats([]),
   background: emptyBackground(),
   votes: [],
+  votingInvitedOn: null,
   archived: false,
   announcedOn: null,
   announceDismissed: false,
@@ -119,6 +121,7 @@ describe('guest steps (owner, 2026-11-25)', () => {
     interviews: interviewSeats([]),
     background: emptyBackground(),
     votes: [],
+    votingInvitedOn: null,
     archived: false,
     announcedOn: null,
     announceDismissed: false,
@@ -136,8 +139,9 @@ describe('guest steps (owner, 2026-11-25)', () => {
       'Application Form',
       'Background Check',
       'Interviews',
-      'Membership Approved',
-      'Final Vote',
+      // Owner, 2026-12-09: "Final Vote" is now "Voting", before "Membership Approval" (was "Membership Approved").
+      'Voting',
+      'Membership Approval',
     ]);
   });
 
@@ -159,13 +163,18 @@ describe('guest steps (owner, 2026-11-25)', () => {
     expect(stepState('approved', 'vote')).toBe('done');
   });
 
-  it('interviews done: the guest is at the Final Vote; Membership Approved fills only with the approval', () => {
+  it('interviews done: the guest is at Voting; once the vote approves them, at the Membership Approval (owner, 2026-12-09)', () => {
     expect(guestProgress('interview')).toEqual({ step: 4, done: 4 });
-    expect(guestProgress('interview', true)).toEqual({ step: 6, done: 5 });
+    expect(guestProgress('interview', true)).toEqual({ step: 5, done: 5 });
     expect(stepState('interview', 'panel', true)).toBe('done');
     expect(stepState('interview', 'vote', true)).toBe('current');
     expect(stepState('interview', 'membership', true)).toBe('todo');
     expect(stepState('interview', 'vote')).toBe('todo');
+    // The vote approved them: Voting is done, Membership Approval is the step to work on.
+    expect(guestProgress('interview', true, true)).toEqual({ step: 6, done: 6 });
+    expect(stepState('interview', 'vote', true, true)).toBe('done');
+    expect(stepState('interview', 'membership', true, true)).toBe('current');
+    expect(guestProgress('approved')).toEqual({ step: 6, done: 7 });
   });
 
   it('application forms: 30 days from the latest email, overdue after that (owner, 2026-12-05)', () => {
@@ -260,7 +269,8 @@ describe('guest steps (owner, 2026-11-25)', () => {
     );
     expect(guestReminders(flow({ ...base, panel: panel({ status: 'scheduled', when: 'Tue' }) }))[0]!.text).toBe('Interview time not emailed to the guest yet.');
     expect(guestReminders(flow({ ...base, panel: panel({ status: 'scheduled', when: 'Tue', guestEmailed: true }) }))).toEqual([]);
-    expect(guestReminders(flow({ ...base, interviewDone: true, panel: panel({}) }))).toEqual([]);
+    // Owner, 2026-12-09: at Voting the only reminder is the voting invitation, here already sent.
+    expect(guestReminders(flow({ ...base, interviewDone: true, votingInvitedOn: 'Dec 9, 2026', panel: panel({}) }))).toEqual([]);
   });
 
   it('ranks proposed times: nobody says no, then most yes, then most maybe, then earliest', () => {
@@ -451,6 +461,27 @@ describe('Final Vote (owner, 2026-12-08)', () => {
   it('odd numbers: 2 of 3 decide', () => {
     expect(finalVoteTally(cast(2, 0).slice(0, 3))).toMatchObject({ needed: 2, result: 'approve' });
     expect(finalVoteTally([])).toMatchObject({ result: null, tied: false });
+  });
+
+  it('reminds to send the voting invitation until it is sent or someone votes (owner, 2026-12-09)', () => {
+    const at = { stage: 'interview' as const, status: 'applied' as const, interviewDone: true };
+    expect(guestReminders(flowFor({ ...at, votes: cast(0, 0) }))).toEqual([
+      { step: 'vote', text: 'Voting invitation not sent to Management yet.', tone: 'amber' },
+      { step: 'vote', text: 'Waiting for 10 of 10 votes (6 decide).', tone: 'teal' },
+    ]);
+    expect(guestReminders(flowFor({ ...at, votes: cast(0, 0), votingInvitedOn: 'Dec 9, 2026' }))).toEqual([
+      { step: 'vote', text: 'Waiting for 10 of 10 votes (6 decide).', tone: 'teal' },
+    ]);
+  });
+
+  it('an approved vote waits for Approve membership in the Membership Approval (owner, 2026-12-09)', () => {
+    const at = { stage: 'interview' as const, status: 'applied' as const, interviewDone: true };
+    const passed = flowFor({ ...at, votes: cast(6, 0) });
+    expect(votePassed(passed)).toBe(true);
+    expect(guestReminders(passed)).toEqual([{ step: 'membership', text: 'The vote approved them: press Approve membership.', tone: 'amber' }]);
+    expect(votePassed(flowFor({ ...at, votes: cast(5, 0) }))).toBe(false);
+    expect(votePassed(flowFor({ ...at, votes: cast(6, 0), interviewDone: false }))).toBe(false);
+    expect(votePassed(flowFor({ ...at, votes: cast(6, 0), status: 'joined' }))).toBe(false);
   });
 
   it('reminds who is still to vote, and about a tie', () => {

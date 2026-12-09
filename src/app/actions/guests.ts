@@ -174,21 +174,30 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
     await db.from('guest_requests').update({ membership_declined_at: null, membership_declined_by: null, membership_called_at: null }).eq('id', id);
     // Owner, 2026-12-08: the votes are taken back with the decision, so Management votes again.
     await db.from('guest_final_votes').delete().eq('guest_id', id);
-    await log(db, id, viewer.userId, 'reopened', 'Final Vote decision undone (votes cleared)');
-    tell(id, 'The Final Vote “disapprove” was taken back and the votes cleared: Management votes again.', viewer.userId);
+    await log(db, id, viewer.userId, 'reopened', 'Voting decision undone (votes cleared)');
+    tell(id, 'The vote “disapprove” was taken back and the votes cleared: Management votes again.', viewer.userId);
     refresh();
     return { status: 'success', message: 'Undone: the votes were cleared and Management votes again.' };
   }
 
   const stage = g.pipeline_stage as GuestStage;
-  // At the Final Vote (interviews passed): back to Interviews. The interview decisions and votes are taken back.
+  // Owner, 2026-12-09: the vote approved them and they wait for the Membership Approval: back to Voting. The votes are
+  // taken back, so Management votes again.
+  if (stage === 'interview' && g.one_on_ones_done_at && g.status !== 'joined' && (await votingResult(db, id)) === 'approve') {
+    await db.from('guest_final_votes').delete().eq('guest_id', id);
+    await log(db, id, viewer.userId, 'reopened', 'Voting “approve” undone (votes cleared)');
+    tell(id, 'The vote “approve” was taken back and the votes cleared: Management votes again.', viewer.userId);
+    refresh();
+    return { status: 'success', message: 'Moved back to Voting: the votes were cleared and Management votes again.' };
+  }
+  // At Voting (interviews passed): back to Interviews. The interview decisions and votes are taken back.
   if (stage === 'interview' && g.one_on_ones_done_at) {
     const { error } = await db.from('guest_requests').update({ one_on_ones_done_at: null, stage_changed_at: now }).eq('id', id);
     if (error) return { status: 'error', message: GENERIC };
     await db.from('guest_interviews').update({ decision: null, decided_at: null, decided_by: null }).eq('guest_id', id);
     await db.from('guest_final_votes').delete().eq('guest_id', id);
     await log(db, id, viewer.userId, 'interview', 'Back to Interviews (decisions and votes taken back)');
-    tell(id, 'Moved back from the Final Vote to Interviews. The interview decisions and any votes were taken back.', viewer.userId);
+    tell(id, 'Moved back from Voting to Interviews. The interview decisions and any votes were taken back.', viewer.userId);
     refresh();
     return { status: 'success', message: 'Moved back to Interviews.' };
   }
@@ -225,14 +234,14 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
       revalidatePath('/members');
     }
     if (g.status === 'joined') update.status = 'applied';
-    await db.from('guest_final_votes').delete().eq('guest_id', id);
+    // Owner, 2026-12-09: the votes stay; they are back at the Membership Approval, waiting for Approve membership.
   }
   // The status trigger only moves cards forward, so the stage set here stays.
   const { error } = await db.from('guest_requests').update(update).eq('id', id);
   if (error) return { status: 'error', message: GENERIC };
   await log(db, id, viewer.userId, 'stage', back);
-  const label = stage === 'approved' ? guestStepLabels.vote : stageStepLabel(back);
-  tell(id, `Moved back to ${label}${stage === 'approved' ? ' (their membership approval and the votes were taken back)' : ''}.`, viewer.userId);
+  const label = stage === 'approved' ? guestStepLabels.membership : stageStepLabel(back);
+  tell(id, `Moved back to ${label}${stage === 'approved' ? ' (their membership approval was taken back; the votes stay)' : ''}.`, viewer.userId);
   refresh();
   return { status: 'success', message: `Moved back to ${label}.` };
 }
@@ -707,7 +716,7 @@ async function profileName(db: Db, id: string | null) {
 
 /**
  * The guest's "interviews passed" mark follows the seats (owner, 2026-12-08): set when two interviews are done and
- * approved, cleared otherwise. Passing takes them to the Final Vote.
+ * approved, cleared otherwise. Passing takes them to Voting.
  */
 async function syncInterviewsDone(db: Db, guestId: string) {
   const rows = await interviewRows(db, guestId);
@@ -808,14 +817,14 @@ export async function setInterviewDecision(_prev: ActionState, formData: FormDat
   tell(
     guestId,
     nowPassed
-      ? `Interview ${seat} (${name}): ${word?.toLowerCase()}. Two interviews are done and approved. Next: the Final Vote by Management.`
+      ? `Interview ${seat} (${name}): ${word?.toLowerCase()}. Two interviews are done and approved. Next: Voting by Management.`
       : `Interview ${seat} (${name}): ${word ? word.toLowerCase() : 'decision taken back'}.`,
     viewer.userId,
   );
   refresh();
   return {
     status: 'success',
-    message: nowPassed ? `${word} by ${name}. Two interviews approved: on to the Final Vote.` : word ? `${word} by ${name}.` : 'Decision taken back.',
+    message: nowPassed ? `${word} by ${name}. Two interviews approved: on to Voting.` : word ? `${word} by ${name}.` : 'Decision taken back.',
   };
 }
 
@@ -1003,7 +1012,7 @@ async function paperApplication(db: Db, guestId: string) {
 }
 
 /**
- * Makes the website account for a guest approved by the Final Vote whose application came on paper (they have no
+ * Makes the website account for a guest approved at the Membership Approval whose application came on paper (they have no
  * account yet). No password: the approval email asks them to choose one. Needs the server key.
  */
 async function createMemberAccount(guestId: string): Promise<{ id: string } | { error: string }> {
@@ -1044,8 +1053,9 @@ async function createMemberAccount(guestId: string): Promise<{ id: string } | { 
 }
 
 /**
- * Final Vote: Approve (owner, 2026-12-05). Makes them a member (and, for a paper application, makes their account
- * first). No email: the pop-up then asks whether to send the "membership approved" email.
+ * Membership Approval (owner, 2026-12-05; a step of its own after Voting since 2026-12-09). Makes them a member (and,
+ * for a paper application, makes their account first). No email: the pop-up then asks whether to send the "membership
+ * approved" (welcome) email.
  */
 async function approveMembership(viewer: { userId: string }, id: string): Promise<ActionState> {
   const db = await createClient();
@@ -1064,20 +1074,35 @@ async function approveMembership(viewer: { userId: string }, id: string): Promis
     return { status: 'error', message: 'Their category is full. Raise its seats under “Category seats”, or ask them to pick another category.' };
   if (error || !data?.length) return { status: 'error', message: GENERIC };
   await db.from('guest_requests').update({ membership_declined_at: null, membership_declined_by: null, membership_called_at: null }).eq('id', id);
-  await log(
-    db,
-    id,
-    viewer.userId,
-    'note',
-    made ? 'Final Vote: approved by majority (member account made from their paper application)' : 'Final Vote: approved by majority',
-  );
-  tell(id, 'Final Vote: APPROVED by the majority of Management. They are now a member. Next: the “membership approved” email to them.', viewer.userId);
+  await log(db, id, viewer.userId, 'note', made ? 'Membership approved (member account made from their paper application)' : 'Membership approved');
+  tell(id, 'Membership APPROVED. They are now a member. Next: the welcome (“membership approved”) email to them.', viewer.userId);
   // Onboarding row and the members' newsletter list (not an email to them); the email waits for the confirm.
   const admin = createAdminClient();
   if (admin) await admin.from('member_onboarding').upsert({ profile_id: profileId }, { onConflict: 'profile_id', ignoreDuplicates: true });
   revalidatePath('/members');
   refresh();
-  return { status: 'success', message: 'Your vote decided it: approved. They are now a member.', values: { ask: 'welcome' } };
+  return { status: 'success', message: 'Membership approved. They are now a member.', values: { ask: 'welcome' } };
+}
+
+/**
+ * Membership Approval (owner, 2026-12-09): after the vote approves a guest, someone presses Approve membership. It
+ * makes them a member, then the pop-up asks about the welcome email.
+ */
+export async function approveVotedMembership(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const id = idOf(formData);
+  if (!id) return { status: 'error', message: GENERIC };
+  const db = await createClient();
+  const { data: g } = await db
+    .from('guest_requests')
+    .select('pipeline_stage, status, declined_at, one_on_ones_done_at, membership_declined_at')
+    .eq('id', id)
+    .maybeSingle();
+  if (!g || g.declined_at) return { status: 'error', message: GENERIC };
+  if (g.status === 'joined' || g.pipeline_stage === 'approved') return { status: 'error', message: 'They are already a member.' };
+  if (g.pipeline_stage !== 'interview' || !g.one_on_ones_done_at || g.membership_declined_at || (await votingResult(db, id)) !== 'approve')
+    return { status: 'error', message: 'Membership Approval opens once the vote has approved them.' };
+  return approveMembership(viewer, id);
 }
 
 /** Send the "membership approved" (welcome) email after the admin confirms. It also adds them to the newsletter list. */
@@ -1113,7 +1138,7 @@ export async function sendWelcomeEmail(_prev: ActionState, formData: FormData): 
   };
 }
 
-/** Whether a member has ever logged in (an account made at the Final Vote has not). */
+/** Whether a member has ever logged in (an account made at the Membership Approval has not). */
 async function hasSignedIn(profileId: string): Promise<boolean> {
   const admin = createAdminClient();
   if (!admin) return true;
@@ -1134,7 +1159,7 @@ export async function dismissWelcomeEmail(formData: FormData): Promise<void> {
   refresh();
 }
 
-/** Final Vote: Disapprove by majority. No email goes out; a reminder to call them shows with their phone number. */
+/** Voting: Disapprove by majority. No email goes out; a reminder to call them shows with their phone number. */
 async function declineMembership(viewer: { userId: string }, id: string): Promise<ActionState> {
   const db = await createClient();
   const a = await applicantOf(db, id);
@@ -1149,18 +1174,18 @@ async function declineMembership(viewer: { userId: string }, id: string): Promis
     .eq('id', id)
     .select('phone');
   if (error || !data?.length) return { status: 'error', message: GENERIC };
-  await log(db, id, viewer.userId, 'declined', 'Final Vote: disapproved by majority. Call them');
+  await log(db, id, viewer.userId, 'declined', 'Voting: disapproved by majority. Call them');
   const phone = data[0]?.phone;
   tell(
     id,
-    `Final Vote: DISAPPROVED by the majority of Management. No email was sent to them: someone needs to call them${phone ? ` on ${phone}` : ''}.`,
+    `Voting: DISAPPROVED by the majority of Management. No email was sent to them: someone needs to call them${phone ? ` on ${phone}` : ''}.`,
     viewer.userId,
   );
   refresh();
   return { status: 'success', message: `Your vote decided it: disapproved. No email was sent: please call them${phone ? ` on ${phone}` : ''}.` };
 }
 
-/** Everyone who votes in the Final Vote (owner, 2026-12-08): the people on the Management list with an admin login. */
+/** Everyone who votes in Voting (owner, 2026-12-08): the people on the Management list with an admin login. */
 async function loadVoters(db: Db): Promise<{ id: string; name: string }[]> {
   const { data } = await db
     .from('leadership')
@@ -1181,10 +1206,17 @@ async function loadVoters(db: Db): Promise<{ id: string; name: string }[]> {
   return out;
 }
 
+/** The result of a guest's vote so far ('approve', 'disapprove' or null), counted over today's Management list. */
+async function votingResult(db: Db, id: string): Promise<'approve' | 'disapprove' | null> {
+  const [voters, { data: rows }] = await Promise.all([loadVoters(db), db.from('guest_final_votes').select('voter_id, vote').eq('guest_id', id)]);
+  return finalVoteTally(voters.map((v) => ({ voterId: v.id, name: v.name, vote: rows?.find((r) => r.voter_id === v.id)?.vote ?? null, at: null }))).result;
+}
+
 /**
- * Final Vote (owner, 2026-12-08): the admin casts (or changes, or takes back) their own vote. Only people on the
- * Management list vote, and nobody can skip it. The vote that gives one side a majority of everyone who can vote
- * decides: Approve makes them a member (then asks about the welcome email), Disapprove leaves a reminder to call them.
+ * Voting (owner, 2026-12-08; "Final Vote" until 2026-12-09): the admin casts (or changes, or takes back) their own vote.
+ * Only people on the Management list vote, and nobody can skip it. The vote that gives one side a majority of everyone
+ * who can vote decides: Approve moves them on to the Membership Approval (owner, 2026-12-09: someone then presses
+ * Approve membership), Disapprove leaves a reminder to call them.
  */
 export async function castFinalVote(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await requireAdmin();
@@ -1199,10 +1231,16 @@ export async function castFinalVote(_prev: ActionState, formData: FormData): Pro
     .maybeSingle();
   if (!g || g.declined_at) return { status: 'error', message: GENERIC };
   if (g.pipeline_stage !== 'interview' || !g.one_on_ones_done_at)
-    return { status: 'error', message: 'The Final Vote opens once two interviews are done and approved.' };
-  if (g.membership_declined_at || g.status === 'joined') return { status: 'error', message: 'The Final Vote is already decided.' };
+    return { status: 'error', message: 'Voting opens once two interviews are done and approved.' };
+  if (g.membership_declined_at || g.status === 'joined') return { status: 'error', message: 'The vote is already decided.' };
   const voters = await loadVoters(db);
-  if (!voters.some((v) => v.id === viewer.userId)) return { status: 'error', message: 'Only the people on the Management list vote in the Final Vote.' };
+  if (!voters.some((v) => v.id === viewer.userId)) return { status: 'error', message: 'Only the people on the Management list vote.' };
+  const tallyNow = async () => {
+    const { data: rows } = await db.from('guest_final_votes').select('voter_id, vote').eq('guest_id', id);
+    return finalVoteTally(voters.map((v) => ({ voterId: v.id, name: v.name, vote: rows?.find((r) => r.voter_id === v.id)?.vote ?? null, at: null })));
+  };
+  // Owner, 2026-12-09: an approved vote is decided; it waits for the Membership Approval (Undo opens the vote again).
+  if ((await tallyNow()).result === 'approve') return { status: 'error', message: 'The vote is already decided: approved.' };
   const vote = parsed.data || null;
   const { error } = vote
     ? await db
@@ -1210,17 +1248,85 @@ export async function castFinalVote(_prev: ActionState, formData: FormData): Pro
         .upsert({ guest_id: id, voter_id: viewer.userId, vote, voted_at: new Date().toISOString() }, { onConflict: 'guest_id,voter_id' })
     : await db.from('guest_final_votes').delete().eq('guest_id', id).eq('voter_id', viewer.userId);
   if (error) return { status: 'error', message: GENERIC };
-  await log(db, id, viewer.userId, 'note', vote ? `Final Vote: voted to ${vote}` : 'Final Vote: vote taken back');
-  const { data: rows } = await db.from('guest_final_votes').select('voter_id, vote').eq('guest_id', id);
-  const t = finalVoteTally(voters.map((v) => ({ voterId: v.id, name: v.name, vote: rows?.find((r) => r.voter_id === v.id)?.vote ?? null, at: null })));
-  if (vote && t.result === 'approve') return approveMembership(viewer, id);
+  await log(db, id, viewer.userId, 'note', vote ? `Voting: voted to ${vote}` : 'Voting: vote taken back');
+  const t = await tallyNow();
+  if (vote && t.result === 'approve') {
+    await log(db, id, viewer.userId, 'note', 'Voting: approved by majority. Next: Membership Approval');
+    tell(id, 'Voting: APPROVED by the majority of Management. Next: the Membership Approval (Approve membership, then the welcome email).', viewer.userId);
+    refresh();
+    return { status: 'success', message: 'Your vote decided it: approved. Next: press Approve membership in the Membership Approval column.' };
+  }
   if (vote && t.result === 'disapprove') return declineMembership(viewer, id);
   const where = `${t.approve} approve, ${t.disapprove} disapprove, ${t.waiting} still to vote (${t.needed} of ${voters.length} decide)`;
-  tell(id, `Final Vote: a vote was ${vote ? 'cast' : 'taken back'}. So far ${where}.`, viewer.userId);
+  tell(id, `Voting: a vote was ${vote ? 'cast' : 'taken back'}. So far ${where}.`, viewer.userId);
   refresh();
   return {
     status: 'success',
     message: vote ? `Your vote is saved. So far: ${where}.${t.tied ? ' It is a tie.' : ''}` : `Your vote was taken back. So far: ${where}.`,
+  };
+}
+
+/**
+ * "Send Voting Invitation to All Management" (owner, 2026-12-09): once a guest is up for the vote, an admin confirms in
+ * a pop-up and everyone on the Management list who votes gets an email asking them to vote. It can be sent again (as a
+ * reminder); each send is its own email.
+ */
+export async function sendVotingInvitation(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const id = idOf(formData);
+  if (!id) return { status: 'error', message: GENERIC };
+  const db = await createClient();
+  const { data: g } = await db
+    .from('guest_requests')
+    .select('first_name, last_name, business_name, pipeline_stage, status, declined_at, one_on_ones_done_at, membership_declined_at')
+    .eq('id', id)
+    .maybeSingle();
+  if (!g || g.declined_at) return { status: 'error', message: GENERIC };
+  if (g.pipeline_stage !== 'interview' || !g.one_on_ones_done_at)
+    return { status: 'error', message: 'Voting opens once two interviews are done and approved.' };
+  if (g.membership_declined_at || g.status === 'joined' || (await votingResult(db, id))) return { status: 'error', message: 'The vote is already decided.' };
+  const voters = await loadVoters(db);
+  if (!voters.length) return { status: 'error', message: 'Nobody on the Management list has an admin login yet.' };
+  const people = await loadRecipients(voters.map((v) => v.id));
+  const { data: me } = await db.from('profiles').select('first_name, last_name').eq('id', viewer.userId).maybeSingle();
+  const guestName = `${g.first_name} ${g.last_name}`;
+  const key = `${id}:${Date.now()}`;
+  let sent = 0;
+  let skipped = 0;
+  let failed = 0;
+  for (const v of voters) {
+    const r = people.get(v.id);
+    if (!r) {
+      failed++;
+      continue;
+    }
+    const out = await deliver({
+      kind: 'voting_invitation',
+      dedupeKey: key,
+      to: { email: r.email, name: `${r.firstName} ${r.lastName}`, profileId: r.id },
+      email: T.votingInvitationEmail({
+        siteUrl: siteUrl(),
+        toFirstName: r.firstName,
+        guestName,
+        business: g.business_name,
+        by: me ? `${me.first_name} ${me.last_name}` : null,
+        voters: voters.length,
+      }),
+    });
+    if (out === 'sent' || out === 'duplicate') sent++;
+    else if (out === 'skipped') skipped++;
+    else failed++;
+  }
+  if (!sent && skipped) return { status: 'error', message: 'Email is not set up yet.' };
+  if (!sent) return { status: 'error', message: 'Could not send. Try again.' };
+  await log(db, id, viewer.userId, 'note', `Voting invitation sent to Management (${sent} of ${voters.length})`);
+  tell(id, `The voting invitation was emailed to all of Management (${sent} of ${voters.length}).`, viewer.userId);
+  refresh();
+  return {
+    status: 'success',
+    message: failed
+      ? `Voting invitation sent to ${sent} of ${voters.length}. ${failed} could not be sent: try again later.`
+      : `Voting invitation sent to all ${sent} of Management.`,
   };
 }
 
