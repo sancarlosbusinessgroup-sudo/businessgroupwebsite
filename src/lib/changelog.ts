@@ -37,8 +37,9 @@ export const changeKindLabels: Record<ChangeKind, string> = {
 export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
-    date: '2026-12-08',
+    date: '2026-12-09',
     kind: 'changed',
+    ref: 'd02e949',
     title: 'Admin Video Guides: Guest Invites & Applications and Members now have a voice-over',
     details:
       'A voice reads each caption aloud in these two chapters, and in the full tour where they come. Members is re-recorded and longer: filters, adding a past member, editing a profile, the admin role, fixing what a member filed, photo and logo, and approving a pending member with the welcome email. Both chapters are marked “Voice-over” on the page.',
