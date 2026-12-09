@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../database.types';
-import { buildActionItems, type ActionItem } from '../admin-action-items';
+import { buildActionItems, splitDone, type ActionItem, type DoneActionItem } from '../admin-action-items';
 import { managementRecapsEnabled } from '../email/cron';
 import { createAdminClient } from '../supabase/admin';
 import { absencesFor, memberSince } from './attendance';
@@ -12,9 +12,26 @@ const DAY = 86_400_000;
 
 /**
  * Gathers what the Overview's "Items that Need Immediate Action" list needs (owner, 2026-11-24), with the signed-in
- * admin's client (RLS: admins read all of these). Callers must have checked requireAdmin().
+ * admin's client (RLS: admins read all of these), leaving out those an admin marked DONE. Callers must have checked
+ * requireAdmin().
  */
 export async function loadActionItems(db: Db, now = new Date()): Promise<ActionItem[]> {
+  return (await loadActionItemsWithDone(db, now)).open;
+}
+
+/**
+ * The list split into what still needs doing and what an admin marked DONE by hand (owner, 2026-12-09). If the marks
+ * can't be read (e.g. before the migration), everything counts as open.
+ */
+export async function loadActionItemsWithDone(db: Db, now = new Date()): Promise<{ open: ActionItem[]; done: DoneActionItem[] }> {
+  const [items, marks] = await Promise.all([
+    workOutActionItems(db, now),
+    db.from('action_items_done').select('item_key, item_title, done_by_name, done_at').order('done_at', { ascending: false }).limit(500),
+  ]);
+  return splitDone(items, marks.data ?? []);
+}
+
+async function workOutActionItems(db: Db, now: Date): Promise<ActionItem[]> {
   const nowIso = now.toISOString();
   const recent = new Date(now.getTime() - 90 * DAY).toISOString();
   const [lastRes, nextRes, membersRes, corrRes, pendingRes, guestsRes, zoomSentRes, applyRes, failedRes, onboardRes, callsRes, panelsRes] = await Promise.all([

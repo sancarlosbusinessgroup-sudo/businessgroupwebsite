@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildActionItems, type ActionInput } from './admin-action-items';
+import { buildActionItems, splitDone, type ActionInput } from './admin-action-items';
 
 const now = new Date('2026-11-24T20:00:00Z');
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
@@ -121,5 +121,36 @@ describe('Items that Need Immediate Action (owner, 2026-11-24)', () => {
     expect(items.map((i) => i.key)).toEqual(['absences', 'corrections', 'emails', 'onboarding']);
     expect(items.find((i) => i.key === 'emails')!.href).toBe('/admin/history#email-logs');
     expect(items.find((i) => i.key === 'corrections')!.title).toBe('1 attendance correction request to look at');
+  });
+});
+
+describe('splitDone (DONE on the notifications, owner 2026-12-09)', () => {
+  const item = (key: string, title: string, tone: 'red' | 'amber' | 'teal' = 'amber') => ({ key, title, detail: '', tab: 'Attendance', href: '/admin', tone });
+  const items = [
+    item('attendance', 'Take attendance for the Dec 7, 2026 meeting', 'red'),
+    item('guest-g1', 'Send Gina Guest the Zoom link'),
+    item('emails', '2 emails failed'),
+  ];
+
+  it('hides what was marked done and lists it newest first with who and when', () => {
+    const { open, done } = splitDone(items, [
+      { item_key: 'emails', item_title: '2 emails failed', done_by_name: 'Ana Admin', done_at: '2026-12-08T10:00:00Z' },
+      { item_key: 'attendance', item_title: 'Take attendance for the Dec 7, 2026 meeting', done_by_name: 'Ben Admin', done_at: '2026-12-09T10:00:00Z' },
+    ]);
+    expect(open.map((i) => i.key)).toEqual(['guest-g1']);
+    expect(done.map((i) => [i.key, i.doneBy, i.doneAt])).toEqual([
+      ['attendance', 'Ben Admin', '2026-12-09T10:00:00Z'],
+      ['emails', 'Ana Admin', '2026-12-08T10:00:00Z'],
+    ]);
+  });
+
+  it('shows the task again when it comes back changed (next meeting, next step, new count)', () => {
+    const { open, done } = splitDone(items, [
+      { item_key: 'attendance', item_title: 'Take attendance for the Nov 30, 2026 meeting', done_by_name: 'A', done_at: '2026-12-01T10:00:00Z' },
+      { item_key: 'guest-g1', item_title: 'Accept or reject Gina Guest', done_by_name: 'A', done_at: '2026-12-01T10:00:00Z' },
+      { item_key: 'emails', item_title: '1 email failed', done_by_name: 'A', done_at: '2026-12-01T10:00:00Z' },
+    ]);
+    expect(open).toEqual(items);
+    expect(done).toEqual([]);
   });
 });

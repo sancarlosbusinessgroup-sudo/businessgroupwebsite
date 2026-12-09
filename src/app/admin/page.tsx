@@ -6,11 +6,12 @@ import { Notice, Pill } from '@/components/ui';
 import type { ActionTone } from '@/lib/admin-action-items';
 import { isSuperAdmin, requireAdmin } from '@/lib/auth';
 import { adminLinksFor } from '@/lib/content';
-import { loadActionItems } from '@/lib/data/admin-action-items';
+import { loadActionItemsWithDone } from '@/lib/data/admin-action-items';
 import { loadNoInfomercialList } from '@/lib/data/no-infomercial';
 import { NoInfomercialCard } from '@/components/NoInfomercialCard';
 import { getNextMeeting } from '@/lib/data/public';
-import { formatMeetingDate, formatMeetingTime } from '@/lib/dates';
+import { formatMeetingDate, formatMeetingTime, formatShortDate } from '@/lib/dates';
+import { ActionItemDoneButton } from './ActionItemDoneButton';
 import { createClient } from '@/lib/supabase/server';
 import { parseZoomMeetingId } from '@/lib/zoom';
 import { zoomConfigured } from '@/lib/zoom-api';
@@ -35,7 +36,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { error, zoomError } = await searchParams;
   const viewer = await requireAdmin();
   const supabase = await createClient();
-  const [items, next, noInfomercial] = await Promise.all([loadActionItems(supabase), getNextMeeting(), loadNoInfomercialList(supabase)]);
+  const [{ open: items, done }, next, noInfomercial] = await Promise.all([
+    loadActionItemsWithDone(supabase),
+    getNextMeeting(),
+    loadNoInfomercialList(supabase),
+  ]);
   const { data: nextLink } = next ? await supabase.from('meeting_links').select('join_url').eq('meeting_id', next.id).maybeSingle() : { data: null };
   const nextZoomId = parseZoomMeetingId(nextLink?.join_url);
   const tabs = adminLinksFor(isSuperAdmin(viewer)).filter((l) => l.href !== '/admin');
@@ -58,7 +63,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
               {items.map((it) => (
                 <li
-                  key={it.key}
+                  key={`${it.key}\n${it.title}`}
                   className={`border-line flex flex-wrap items-center justify-between gap-3 rounded-xl border border-l-4 p-4 ${toneBar[it.tone]}`}
                 >
                   <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-1">
@@ -69,15 +74,39 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <strong className="text-heading">{it.title}</strong>
                     <span className="text-ink-soft text-[15px]">{it.detail}</span>
                   </div>
-                  <Link href={it.href} className="btn btn-outline btn-sm">
-                    Open {it.tab}
-                    <span aria-hidden="true"> →</span>
-                    <span className="sr-only">: {it.title}</span>
-                  </Link>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Link href={it.href} className="btn btn-outline btn-sm">
+                      Open {it.tab}
+                      <span aria-hidden="true"> →</span>
+                      <span className="sr-only">: {it.title}</span>
+                    </Link>
+                    <ActionItemDoneButton itemKey={it.key} title={it.title} done={false} />
+                  </span>
                 </li>
               ))}
             </ul>
           )}
+          {done.length ? (
+            <details id="action-items-done" className="border-line rounded-xl border p-4">
+              <summary className="text-heading cursor-pointer font-semibold">Marked done ({done.length})</summary>
+              <p className="text-ink-muted mt-2 mb-3 text-sm">
+                Marked done by hand, so they are hidden here and in the notifications for every admin. Undo puts one back.
+              </p>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Marked done">
+                {done.map((it) => (
+                  <li key={`${it.key}\n${it.title}`} className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="min-w-0 flex-[1_1_320px]">
+                      <span className="text-heading block font-semibold">{it.title}</span>
+                      <span className="text-ink-muted block text-sm">
+                        Done by {it.doneBy}, {formatShortDate(new Date(it.doneAt))} · {it.tab}
+                      </span>
+                    </span>
+                    <ActionItemDoneButton itemKey={it.key} title={it.title} done />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </section>
 
         <NoInfomercialCard list={noInfomercial} />
