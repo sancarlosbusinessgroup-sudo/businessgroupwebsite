@@ -39,8 +39,9 @@ export async function requireMember(next: string): Promise<Viewer & { profile: T
   return viewer as Viewer & { profile: Tables<'profiles'> };
 }
 
-export async function requireAdmin(): Promise<Viewer & { profile: Tables<'profiles'> }> {
-  const viewer = await requireMember('/admin');
+/** `next`: where to come back to after logging in (default the admin Overview). */
+export async function requireAdmin(next = '/admin'): Promise<Viewer & { profile: Tables<'profiles'> }> {
+  const viewer = await requireMember(next);
   if (viewer.profile.role !== 'admin') redirect('/dashboard');
   return viewer;
 }

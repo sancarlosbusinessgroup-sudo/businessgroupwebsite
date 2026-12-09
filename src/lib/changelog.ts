@@ -38,6 +38,13 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-09',
+    kind: 'new',
+    title: 'Video Guides: a Copy link button for each chapter, and the link opens that chapter',
+    details:
+      'On Admin → Admin Video Guides and Support → Video Guides, every chapter and the full tour has a Copy link button. The link opens the page at that chapter and outlines it. Someone who isn’t logged in is asked to log in first and then comes back to the same chapter (this also keeps the rest of the address for any other members’ page opened before logging in).',
+  },
+  {
+    date: '2026-12-09',
     kind: 'changed',
     ref: 'e8adb11',
     title: 'Video Guides: every chapter of the Member’s Guide and the Admin Guide now has a voice-over',

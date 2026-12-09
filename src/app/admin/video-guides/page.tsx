@@ -5,6 +5,10 @@ import { HowThisWorks } from '@/components/HowThisWorks';
 import { GuideVideo } from '@/app/video-guides/GuideVideo';
 import { requireAdmin, isSuperAdmin } from '@/lib/auth';
 import { adminGuideVideos } from '@/lib/content';
+import { CopyChapterLink, ScrollToChapter } from '@/app/video-guides/ChapterLink';
+import { FULL_TOUR_SLUG, chapterPath, chapterSlug, linkedChapter } from '@/lib/video-guides';
+
+const PAGE = '/admin/video-guides';
 
 export const metadata: Metadata = { title: 'Admin Video Guides', robots: { index: false, follow: false } };
 
@@ -13,10 +17,12 @@ export const metadata: Metadata = { title: 'Admin Video Guides', robots: { index
  * members' Support → Video Guides. Admins (the whole Management Team) only. The Gallery chapter is listed only for the
  * Super Admins, who are the only ones with that tab.
  */
-export default async function AdminVideoGuidesPage() {
-  const viewer = await requireAdmin();
-  const superAdmin = isSuperAdmin(viewer);
+export default async function AdminVideoGuidesPage({ searchParams }: { searchParams: Promise<{ chapter?: string | string[] }> }) {
   const { full, chapters, narrated } = adminGuideVideos;
+  // A chapter link (owner, 2026-12-09) brings admins who aren't logged in back to the same chapter after logging in.
+  const linked = linkedChapter((await searchParams).chapter, [FULL_TOUR_SLUG, ...chapters.map((c) => chapterSlug(c.file))]);
+  const viewer = await requireAdmin(linked ? chapterPath(PAGE, linked) : PAGE);
+  const superAdmin = isSuperAdmin(viewer);
   const shown = chapters.filter((c) => superAdmin || !('superAdmin' in c && c.superAdmin));
   // Owner, 2026-12-09: some chapters have a voice-over; the rest have captions only.
   const voiced = (c: (typeof chapters)[number]) => 'narrated' in c && c.narrated;
@@ -28,7 +34,12 @@ export default async function AdminVideoGuidesPage() {
         <AdminNav current="/admin/video-guides" />
         <HowThisWorks tab="/admin/video-guides" />
 
-        <section className="flex flex-col gap-4" aria-labelledby="admin-guide-h">
+        <ScrollToChapter slug={linked} />
+        <section
+          id={FULL_TOUR_SLUG}
+          className="data-[linked]:ring-teal flex scroll-mt-24 flex-col gap-4 rounded-2xl data-[linked]:ring-2 data-[linked]:ring-offset-4"
+          aria-labelledby="admin-guide-h"
+        >
           <div className="flex flex-col gap-2">
             <p className="eyebrow m-0">Admin Guide</p>
             <h2 id="admin-guide-h" className="h2">
@@ -46,6 +57,7 @@ export default async function AdminVideoGuidesPage() {
           <div className="card overflow-hidden p-2 sm:p-3">
             <GuideVideo folder="admins-guide" file={full.file} title={full.title} preload="metadata" />
           </div>
+          <CopyChapterLink pagePath={PAGE} slug={FULL_TOUR_SLUG} title={full.title} />
         </section>
 
         <section className="flex flex-col gap-5 pt-4" aria-labelledby="admin-chapters-h">
@@ -54,12 +66,13 @@ export default async function AdminVideoGuidesPage() {
               Chapter by chapter
             </h2>
             <p className="text-ink-soft m-0">
-              One short video per admin tab, in the same order as the tabs above. The Gallery chapter is only in its own clip.
+              One short video per admin tab, in the same order as the tabs above. The Gallery chapter is only in its own clip. Use “Copy link” under a chapter
+              to send someone straight to it.
             </p>
           </div>
           <ol className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((c, i) => (
-              <li key={c.file} className="card flex flex-col gap-3 p-3">
+              <li key={c.file} id={chapterSlug(c.file)} className="card data-[linked]:ring-teal flex scroll-mt-24 flex-col gap-3 p-3 data-[linked]:ring-2">
                 <GuideVideo folder="admins-guide" file={c.file} title={c.title} />
                 <div className="flex flex-col gap-1 px-1 pb-1">
                   <div className="flex items-baseline justify-between gap-3">
@@ -72,6 +85,7 @@ export default async function AdminVideoGuidesPage() {
                     </span>
                   </div>
                   <p className="text-ink-soft m-0 text-[15px]">{c.text}</p>
+                  <CopyChapterLink pagePath={PAGE} slug={chapterSlug(c.file)} title={c.title} />
                 </div>
               </li>
             ))}

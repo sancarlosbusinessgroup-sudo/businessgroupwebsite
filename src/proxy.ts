@@ -56,6 +56,9 @@ export async function proxy(request: NextRequest) {
   const user = claims ? { id: claims.claims.sub, app_metadata: (claims.claims.app_metadata ?? {}) as Record<string, unknown> } : null;
 
   const path = request.nextUrl.pathname;
+  // Where to come back to after logging in or choosing a password: the page with its query string, so a link like
+  // /admin/video-guides?chapter=guests still opens that chapter afterwards (owner, 2026-12-09).
+  const back = `${path}${request.nextUrl.search}`;
   // Only approved members can be logged in (owner, 2026-10-24): any other account is signed out and told why.
   // Only full page loads sign out: link prefetches and in-app requests (which carry Next's `next-url` / `rsc` headers or a
   // non-document fetch destination) must not end the session of someone finishing a password reset.
@@ -86,13 +89,13 @@ export async function proxy(request: NextRequest) {
   if (mustChoose && !CHOOSE_OK.some((p) => path === p || path.startsWith(`${p}/`))) {
     const choose = request.nextUrl.clone();
     choose.pathname = '/choose-password';
-    choose.search = path === '/' ? '' : `?next=${encodeURIComponent(path)}`;
+    choose.search = back === '/' ? '' : `?next=${encodeURIComponent(back)}`;
     return NextResponse.redirect(choose);
   }
   if (!user && MEMBER_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
     const login = request.nextUrl.clone();
     login.pathname = '/login';
-    login.search = `?next=${encodeURIComponent(path)}`;
+    login.search = `?next=${encodeURIComponent(back)}`;
     return NextResponse.redirect(login);
   }
   return response;
