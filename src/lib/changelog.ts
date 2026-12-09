@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'changed',
+    ref: '17c3ab2',
     title: 'Admin Video Guides: Getting to the Admin area, Overview and Guest Invites & Applications re-recorded for the latest changes',
     details:
       'They now show the DONE buttons on the notifications and the Overview, and the new guest steps: the voting invitation email to Management, the vote, then Membership Approval with the welcome emails. The full tour is rebuilt with the new chapters (18:29).',
