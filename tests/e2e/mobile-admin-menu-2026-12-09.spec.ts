@@ -52,3 +52,22 @@ test('computers: the header tab still reads just "Admin"', async ({ page }) => {
   await expect(header.getByRole('button', { name: 'Admin', exact: true })).toBeVisible();
   await expect(header.getByText('Tap to see all', { exact: false })).toBeHidden();
 });
+
+// Owner 2026-12-09: the big row of admin tabs at the top of the admin pages repeats the Admin Menu, so it is hidden on
+// phones and kept on computers.
+test('phones: admin pages have no tab row; the Admin Menu still lists the pages', async ({ page }) => {
+  await login(page, users.admin, undefined, '/admin');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('main').getByRole('navigation', { name: 'Admin sections' })).toBeHidden();
+  await page.locator('button[aria-controls="site-nav"]').click();
+  await page.locator('header').getByRole('button', { name: 'Admin Menu', exact: true }).click();
+  await expect(page.locator('#admin-menu').getByRole('link', { name: 'Meetings', exact: true })).toBeVisible();
+});
+
+test('computers: admin pages still show the tab row', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, users.admin, undefined, '/admin');
+  const tabs = page.getByRole('navigation', { name: 'Admin sections' });
+  await expect(tabs).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+});

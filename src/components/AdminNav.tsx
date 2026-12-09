@@ -7,11 +7,12 @@ export async function AdminNav({ current }: { current: (typeof adminLinks)[numbe
   // Gallery is for Super Admins only (owner, 2026-11-24); other admins don't see the tab.
   const links = adminLinksFor(isSuperAdmin(await getViewer()));
   return (
-    // Even rows of tabs: two columns on phones, four on tablets and laptops, one pill-shaped row on wide screens where
-    // all of them fit (a pill that wrapped onto several rows looked like a blob on phones; owner, 2026-10-24).
+    // Even rows of tabs: four columns on tablets and laptops, one pill-shaped row on wide screens where all of them fit
+    // (owner, 2026-10-24). Hidden on phones (below 768 px), where the header's "Admin Menu" dropdown lists the same
+    // pages (owner, 2026-12-09: "make it show in the desktop version, but hide it in the mobile version").
     <nav
       aria-label="Admin sections"
-      className="bg-line-soft grid grid-cols-2 gap-1.5 rounded-[22px] p-1.5 sm:grid-cols-4 xl:flex xl:flex-wrap xl:self-start xl:rounded-[22px] xl:p-1"
+      className="bg-line-soft hidden gap-1.5 rounded-[22px] p-1.5 md:grid md:grid-cols-4 xl:flex xl:flex-wrap xl:self-start xl:rounded-[22px] xl:p-1"
     >
       {links.map((l) => (
         <Link
