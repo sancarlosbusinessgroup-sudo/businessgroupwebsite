@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'changed',
+    title: 'Phones: the bottom bar for members now has Referrals, One-to-ones and Closed Bus. (Closed Business)',
+    details:
+      'Closed Bus. (short for Closed Business, so every button fits on one line) takes the place of the round chat button on the members’ bottom bar. Members can still start a chat from Support → Contact Us. Visitors still see the chat button beside Log In.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
     title: 'Phones: the Admin button is now a boxed “Admin Menu” bar that shows it opens a list of admin pages',
     details:
       'It has an icon, a round arrow and the line “Tap to see all … admin pages” (“Tap to close” when open), and the open list has a teal edge. On computers the tab still reads “Admin”.',
@@ -48,8 +55,7 @@ export const changelog: readonly ChangelogEntry[] = [
     kind: 'fixed',
     ref: '69d4771',
     title: 'Phones: tapping a page in the Admin menu now closes the menu, so the page can be scrolled right away',
-    details:
-      'The main menu links already did this. Now the Admin dropdown’s links, your name and My profile close the phone menu too.',
+    details: 'The main menu links already did this. Now the Admin dropdown’s links, your name and My profile close the phone menu too.',
   },
   {
     date: '2026-12-08',
