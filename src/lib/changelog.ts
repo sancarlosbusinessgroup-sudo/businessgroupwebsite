@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'changed',
+    title: 'Guest steps: “Final Vote” is now “Voting”, followed by a new “Membership Approval” step, plus a voting invitation email to Management',
+    details:
+      'The last two columns of Guest Invites & Applications are now Voting, then Membership Approval. In Voting, “Send Voting Invitation to All Management” asks for a confirm, then emails everyone on the Management list to vote. When the majority approves, the guest moves to Membership Approval, which shows how many voted and the result; someone presses “Approve membership” to make them a member, then sends the welcome email.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
     ref: '714e21b',
     title: 'Phones: the big row of admin tabs at the top of each admin page is hidden; use the Admin Menu instead',
     details:
