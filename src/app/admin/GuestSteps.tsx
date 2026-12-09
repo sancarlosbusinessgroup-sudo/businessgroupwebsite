@@ -125,7 +125,10 @@ type Ask =
   /** The "please welcome" email to all members (owner, 2026-12-08); `guestId` when it comes from the guest list. */
   | { kind: 'announce'; g: { id: string; name: string }; profileId?: string; guestId?: string }
   | { kind: 'panel_email'; g: { id: string; name: string }; interviewId: string }
-  | { kind: 'reject' | 'undo' | 'received' | 'vote' | 'forward' | 'background' | 'interviews' | 'approve_membership' | 'voting_invite'; g: GuestCardData };
+  | {
+      kind: 'reject' | 'undo' | 'received' | 'vote' | 'forward' | 'background' | 'interviews' | 'approve_membership' | 'voting_invite' | 'files';
+      g: GuestCardData;
+    };
 
 type Ctx = {
   ask: (a: Ask) => void;
@@ -388,6 +391,8 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
       );
     case 'background':
       return <BackgroundDialog g={asking.g} close={close} />;
+    case 'files':
+      return <FilesDialog g={asking.g} close={close} />;
     case 'interviews':
       return <InterviewsDialog g={asking.g} close={close} />;
     case 'reject': {
@@ -1149,6 +1154,100 @@ export function ForwardStep({ g }: { g: GuestCardData }) {
     <button type="button" className={linkButton} disabled={pending} onClick={() => ask({ kind, g })}>
       Forward: {q} →<span className="sr-only"> ({g.name})</span>
     </button>
+  );
+}
+
+/**
+ * "View files (n)" under an applicant's name (owner, 2026-12-09: "We need a place where the management can view the
+ * files and review them … for each individual applicant"). Shown once something is attached, at every later step too.
+ */
+export function ViewGuestFiles({ g }: { g: GuestCardData }) {
+  const { ask } = useSteps();
+  const n = g.background.files.length;
+  if (!n) return null;
+  return (
+    <button type="button" className={`${linkButton} self-start text-sm`} onClick={() => ask({ kind: 'files', g })}>
+      <span aria-hidden="true">📎 </span>View files ({n})<span className="sr-only"> for {g.name}</span>
+    </button>
+  );
+}
+
+/**
+ * One applicant's Background Check files, to look at and review (owner, 2026-12-09): only this person's files, grouped
+ * by checklist item, pictures previewed. Read only: adding and removing stays in the Background Check pop-up.
+ */
+function FilesDialog({ g, close }: { g: GuestCardData; close: () => void }) {
+  const { ask } = useSteps();
+  const b = g.background;
+  const first = g.name.split(' ')[0];
+  const groups = [
+    ...BACKGROUND_ITEMS.map((i) => ({ key: i.key as BackgroundItemKey | null, label: i.label, files: backgroundFilesFor(b, i.key) })),
+    { key: null, label: 'Whole check (Findings)', files: backgroundFilesFor(b, null) },
+  ];
+  const withFiles = groups.filter((x) => x.files.length);
+  const without = groups.filter((x) => !x.files.length && x.key !== null).map((x) => x.label);
+  const checked = (key: BackgroundItemKey | null) => (key ? b.items.find((i) => i.key === key) : undefined);
+  return (
+    <Modal open close={close} title={`Background Check files: ${g.name}`} wide>
+      <p className="m-0">
+        Everything attached to {first}’s Background Check{g.business ? ` (${g.business})` : ''}, and nobody else’s. Click a file to open it in a new tab.
+      </p>
+      {withFiles.map((grp) => {
+        const row = checked(grp.key);
+        return (
+          <section key={grp.label} className="border-line flex flex-col gap-2 rounded-xl border p-3" aria-label={grp.label}>
+            <h3 className="m-0 flex flex-wrap items-baseline gap-x-2 text-base font-bold">
+              {grp.label}
+              {row ? (
+                <span className="text-ink-muted text-sm font-normal">
+                  {row.checkedBy ? `Checked by ${row.checkedBy}${row.checkedAt ? `, ${row.checkedAt}` : ''}` : 'Not checked yet'}
+                </span>
+              ) : null}
+            </h3>
+            {row?.note ? <p className="m-0 text-sm">Note: {row.note}</p> : null}
+            <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+              {grp.files.map((f) => (
+                <li key={f.id} className="bg-surface border-line flex flex-col gap-1.5 rounded-lg border p-2.5">
+                  {f.kind === 'file' && f.contentType?.startsWith('image/') ? (
+                    <a href={f.href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived private link, not a static image */}
+                      <img src={f.href} alt="" loading="lazy" className="border-line max-h-56 w-full rounded border object-contain" />
+                    </a>
+                  ) : null}
+                  <a href={f.href} target="_blank" rel="noopener noreferrer" className="font-semibold break-all">
+                    <span aria-hidden="true">{f.kind === 'link' ? '🔗 ' : '📎 '}</span>
+                    {f.title}
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  <span className="text-ink-muted text-sm">
+                    {f.kind === 'link' ? 'Link · ' : f.size ? `${fileSize(f.size)} · ` : ''}
+                    Added by {f.addedBy}
+                    {f.addedAt ? `, ${f.addedAt}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {b.notes ? (
+        <p className="m-0 text-sm">
+          <strong>Findings:</strong> {b.notes}
+        </p>
+      ) : null}
+      {without.length ? <p className="text-ink-muted m-0 text-sm">Nothing attached for: {without.join(', ')}.</p> : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn btn-outline" onClick={() => ask({ kind: 'background', g })}>
+          Open the Background Check
+        </button>
+        <a href={BACKGROUND_DRIVE_FOLDER} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold">
+          Google Drive folder ↗<span className="sr-only"> (opens in a new tab)</span>
+        </a>
+        <button type="button" className="btn btn-outline" onClick={close}>
+          Close
+        </button>
+      </div>
+    </Modal>
   );
 }
 

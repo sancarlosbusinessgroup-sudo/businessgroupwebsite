@@ -41,7 +41,7 @@ export const changelog: readonly ChangelogEntry[] = [
     kind: 'new',
     title: 'Background Check: attach screenshots, documents or links to each item and under Findings',
     details:
-      'In the Background Check pop-up (Admin → Guest Invites & Applications), each checklist item and the Findings box has Attach a file (screenshot, photo, PDF or Word, up to 20 MB) and Add a link. Files are kept in private storage on the website and only admins can open them; each shows who added it and when, and can be removed. The pop-up also links to the BARP Background Check folder in the Management team’s Google Drive, and the Background Check step shows how many files are attached.',
+      'In the Background Check pop-up (Admin → Guest Invites & Applications), each checklist item and the Findings box has Attach a file (screenshot, photo, PDF or Word, up to 20 MB) and Add a link. Files are kept in private storage on the website and only admins can open them; each shows who added it and when, and can be removed. The pop-up also links to the BARP Background Check folder in the Management team’s Google Drive, and the Background Check step shows how many files are attached. Under each applicant’s name, View files opens just that applicant’s files to review, grouped by checklist item with pictures previewed, at any step.',
   },
   {
     date: '2026-12-09',

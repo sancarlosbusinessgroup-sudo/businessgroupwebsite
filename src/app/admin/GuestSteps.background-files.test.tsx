@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // jsdom joins the visible text and the screen-reader text without the space a browser keeps, hence ` ?` in the names.
 import { BACKGROUND_DRIVE_FOLDER, emptyBackground, interviewSeats, type BackgroundFile } from '@/lib/guest-pipeline';
-import { GuestStepsProvider, StepCell, type GuestCardData } from './GuestSteps';
+import { GuestStepsProvider, StepCell, ViewGuestFiles, type GuestCardData } from './GuestSteps';
 
 // Owner, 2026-12-09: in the Background Check pop-up, admins attach screenshots and documents (or a link) to each
 // checklist item and under Findings for the whole check, and can open the team's Google Drive folder.
@@ -59,6 +59,7 @@ const file = (o: Partial<BackgroundFile>): BackgroundFile => ({
   kind: 'file',
   href: '/admin/background-files/f1',
   size: 245760,
+  contentType: 'image/png',
   addedBy: 'Laura Biche',
   addedAt: 'Dec 9, 2026, 10:00 AM',
   ...o,
@@ -205,5 +206,65 @@ describe('Background Check files (owner, 2026-12-09)', () => {
       </GuestStepsProvider>,
     );
     expect(screen.queryByRole('button', { name: /^Background Check/ })).toBeNull();
+  });
+
+  describe('View files: one applicant’s files to review', () => {
+    const withFiles = () =>
+      guest({
+        stage: 'interview',
+        background: {
+          ...emptyBackground(),
+          items: emptyBackground().items.map((i) =>
+            i.key === 'yelp' ? { ...i, checkedBy: 'Bob Padrick', checkedAt: 'Dec 9, 2026, 9:00 AM', note: '4.5 stars' } : i,
+          ),
+          notes: 'All good.',
+          decision: 'approve',
+          files: [
+            file({}),
+            file({ id: 'f2', item: 'licenses', title: 'license.pdf', contentType: 'application/pdf', href: '/admin/background-files/f2' }),
+            file({ id: 'f3', item: null, kind: 'link', title: 'Google Drive file', href: 'https://drive.google.com/x', size: null, contentType: null }),
+          ],
+        },
+      });
+
+    it('no button until something is attached', () => {
+      const g = guest();
+      render(
+        <GuestStepsProvider nextMeeting={null} meId="a" guests={[g]}>
+          <ViewGuestFiles g={g} />
+        </GuestStepsProvider>,
+      );
+      expect(screen.queryByRole('button', { name: /View files/ })).toBeNull();
+    });
+
+    it('opens only that applicant’s files, grouped by item, pictures previewed, at a later step too', async () => {
+      const g = withFiles();
+      render(
+        <GuestStepsProvider nextMeeting={null} meId="a" guests={[g]}>
+          <ViewGuestFiles g={g} />
+        </GuestStepsProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^View files \(3\) ?for Gina Guest$/ }));
+      const dialog = await screen.findByRole('dialog', { name: 'Background Check files: Gina Guest' });
+      const yelp = within(dialog).getByRole('region', { name: 'Yelp reviews' });
+      expect(yelp).toHaveTextContent('Checked by Bob Padrick, Dec 9, 2026, 9:00 AM');
+      expect(yelp).toHaveTextContent('Note: 4.5 stars');
+      expect(within(yelp).getByRole('link', { name: /yelp-page\.png/ })).toHaveAttribute('href', '/admin/background-files/f1');
+      expect(yelp.querySelector('img')).toHaveAttribute('src', '/admin/background-files/f1');
+      const lic = within(dialog).getByRole('region', { name: 'Licenses, insurance and certifications' });
+      expect(lic.querySelector('img')).toBeNull();
+      expect(within(lic).getByRole('link', { name: /license\.pdf/ })).toBeInTheDocument();
+      expect(within(within(dialog).getByRole('region', { name: 'Whole check (Findings)' })).getByRole('link', { name: /Google Drive file/ })).toHaveAttribute(
+        'href',
+        'https://drive.google.com/x',
+      );
+      expect(dialog).toHaveTextContent('Findings: All good.');
+      expect(dialog).toHaveTextContent(/Nothing attached for: Website, LinkedIn/);
+      // Read only: no adding or removing here.
+      expect(within(dialog).queryByText('Attach a file')).toBeNull();
+      expect(within(dialog).queryByRole('button', { name: /^Remove/ })).toBeNull();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Open the Background Check' }));
+      expect(await screen.findByRole('dialog', { name: 'Background Check: Gina Guest' })).toBeInTheDocument();
+    });
   });
 });

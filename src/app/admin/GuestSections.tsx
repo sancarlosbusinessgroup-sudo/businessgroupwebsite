@@ -25,6 +25,7 @@ import {
   ArchiveGuest,
   ForwardStep,
   GuestProgress,
+  ViewGuestFiles,
   GuestStepsProvider,
   StepCell,
   UndoStep,
@@ -193,7 +194,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     ids.length
       ? supabase
           .from('guest_background_files')
-          .select('id, guest_id, item, title, storage_path, url, size_bytes, created_at, created_by')
+          .select('id, guest_id, item, title, storage_path, url, content_type, size_bytes, created_at, created_by')
           .in('guest_id', ids)
           .order('created_at')
       : Promise.resolve({
@@ -204,6 +205,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
             title: string;
             storage_path: string | null;
             url: string | null;
+            content_type: string | null;
             size_bytes: number | null;
             created_at: string;
             created_by: string | null;
@@ -236,6 +238,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
         kind: f.storage_path ? 'file' : 'link',
         href: f.storage_path ? `/admin/background-files/${f.id}` : (f.url ?? '#'),
         size: f.size_bytes,
+        contentType: f.content_type,
         addedBy: f.created_by ? (personName.get(f.created_by) ?? 'Former member') : 'Former member',
         addedAt: stamp(f.created_at) ?? '',
       },
@@ -386,6 +389,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                         <strong className="text-heading">{g.name}</strong>
                         {g.business ? <span className="text-ink-muted text-sm">{g.business}</span> : null}
                         <GuestProgress g={g} />
+                        <ViewGuestFiles g={g} />
                         {/* Owner, 2026-11-25: email, phone, invited by and requested under the name instead of their own columns. */}
                         <details className="text-sm">
                           <summary className="cursor-pointer font-semibold">Details</summary>

@@ -362,6 +362,8 @@ export type BackgroundFile = {
   kind: 'file' | 'link';
   href: string;
   size: number | null;
+  /** For a file: its type, so pictures can be previewed. */
+  contentType: string | null;
   addedBy: string;
   addedAt: string;
 };

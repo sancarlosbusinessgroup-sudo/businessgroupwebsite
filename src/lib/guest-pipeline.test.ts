@@ -462,7 +462,7 @@ describe('Background Check files (owner, 2026-12-09)', () => {
 
   it('files are listed under their own item, or under Findings when they are for the whole check', () => {
     const f = (fid: string, item: 'yelp' | 'bbb' | null) =>
-      ({ id: fid, item, title: fid, kind: 'link', href: 'https://x.example', size: null, addedBy: 'A', addedAt: '' }) as const;
+      ({ id: fid, item, title: fid, kind: 'link', href: 'https://x.example', size: null, contentType: null, addedBy: 'A', addedAt: '' }) as const;
     const b = { ...emptyBackground(), files: [f('a', 'yelp'), f('b', null), f('c', 'yelp'), f('d', 'bbb')] };
     expect(backgroundFilesFor(b, 'yelp').map((x) => x.id)).toEqual(['a', 'c']);
     expect(backgroundFilesFor(b, null).map((x) => x.id)).toEqual(['b']);

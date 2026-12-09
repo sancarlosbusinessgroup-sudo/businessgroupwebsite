@@ -19,7 +19,7 @@ async function rest(path: string, method = 'GET', body?: unknown) {
 // A 1×1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
-test('Background Check: attach a screenshot to an item, a link for the whole check, open and remove them; members cannot open them', async ({
+test('Background Check: attach a screenshot to an item, a link for the whole check, View files, open and remove them; members cannot open them', async ({
   page,
   browser,
 }) => {
@@ -74,6 +74,17 @@ test('Background Check: attach a screenshot to an item, a link for the whole che
     // The step shows the count; the guest's history records both.
     await dialog.getByRole('button', { name: 'Close' }).last().click();
     await expect(row.getByText('2 files attached')).toBeVisible();
+
+    // View files under the applicant's name: only their files, grouped by item, the screenshot previewed.
+    await row.getByRole('button', { name: `View files (2) for ${name}` }).click();
+    const files = page.getByRole('dialog', { name: `Background Check files: ${name}` });
+    const yelpGroup = files.getByRole('region', { name: 'Yelp reviews' });
+    await expect(yelpGroup.getByRole('link', { name: /yelp page\.png/ })).toHaveAttribute('href', href);
+    await expect.poll(() => yelpGroup.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
+    await expect(files.getByRole('region', { name: 'Whole check (Findings)' }).getByRole('link', { name: /Google Drive file/ })).toBeVisible();
+    await expect(files).toContainText('Nothing attached for: Website, LinkedIn');
+    await expectAccessible(page);
+    await files.getByRole('button', { name: 'Close' }).last().click();
 
     // A member cannot open the file.
     const ctx = await browser.newContext();
