@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'new',
+    ref: 'aff2e78',
     title: 'Admin notifications: a DONE button on each one, to mark the task done for every admin',
     details:
       'In the notification bell, each notification has a small DONE button (with Undo right after). On Admin → Overview, each item in “Items that Need Immediate Action” has a DONE button too, and a “Marked done” list shows who marked each one and when, with Undo. Notifications still clear by themselves when the task is finished on its tab; a task that comes up again (the next meeting, a guest’s next step) shows again.',
