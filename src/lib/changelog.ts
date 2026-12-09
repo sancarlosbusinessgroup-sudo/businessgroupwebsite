@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'changed',
+    ref: '714e21b',
     title: 'Phones: the big row of admin tabs at the top of each admin page is hidden; use the Admin Menu instead',
     details:
       'On phones the admin pages open straight on their content, and the “Admin Menu” bar in the menu lists the same pages. On tablets and computers the tabs are still there.',
