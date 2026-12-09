@@ -142,7 +142,8 @@ export const memberGuideVideos = {
 /**
  * Admin Guide video chapters on /admin/video-guides (owner, 2026-12-05), one per admin tab in the tab order. Re-recorded
  * 2026-12-08 for the changes since (Follow Up Email, Attendance Late column and Group meeting ended, guest Background Check,
- * Interviews pop-up and Final Vote by the Management list, new-member emails, Management checkbox, Changelog). Recorded like
+ * Interviews pop-up and Final Vote by the Management list, new-member emails, Management checkbox, Changelog), and on
+ * 2026-12-09 chapters 1, 2 and 10 again (the DONE buttons; Voting, the voting invitation and Membership Approval). Recorded like
  * the Member's Guide on a private copy of the site with made-up sample members; files in public/videos/admins-guide/ with
  * .webp posters. Captions on screen; `narrated` says whether the files have a voice-over. `superAdmin` chapters (Gallery,
  * Changelog) are shown only to Super Admins and left out of the full video. The chapters click through the buttons and
@@ -150,10 +151,20 @@ export const memberGuideVideos = {
  */
 export const adminGuideVideos = {
   narrated: false,
-  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '15:40' },
+  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '18:29' },
   chapters: [
-    { file: '01-admin-area', title: 'Getting to the Admin area', duration: '0:41', text: 'The Admin menu, the tabs and How This Works.' },
-    { file: '02-overview', title: 'Overview', duration: '0:39', text: 'Items that need action now, opening one, the Zoom box and a card for every tab.' },
+    {
+      file: '01-admin-area',
+      title: 'Getting to the Admin area',
+      duration: '0:41',
+      text: 'The Admin menu, the tabs, How This Works and the notifications bell with its DONE buttons.',
+    },
+    {
+      file: '02-overview',
+      title: 'Overview',
+      duration: '1:30',
+      text: 'Items that need action now, marking one DONE (and Undo), opening one, the Zoom box and a card for every tab.',
+    },
     {
       file: '03-meetings',
       title: 'Meetings',
@@ -189,8 +200,8 @@ export const adminGuideVideos = {
     {
       file: '10-guests',
       title: 'Guest Invites & Applications',
-      duration: '4:55',
-      text: 'Every step from invite request to the Final Vote: each button, pop-up and email the guest, the committee and the members get.',
+      duration: '6:53',
+      text: 'Every step from invite request to Membership Approval: each button, pop-up and email the guest, Management, the committee and the members get, including the voting invitation and the vote.',
     },
     { file: '11-members', title: 'Members', duration: '0:30', text: 'Edit any member’s profile, status and role.' },
     { file: '12-member-activity', title: 'Member Activity', duration: '0:21', text: 'Every report members filed; fix or delete mistakes.' },
