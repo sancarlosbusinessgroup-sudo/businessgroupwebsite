@@ -6,7 +6,7 @@ import { expectAccessible, login, users } from './support';
 test.describe('next-meeting bar on phones', () => {
   test.use({ viewport: { width: 375, height: 740 } });
 
-  test('logged out: the date and "Log In"; logged in: the date, "Join in Zoom", and Referrals / One-to-ones below; not on the slides (owner, 2026-10-24)', async ({
+  test('logged out: the date and "Log In"; logged in: the date, "Join in Zoom", and Referrals / One-to-ones / Closed Bus. below; not on the slides (owner, 2026-10-24)', async ({
     page,
   }) => {
     await page.goto('/');
@@ -29,6 +29,31 @@ test.describe('next-meeting bar on phones', () => {
     const referrals = bar.getByRole('link', { name: 'Referrals' });
     await expect(referrals).toHaveAttribute('href', '/referrals');
     await expect(bar.getByRole('link', { name: 'One-to-ones' })).toHaveAttribute('href', '/one-on-ones');
+    // Closed Bus. (Closed Business) took the members' chat button's place (owner, 2026-12-09), shortened so each
+    // label fits on one line: three buttons on one row, on screen, also on a 320px phone.
+    const closed = bar.getByRole('link', { name: 'Closed Bus. (closed business)' });
+    await expect(closed).toHaveAttribute('href', '/closed-business');
+    await expect(bar.getByRole('button', { name: 'Chat with support' })).toHaveCount(0);
+    const names = ['Referrals', 'One-to-ones', 'Closed Bus. (closed business)'];
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 740 });
+      const row = await Promise.all(names.map((name) => bar.getByRole('link', { name }).boundingBox()));
+      for (const b of row) {
+        expect(Math.abs((b?.y ?? 0) - (row[0]?.y ?? 0))).toBeLessThan(2);
+        expect((b?.x ?? 0) >= 0 && (b?.x ?? 0) + (b?.width ?? 0) <= width).toBe(true);
+        expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      for (const name of names) {
+        // The visible label is one line and doesn't spill past the button's edges.
+        const fit = await bar.getByRole('link', { name }).evaluate((a) => {
+          const range = document.createRange();
+          range.selectNodeContents(a.firstChild as Node);
+          return { lines: range.getClientRects().length, fits: a.scrollWidth <= a.clientWidth };
+        });
+        expect(fit, `${name} at ${width}px`).toEqual({ lines: 1, fits: true });
+      }
+    }
+    await page.setViewportSize({ width: 375, height: 740 });
     // The two buttons sit on a second row below the date and Zoom button, still fixed to the bottom.
     const ref = await referrals.boundingBox();
     expect((ref?.y ?? 0) > (zoom?.y ?? 0) + (zoom?.height ?? 0) - 1).toBe(true);

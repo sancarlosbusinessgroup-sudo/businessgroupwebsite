@@ -18,8 +18,9 @@ type Props = {
 /**
  * Phones only: a bar fixed to the bottom of the screen with the next meeting's date (owner, 2026-10-24).
  * Logged out: "Log In". Logged in: "Join in Zoom" (which checks members in during the meeting), and a second row
- * with "Referrals" and "One-to-ones". When live chat is on, a round chat button sits beside Log In (visitors) or
- * beside One-to-ones (members), replacing the floating chat bubble on phones. Hidden on the meeting slides.
+ * with "Referrals", "One-to-ones" and "Closed Bus." (owner, 2026-12-09: the members' chat button gave way to
+ * Closed business; members reach the chat from Support → Contact Us). When live chat is on, a round chat button
+ * sits beside Log In for visitors, replacing the floating chat bubble on phones. Hidden on the meeting slides.
  */
 export function MobileMeetingBar({ meetingId, when, member, chatEnabled }: Props) {
   const pathname = usePathname();
@@ -40,6 +41,7 @@ export function MobileMeetingBar({ meetingId, when, member, chatEnabled }: Props
     </button>
   ) : null;
 
+  const reportButton = 'btn btn-ghost-band btn-sm w-full min-w-0 px-1.5 text-center text-[13px] leading-tight';
   const pad = 'pr-[max(16px,env(safe-area-inset-right,0px))] pl-[max(16px,env(safe-area-inset-left,0px))]';
   return (
     <>
@@ -76,16 +78,20 @@ export function MobileMeetingBar({ meetingId, when, member, chatEnabled }: Props
           </div>
         </div>
         {member ? (
-          <div className={`border-band-line mt-2.5 flex items-center gap-2 border-t pt-2.5 ${pad}`}>
-            <nav aria-label="Report activity" className="grid min-w-0 flex-1 grid-cols-2 gap-2">
-              <Link href="/referrals" className="btn btn-ghost-band btn-sm w-full">
+          <div className={`border-band-line mt-2.5 border-t pt-2.5 ${pad}`}>
+            <nav aria-label="Report activity" className="grid grid-cols-[0.9fr_1.15fr_1fr] gap-2">
+              {/* Three to a row, each on one line, down to a 320px phone: smaller text and side padding, and the short
+                  label "Closed Bus." (owner, 2026-12-09). Screen readers also hear "closed business". */}
+              <Link href="/referrals" className={reportButton}>
                 Referrals
               </Link>
-              <Link href="/one-on-ones" className="btn btn-ghost-band btn-sm w-full">
+              <Link href="/one-on-ones" className={reportButton}>
                 One-to-ones
               </Link>
+              <Link href="/closed-business" className={reportButton}>
+                Closed Bus.<span className="sr-only"> (closed business)</span>
+              </Link>
             </nav>
-            {chatButton}
           </div>
         ) : null}
       </aside>

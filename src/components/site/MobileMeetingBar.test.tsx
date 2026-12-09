@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileMeetingBar } from './MobileMeetingBar';
 
@@ -26,13 +26,23 @@ describe('MobileMeetingBar', () => {
     expect(openLiveChat).toHaveBeenCalledOnce();
   });
 
-  it('members: the chat button sits to the right of "One-to-ones" in the second row', () => {
+  it('members: the second row has Referrals, One-to-ones and Closed Bus., and no chat button (owner, 2026-12-09)', () => {
     render(<MobileMeetingBar meetingId="m-1" when={when} member chatEnabled />);
-    const oneOnOnes = screen.getByRole('link', { name: 'One-to-ones' });
-    const chat = screen.getByRole('button', { name: 'Chat with support' });
-    expect(oneOnOnes.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const row = screen.getByRole('navigation', { name: 'Report activity' });
+    const links = within(row).getAllByRole('link');
+    expect(links.map((a) => a.textContent)).toEqual(['Referrals', 'One-to-ones', 'Closed Bus. (closed business)']);
+    // Shown as "Closed Bus." so it fits on one line; the rest is for screen readers only.
+    expect(within(links[2]!).getByText('(closed business)', { exact: false })).toHaveClass('sr-only');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/referrals', '/one-on-ones', '/closed-business']);
+    expect(screen.queryByRole('button', { name: 'Chat with support' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Join in Zoom' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Log In' })).toBeNull();
+  });
+
+  it('visitors: no report buttons, so no Closed Bus.', () => {
+    render(<MobileMeetingBar meetingId="m-1" when={when} member={false} chatEnabled />);
+    expect(screen.queryByRole('navigation', { name: 'Report activity' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Closed Bus/ })).toBeNull();
   });
 
   it('leaves out the chat button while live chat is switched off', () => {
