@@ -322,3 +322,26 @@ export function buildActionItems(d: ActionInput): ActionItem[] {
     .sort((a, b) => toneOrder[a.it.tone] - toneOrder[b.it.tone] || a.i - b.i)
     .map(({ it }) => it);
 }
+
+/** A notification an admin marked DONE by hand (owner, 2026-12-09), as stored in `action_items_done`. */
+export type ActionItemDoneRow = { item_key: string; item_title: string; done_by_name: string; done_at: string };
+
+export type DoneActionItem = ActionItem & { doneBy: string; doneAt: string };
+
+/**
+ * Splits the worked-out list into what still needs doing and what an admin marked DONE (owner, 2026-12-09). A mark
+ * matches on key and title, so the same kind of task coming up again (the next meeting, the guest's next step, a new
+ * count) shows again. Marks for tasks that are no longer on the list are ignored: those were finished on their tab.
+ */
+export function splitDone(items: ActionItem[], done: ActionItemDoneRow[]): { open: ActionItem[]; done: DoneActionItem[] } {
+  const marks = new Map(done.map((d) => [`${d.item_key}\n${d.item_title}`, d]));
+  const open: ActionItem[] = [];
+  const closed: DoneActionItem[] = [];
+  for (const it of items) {
+    const m = marks.get(`${it.key}\n${it.title}`);
+    if (m) closed.push({ ...it, doneBy: m.done_by_name, doneAt: m.done_at });
+    else open.push(it);
+  }
+  closed.sort((a, b) => b.doneAt.localeCompare(a.doneAt));
+  return { open, done: closed };
+}

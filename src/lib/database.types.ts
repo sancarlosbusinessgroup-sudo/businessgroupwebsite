@@ -33,6 +33,20 @@ export type Database = {
   __InternalSupabase: { PostgrestVersion: '12.2' };
   public: {
     Tables: {
+      action_items_done: {
+        Row: { item_key: string; item_title: string; done_by: string | null; done_by_name: string; done_at: string };
+        Insert: { item_key: string; item_title: string; done_by?: string | null; done_by_name: string; done_at?: string };
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'action_items_done_done_by_fkey';
+            columns: ['done_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       activity_versions: {
         Row: { kind: ActivityKind; version: number; changed_at: string };
         Insert: { kind: ActivityKind; version?: number; changed_at?: string };
