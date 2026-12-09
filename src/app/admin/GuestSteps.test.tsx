@@ -133,6 +133,9 @@ describe('Voting, then Membership Approval (owner, 2026-12-09)', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 7 of 7: Membership Approval');
     expect(screen.getByTestId('vote')).toHaveTextContent('Approved');
     expect(screen.queryByRole('button', { name: /Voting Invitation|Send again/ })).toBeNull();
+    // Owner, 2026-12-09: under the button, how many of Management voted and the result.
+    expect(screen.getByTestId('membership')).toHaveTextContent('Vote result: Approved');
+    expect(screen.getByTestId('membership')).toHaveTextContent('2 of 3 of Management voted: 2 approve, 0 disapprove');
     fireEvent.click(screen.getByRole('button', { name: /^Approve membership ?for Gina Guest$/ }));
     await screen.findByRole('dialog', { name: 'Approve Gina’s membership?' });
     fireEvent.click(screen.getAllByRole('button', { name: 'Approve membership' }).at(-1)!);

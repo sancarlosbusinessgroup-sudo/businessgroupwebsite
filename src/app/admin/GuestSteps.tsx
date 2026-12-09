@@ -974,13 +974,22 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
               </LinkForm>
             </div>,
           );
-      } else if (votePassed(g))
+      } else if (votePassed(g)) {
+        // Owner, 2026-12-09: under the button, how many of Management voted and the result.
+        const t = finalVoteTally(g.votes);
+        const voted = t.approve + t.disapprove;
         body.push(
           <Btn key="b" primary onClick={() => ask({ kind: 'approve_membership', g })} sr={`for ${g.name}`}>
             Approve membership
           </Btn>,
+          <div key="v" className="flex flex-col items-start gap-0.5">
+            <Pill tone="green">Vote result: Approved</Pill>
+            <Muted>
+              {voted} of {g.votes.length} of Management voted: {t.approve} approve, {t.disapprove} disapprove
+            </Muted>
+          </div>,
         );
-      else if (reached('application_done')) body.push(<Muted key="w">After Voting</Muted>);
+      } else if (reached('application_done')) body.push(<Muted key="w">After Voting</Muted>);
       break;
 
     case 'vote':
