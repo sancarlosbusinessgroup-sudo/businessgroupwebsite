@@ -33,7 +33,7 @@ export default async function VideoGuidesPage() {
           <p className="text-ink-soft m-0 max-w-[760px]">
             All {chapters.length} chapters in one video ({full.duration}).{' '}
             {narrated
-              ? 'A voice reads each step aloud, and the captions at the bottom say the same thing.'
+              ? 'A voice reads each step aloud (turn your sound on), the captions at the bottom say the same thing, and you see every button, pop-up and the emails each action sends.'
               : 'Captions at the bottom of the screen explain each step, and you see every button, pop-up and the emails each action sends.'}{' '}
             They were recorded with made-up sample members, so the names you see are not real.
           </p>

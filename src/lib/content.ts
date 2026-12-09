@@ -82,58 +82,58 @@ export const memberNav: readonly NavItem[] = [
 /**
  * Member's Guide video chapters on /video-guides (owner, 2026-11-24; all re-recorded 2026-12-08 for the new menus, pop-ups,
  * leaderboard, closed business and Suggest a Website Change). Recorded on a private copy of the site with made-up sample
- * members; files in public/videos/members-guide/ (H.264 MP4, 1920×1080, captions on screen, silent audio track so a
- * voice-over can be added later), poster frames beside them as .webp. Each chapter clicks through the buttons and pop-ups
+ * members; files in public/videos/members-guide/ (H.264 MP4, 1920×1080, captions on screen and a voice reading each
+ * caption, owner 2026-12-09), poster frames beside them as .webp. Each chapter clicks through the buttons and pop-ups
  * and shows the emails an action sends (from the local email stand-in, fictional addresses). `narrated`: whether the files
  * have a voice-over (the page text says so).
  */
 export const memberGuideVideos = {
-  narrated: false,
-  full: { file: 'members-guide-full', title: "Member's Guide: the full tour", duration: '14:08' },
+  narrated: true,
+  full: { file: 'members-guide-full', title: "Member's Guide: the full tour", duration: '19:48' },
   chapters: [
-    { file: '01-logging-in', title: 'Logging in for the first time', duration: '0:54', text: 'Log in with your temporary password and choose your own.' },
-    { file: '02-onboarding', title: 'Finishing your onboarding', duration: '0:53', text: 'Headshot and logo, your details, and the two agreements.' },
+    { file: '01-logging-in', title: 'Logging in for the first time', duration: '1:11', text: 'Log in with your temporary password, choose your own, and Forgot your password.' },
+    { file: '02-onboarding', title: 'Finishing your onboarding', duration: '1:26', text: 'Headshot and logo, your details, and the two agreements.' },
     {
       file: '03-dashboard',
       title: 'Your Dashboard',
-      duration: '1:07',
+      duration: '1:39',
       text: 'Next meeting, the live leaderboard, your weekly ask, events and your invite link.',
     },
     {
       file: '04-meetings',
       title: 'Meetings and attendance',
-      duration: '1:52',
+      duration: '2:41',
       text: 'RSVP, join on Zoom, the meeting-day pop-up, sign up to speak, upload your slides, past slides and your attendance.',
     },
     {
       file: '05-referrals',
       title: 'Giving a referral',
-      duration: '1:14',
+      duration: '1:26',
       text: 'Send a referral slip, see the confirmation, and update the ones you received.',
     },
-    { file: '06-one-on-ones', title: 'One-to-ones', duration: '1:36', text: 'Report a one-to-one, request one, and answer a request.' },
+    { file: '06-one-on-ones', title: 'One-to-ones', duration: '1:33', text: 'Answer a request (with a message), report a one-to-one, request one, and the emails each step sends.' },
     {
       file: '07-closed-business',
       title: 'Closed business',
-      duration: '1:00',
+      duration: '1:14',
       text: 'File a closed business from either side, and mark a referral you received as closed.',
     },
-    { file: '08-visitors-brought', title: 'Visitors you brought', duration: '0:39', text: 'Log a guest you brought to a meeting.' },
-    { file: '09-invite-guest', title: 'Inviting a guest', duration: '0:50', text: 'Invite someone to an upcoming meeting, and the emails it sends.' },
-    { file: '10-leaderboard', title: 'Leaderboard', duration: '0:26', text: 'The group’s totals and top members for any month, quarter or year, live.' },
-    { file: '11-directory', title: 'Member Directory', duration: '0:32', text: 'Search members, filter by category and open a profile.' },
-    { file: '12-events', title: 'Events', duration: '0:42', text: 'See member events and post your own workshop, mixer or open house.' },
-    { file: '13-gallery', title: 'Gallery', duration: '0:44', text: 'Browse photos, upload your own and tag the members in them.' },
+    { file: '08-visitors-brought', title: 'Visitors you brought', duration: '0:47', text: 'Log a guest you brought to a meeting, so it counts for you.' },
+    { file: '09-invite-guest', title: 'Inviting a guest', duration: '1:01', text: 'Invite someone to an upcoming meeting, and the emails it sends.' },
+    { file: '10-leaderboard', title: 'Leaderboard', duration: '0:39', text: 'The group’s totals and top members for any month, quarter or year, live.' },
+    { file: '11-directory', title: 'Member Directory', duration: '1:04', text: 'Search members, filter and sort, download the contacts, and open a profile.' },
+    { file: '12-events', title: 'Events', duration: '0:58', text: 'See member events and post your own workshop, mixer or open house.' },
+    { file: '13-gallery', title: 'Gallery', duration: '1:08', text: 'Browse photos, upload your own, tag the members in them, and approve a photo you’re tagged in.' },
     {
       file: '14-my-profile',
       title: 'My profile',
-      duration: '0:36',
-      text: 'Edit your profile, your email settings, My Presentations, and your email or password.',
+      duration: '1:35',
+      text: 'Edit your profile, your email settings, change your email (with the code) or password, and My Presentations.',
     },
     {
       file: '15-support',
       title: 'Getting help',
-      duration: '1:03',
+      duration: '1:26',
       text: 'Video guides, the rules, contacting the support team, and suggesting a website change.',
     },
   ],
@@ -144,82 +144,81 @@ export const memberGuideVideos = {
  * 2026-12-08 for the changes since (Follow Up Email, Attendance Late column and Group meeting ended, guest Background Check,
  * Interviews pop-up and Final Vote by the Management list, new-member emails, Management checkbox, Changelog), and on
  * 2026-12-09 chapters 1, 2 and 10 again (the DONE buttons; Voting, the voting invitation and Membership Approval). Chapters
- * marked `narrated` (10 and 11, owner 2026-12-09) also have a voice reading each caption (offline Piper voice). Recorded like
+ * 10 and 11 got a voice-over first (owner, 2026-12-09); then every chapter of both guides was re-recorded with a voice
+ * reading each caption (offline Piper voice, owner 2026-12-09). Recorded like
  * the Member's Guide on a private copy of the site with made-up sample members; files in public/videos/admins-guide/ with
  * .webp posters. Captions on screen; `narrated` says whether the files have a voice-over. `superAdmin` chapters (Gallery,
  * Changelog) are shown only to Super Admins and left out of the full video. The chapters click through the buttons and
  * pop-ups and show each email the site sends (from the local email stand-in, fictional addresses).
  */
 export const adminGuideVideos = {
-  narrated: false,
-  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '22:32' },
+  narrated: true,
+  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '36:48' },
   chapters: [
     {
       file: '01-admin-area',
       title: 'Getting to the Admin area',
-      duration: '0:41',
+      duration: '0:46',
       text: 'The Admin menu, the tabs, How This Works and the notifications bell with its DONE buttons.',
     },
     {
       file: '02-overview',
       title: 'Overview',
-      duration: '1:30',
+      duration: '1:39',
       text: 'Items that need action now, marking one DONE (and Undo), opening one, the Zoom box and a card for every tab.',
     },
     {
       file: '03-meetings',
       title: 'Meetings',
-      duration: '1:05',
+      duration: '3:08',
       text: 'Dates and Zoom links; revoking and assigning a presentation slot, with the emails the presenters get.',
     },
     {
       file: '04-meeting-slides',
       title: 'Meeting Slides',
-      duration: '0:52',
+      duration: '2:48',
       text: 'Present the next meeting, the Group meeting ended button, and customizing the slides.',
     },
     {
       file: '05-presentation-materials',
       title: 'Presentation Materials',
-      duration: '0:45',
-      text: 'Presenters’ files and links, uploads for presenters and storage used.',
+      duration: '1:14',
+      text: 'Presenters’ files and links, uploading for a presenter, the email it sends, and storage used.',
     },
     {
       file: '06-attendance',
       title: 'Attendance',
-      duration: '0:46',
-      text: 'Zoom attendance, Late and Left early, when the group meeting ended, and by-hand changes.',
+      duration: '2:14',
+      text: 'Fetch from Zoom, sort out Zoom names and visitors, Late and Left early, when the group meeting ended, by-hand changes and correction requests.',
     },
     {
       file: '07-member-recap',
       title: 'Follow Up Email',
-      duration: '1:17',
+      duration: '2:09',
       text: 'Check the after-meeting email, choose the visitors, add your message and files, send it, and see it as a member receives it.',
     },
-    { file: '08-management-recap', title: 'Management Recap', duration: '0:28', text: 'The Management Team’s attendance email and its switch.' },
-    { file: '09-email-blast', title: 'Email Blast', duration: '1:16', text: 'Write your own email, send a test, send it, and see it in a member’s inbox.' },
+    { file: '08-management-recap', title: 'Management Recap', duration: '1:09', text: 'The Management Team’s attendance email, its preview and switch, and the email as an admin receives it.' },
+    { file: '09-email-blast', title: 'Email Blast', duration: '2:06', text: 'Choose who gets it, write it, send yourself a test, send it, see it in a member’s inbox, and use it again.' },
     {
       file: '10-guests',
       title: 'Guest Invites & Applications',
       duration: '7:11',
-      narrated: true,
       text: 'Every step from invite request to Membership Approval: each button, pop-up and email the guest, Management, the committee and the members get, including the voting invitation and the vote.',
     },
     {
       file: '11-members',
       title: 'Members',
       duration: '4:15',
-      narrated: true,
       text: 'Filters, adding a past member, search, editing a profile, the admin role, fixing what a member filed, photo and logo, and approving a pending member (with the welcome email).',
     },
-    { file: '12-member-activity', title: 'Member Activity', duration: '0:21', text: 'Every report members filed; fix or delete mistakes.' },
-    { file: '13-member-stats', title: 'Member Stats', duration: '0:24', text: 'Each member’s numbers for any period, and the CSV.' },
-    { file: '14-report-cards', title: 'Report Cards', duration: '0:22', text: 'A quarterly check-in sheet per member.' },
-    { file: '15-barp-champion', title: 'BARP Champion', duration: '0:27', text: 'How points add up, and saving the champion.' },
-    { file: '16-management', title: 'Management', duration: '0:30', text: 'Who is listed on the About page and the slide; who gets the guest update emails.' },
-    { file: '17-gallery', title: 'Gallery', duration: '0:19', text: 'Reorder, recaption or remove photos (Super Admins).', superAdmin: true },
-    { file: '18-change-history', title: 'Change History', duration: '0:22', text: 'Who changed what, and every email the site sent.' },
-    { file: '19-changelog', title: 'Changelog', duration: '0:19', text: 'Every change made to the website, and when (Super Admins).', superAdmin: true },
+    { file: '12-member-activity', title: 'Member Activity', duration: '1:19', text: 'Every report members filed, live as it comes in; delete duplicates and mistakes.' },
+    { file: '13-member-stats', title: 'Member Stats', duration: '1:29', text: 'Each member’s numbers for any period or dates, closed business, sorting, and the CSV.' },
+    { file: '14-report-cards', title: 'Report Cards', duration: '1:17', text: 'A quarterly check-in sheet per member: goals, a member’s card, and the PDFs.' },
+    { file: '15-barp-champion', title: 'BARP Champion', duration: '1:34', text: 'How points add up, the rankings, choosing a champion with a reason, and removing one.' },
+    { file: '16-management', title: 'Management', duration: '1:29', text: 'Who is listed on the About page and the slide, adding and removing people, and who gets the guest update emails.' },
+    { file: '17-gallery', title: 'Gallery', duration: '1:06', text: 'Put photos in order, fix a caption or album, or remove a photo (Super Admins).', superAdmin: true },
+    { file: '18-change-history', title: 'Change History', duration: '1:02', text: 'Who changed what in members’ data, and every email the site sent, with Resend for any that failed.' },
+    { file: '19-changelog', title: 'Changelog', duration: '0:45', text: 'Every change made to the website, and when: search it or show one kind (Super Admins).', superAdmin: true },
   ],
 } as const;
 

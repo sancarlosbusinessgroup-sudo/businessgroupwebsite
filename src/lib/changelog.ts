@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-09',
     kind: 'changed',
+    title: 'Video Guides: every chapter of the Member’s Guide and the Admin Guide now has a voice-over',
+    details:
+      'All 15 Member’s Guide chapters and all 19 Admin Guide chapters were re-recorded with a voice reading each step aloud. Each chapter presses every button, opens every pop-up and shows every email or download it produces (for example the Zoom link fetch and visitor sorting on Attendance, the Follow Up Email preview and send, Report Card PDFs, Resend on a failed email, answering a one-to-one request, changing your login email with the code, and approving a gallery photo you’re tagged in). Both full tours were rebuilt (Member’s Guide 19:48, Admin Guide 36:48).',
+  },
+  {
+    date: '2026-12-09',
+    kind: 'changed',
     ref: 'd02e949',
     title: 'Admin Video Guides: Guest Invites & Applications and Members now have a voice-over',
     details:
