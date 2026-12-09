@@ -18,6 +18,9 @@ export default async function AdminVideoGuidesPage() {
   const superAdmin = isSuperAdmin(viewer);
   const { full, chapters, narrated } = adminGuideVideos;
   const shown = chapters.filter((c) => superAdmin || !('superAdmin' in c && c.superAdmin));
+  // Owner, 2026-12-09: some chapters have a voice-over; the rest have captions only.
+  const voiced = (c: (typeof chapters)[number]) => 'narrated' in c && c.narrated;
+  const voicedTitles = shown.filter(voiced).map((c) => c.title);
   return (
     <div className="bg-canvas">
       <div className="container-site flex flex-col gap-6 pt-8 pb-16">
@@ -36,7 +39,8 @@ export default async function AdminVideoGuidesPage() {
               {narrated
                 ? 'A voice reads each step aloud, and the captions at the bottom say the same thing.'
                 : 'Captions at the bottom of the screen explain each step, and you see every button, pop-up and the emails each action sends.'}{' '}
-              They were recorded on a private copy of the site with made-up sample members, so the names you see are not real.
+              {!narrated && voicedTitles.length ? `In ${voicedTitles.join(' and ')}, a voice also reads each step aloud; turn your sound on.` : null} They were
+              recorded on a private copy of the site with made-up sample members, so the names you see are not real.
             </p>
           </div>
           <div className="card overflow-hidden p-2 sm:p-3">
@@ -62,7 +66,10 @@ export default async function AdminVideoGuidesPage() {
                     <h3 className="font-display m-0 text-lg font-bold">
                       {i + 1}. {c.title}
                     </h3>
-                    <span className="text-ink-muted flex-none text-sm">{c.duration}</span>
+                    <span className="text-ink-muted flex-none text-sm">
+                      {voiced(c) ? <span className="text-teal mr-2 font-semibold">Voice-over</span> : null}
+                      {c.duration}
+                    </span>
                   </div>
                   <p className="text-ink-soft m-0 text-[15px]">{c.text}</p>
                 </div>

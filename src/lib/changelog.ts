@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'changed',
+    title: 'Admin Video Guides: Guest Invites & Applications and Members now have a voice-over',
+    details:
+      'A voice reads each caption aloud in these two chapters, and in the full tour where they come. Members is re-recorded and longer: filters, adding a past member, editing a profile, the admin role, fixing what a member filed, photo and logo, and approving a pending member with the welcome email. Both chapters are marked “Voice-over” on the page.',
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
     ref: '17c3ab2',
     title: 'Admin Video Guides: Getting to the Admin area, Overview and Guest Invites & Applications re-recorded for the latest changes',
     details:

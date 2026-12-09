@@ -143,7 +143,8 @@ export const memberGuideVideos = {
  * Admin Guide video chapters on /admin/video-guides (owner, 2026-12-05), one per admin tab in the tab order. Re-recorded
  * 2026-12-08 for the changes since (Follow Up Email, Attendance Late column and Group meeting ended, guest Background Check,
  * Interviews pop-up and Final Vote by the Management list, new-member emails, Management checkbox, Changelog), and on
- * 2026-12-09 chapters 1, 2 and 10 again (the DONE buttons; Voting, the voting invitation and Membership Approval). Recorded like
+ * 2026-12-09 chapters 1, 2 and 10 again (the DONE buttons; Voting, the voting invitation and Membership Approval). Chapters
+ * marked `narrated` (10 and 11, owner 2026-12-09) also have a voice reading each caption (offline Piper voice). Recorded like
  * the Member's Guide on a private copy of the site with made-up sample members; files in public/videos/admins-guide/ with
  * .webp posters. Captions on screen; `narrated` says whether the files have a voice-over. `superAdmin` chapters (Gallery,
  * Changelog) are shown only to Super Admins and left out of the full video. The chapters click through the buttons and
@@ -151,7 +152,7 @@ export const memberGuideVideos = {
  */
 export const adminGuideVideos = {
   narrated: false,
-  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '18:29' },
+  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '22:32' },
   chapters: [
     {
       file: '01-admin-area',
@@ -200,10 +201,17 @@ export const adminGuideVideos = {
     {
       file: '10-guests',
       title: 'Guest Invites & Applications',
-      duration: '6:53',
+      duration: '7:11',
+      narrated: true,
       text: 'Every step from invite request to Membership Approval: each button, pop-up and email the guest, Management, the committee and the members get, including the voting invitation and the vote.',
     },
-    { file: '11-members', title: 'Members', duration: '0:30', text: 'Edit any member’s profile, status and role.' },
+    {
+      file: '11-members',
+      title: 'Members',
+      duration: '4:15',
+      narrated: true,
+      text: 'Filters, adding a past member, search, editing a profile, the admin role, fixing what a member filed, photo and logo, and approving a pending member (with the welcome email).',
+    },
     { file: '12-member-activity', title: 'Member Activity', duration: '0:21', text: 'Every report members filed; fix or delete mistakes.' },
     { file: '13-member-stats', title: 'Member Stats', duration: '0:24', text: 'Each member’s numbers for any period, and the CSV.' },
     { file: '14-report-cards', title: 'Report Cards', duration: '0:22', text: 'A quarterly check-in sheet per member.' },
