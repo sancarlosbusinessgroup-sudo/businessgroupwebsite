@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-08',
     kind: 'changed',
+    ref: 'e6caa50',
     title: 'Phones: the bottom bar for members now has Referrals, One-to-ones and Closed Bus. (Closed Business)',
     details:
       'Closed Bus. (short for Closed Business, so every button fits on one line) takes the place of the round chat button on the members’ bottom bar. Members can still start a chat from Support → Contact Us. Visitors still see the chat button beside Log In.',
