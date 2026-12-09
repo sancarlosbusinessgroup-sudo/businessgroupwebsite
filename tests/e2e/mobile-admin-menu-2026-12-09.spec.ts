@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, users } from './support';
+import { expectAccessible, login, users } from './support';
 
 // Owner 2026-12-09: on phones, tapping a link in the Admin dropdown opened the page but left the whole phone menu
 // open over it, so the page couldn't be scrolled until the menu was closed. Main menu links already closed it.
@@ -15,7 +15,7 @@ test('phones: a link in the Admin dropdown closes the menu so the page can be re
 
   await menuButton.click();
   await expect(siteNav).toBeVisible();
-  await page.locator('header').getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.locator('header').getByRole('button', { name: 'Admin Menu', exact: true }).click();
   await page.locator('#admin-menu').getByRole('link', { name: 'Overview', exact: true }).click();
 
   await expect(page).toHaveURL(/\/admin$/);
@@ -35,7 +35,20 @@ test('phones: a link in the Admin dropdown closes the menu so the page can be re
 test('phones: opening the Admin dropdown (a button, not a link) keeps the menu open', async ({ page }) => {
   await login(page, users.admin, undefined, '/dashboard');
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.locator('header').getByRole('button', { name: 'Admin', exact: true }).click();
+  // Owner 2026-12-09: on phones the button reads "Admin Menu" and says it opens a list ("Tap to see all … admin pages").
+  const admin = page.locator('header').getByRole('button', { name: 'Admin Menu', exact: true });
+  await expect(admin).toContainText(/Tap to see all \d+ admin pages/);
+  await admin.click();
+  await expect(admin).toContainText('Tap to close');
+  await expectAccessible(page);
   await expect(page.locator('#site-nav')).toBeVisible();
   await expect(page.locator('#admin-menu').getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+});
+
+test('computers: the header tab still reads just "Admin"', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, users.admin, undefined, '/dashboard');
+  const header = page.locator('header');
+  await expect(header.getByRole('button', { name: 'Admin', exact: true })).toBeVisible();
+  await expect(header.getByText('Tap to see all', { exact: false })).toBeHidden();
 });

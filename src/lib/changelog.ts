@@ -38,7 +38,15 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-08',
+    kind: 'changed',
+    title: 'Phones: the Admin button is now a boxed “Admin Menu” bar that shows it opens a list of admin pages',
+    details:
+      'It has an icon, a round arrow and the line “Tap to see all … admin pages” (“Tap to close” when open), and the open list has a teal edge. On computers the tab still reads “Admin”.',
+  },
+  {
+    date: '2026-12-08',
     kind: 'fixed',
+    ref: '69d4771',
     title: 'Phones: tapping a page in the Admin menu now closes the menu, so the page can be scrolled right away',
     details:
       'The main menu links already did this. Now the Admin dropdown’s links, your name and My profile close the phone menu too.',
