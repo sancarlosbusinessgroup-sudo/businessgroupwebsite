@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-09',
     kind: 'new',
+    ref: '4be7aa8',
     title: 'Video Guides: a Copy link button for each chapter, and the link opens that chapter',
     details:
       'On Admin → Admin Video Guides and Support → Video Guides, every chapter and the full tour has a Copy link button. The link opens the page at that chapter and outlines it. Someone who isn’t logged in is asked to log in first and then comes back to the same chapter (this also keeps the rest of the address for any other members’ page opened before logging in).',
