@@ -18,6 +18,7 @@ import {
   stepState,
   votePassed,
   zoomLinkSender,
+  type BackgroundFile,
 } from '@/lib/guest-pipeline';
 import {
   ApproveApplicantButton,
@@ -177,7 +178,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
 
   // Background Check (owner, 2026-12-08): ticked items, who ticked them and who decided.
   const ids = guests.map((g) => g.id);
-  const [checksRes, votesRes, announcedRes, viewer, invitesToVoteRes] = await Promise.all([
+  const [checksRes, votesRes, announcedRes, viewer, invitesToVoteRes, filesRes] = await Promise.all([
     ids.length
       ? supabase.from('guest_background_checks').select('guest_id, item, checked_at, checked_by, note').in('guest_id', ids)
       : Promise.resolve({ data: [] as { guest_id: string; item: string; checked_at: string; checked_by: string | null; note: string | null }[] }),
@@ -188,10 +189,31 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     getViewer(),
     // Owner, 2026-12-09: when the voting invitation last went to Management (one email per person, same key).
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'voting_invitation').eq('status', 'sent').order('created_at').limit(2000),
+    // Owner, 2026-12-09: screenshots, documents and links attached to the Background Check.
+    ids.length
+      ? supabase
+          .from('guest_background_files')
+          .select('id, guest_id, item, title, storage_path, url, size_bytes, created_at, created_by')
+          .in('guest_id', ids)
+          .order('created_at')
+      : Promise.resolve({
+          data: [] as {
+            id: string;
+            guest_id: string;
+            item: string | null;
+            title: string;
+            storage_path: string | null;
+            url: string | null;
+            size_bytes: number | null;
+            created_at: string;
+            created_by: string | null;
+          }[],
+        }),
   ]);
   const peopleIds = [
     ...new Set([
       ...(checksRes.data ?? []).flatMap((c) => (c.checked_by ? [c.checked_by] : [])),
+      ...(filesRes.data ?? []).flatMap((f) => (f.created_by ? [f.created_by] : [])),
       ...guests.flatMap((g) => (g.background_decided_by ? [g.background_decided_by] : [])),
     ]),
   ].filter((x) => !personName.has(x));
@@ -202,6 +224,23 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const stamp = (iso: string | null) => (iso ? `${formatShortDate(new Date(iso))}, ${formatMeetingTime(new Date(iso))}` : null);
   const checksByGuest = new Map<string, NonNullable<typeof checksRes.data>>();
   for (const c of checksRes.data ?? []) checksByGuest.set(c.guest_id, [...(checksByGuest.get(c.guest_id) ?? []), c]);
+  const filesByGuest = new Map<string, BackgroundFile[]>();
+  for (const f of filesRes.data ?? []) {
+    if (f.item !== null && !isBackgroundItem(f.item)) continue;
+    filesByGuest.set(f.guest_id, [
+      ...(filesByGuest.get(f.guest_id) ?? []),
+      {
+        id: f.id,
+        item: f.item,
+        title: f.title,
+        kind: f.storage_path ? 'file' : 'link',
+        href: f.storage_path ? `/admin/background-files/${f.id}` : (f.url ?? '#'),
+        size: f.size_bytes,
+        addedBy: f.created_by ? (personName.get(f.created_by) ?? 'Former member') : 'Former member',
+        addedAt: stamp(f.created_at) ?? '',
+      },
+    ]);
+  }
   const votesByGuest = new Map<string, NonNullable<typeof votesRes.data>>();
   for (const v of votesRes.data ?? []) votesByGuest.set(v.guest_id, [...(votesByGuest.get(v.guest_id) ?? []), v]);
   const announcedOn = lastSent(announcedRes.data);
@@ -265,6 +304,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
         decision: g.background_decision,
         decidedBy: g.background_decided_by ? (personName.get(g.background_decided_by) ?? 'Former member') : g.background_decision ? 'Former member' : null,
         decidedAt: stamp(g.background_decided_at),
+        files: filesByGuest.get(g.id) ?? [],
       },
       votes: voters.map((v) => {
         const x = (votesByGuest.get(g.id) ?? []).find((r) => r.voter_id === v.id);

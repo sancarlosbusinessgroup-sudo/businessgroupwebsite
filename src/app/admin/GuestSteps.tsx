@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useId, useRef, useState, useTrans
 import { inviteToApply, sendZoomLink } from '@/app/actions/admin';
 import {
   acceptGuest,
+  addBackgroundFile,
+  addBackgroundLink,
   approveApplicant,
   approveVotedMembership,
   archiveGuest,
@@ -25,6 +27,7 @@ import {
   setBackgroundItem,
   setInterviewComment,
   markMembershipCalled,
+  removeBackgroundFile,
   reopenGuest,
   sendPanelEmails,
   sendMemberWelcome,
@@ -36,9 +39,15 @@ import {
 } from '@/app/actions/guests';
 import { Pill } from '@/components/ui';
 import {
+  BACKGROUND_DRIVE_FOLDER,
+  BACKGROUND_FILE_HINT,
+  BACKGROUND_FILE_MAX_BYTES,
+  BACKGROUND_FILE_TYPES,
   BACKGROUND_ITEMS,
   GUEST_STEPS,
   INTERVIEWS_TO_PASS,
+  backgroundFilePath,
+  backgroundFilesFor,
   backgroundLinks,
   backgroundTally,
   finalVoteTally,
@@ -52,12 +61,15 @@ import {
   stageRank,
   stepState,
   votePassed,
+  type BackgroundItemKey,
   type GuestFlow,
   type GuestStep,
   type InterviewDecision,
   type InterviewSeat,
 } from '@/lib/guest-pipeline';
 import { INTERVIEW_GUIDELINES_PATH } from '@/lib/content';
+import { fileExtension, fileSize } from '@/lib/recap-options';
+import { createClient } from '@/lib/supabase/browser';
 import { idle, type ActionState } from '@/lib/validation';
 
 // Guest steps (owner, 2026-11-25) on the guest invite requests list: one cell per step with its
@@ -883,6 +895,8 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           Background Check
         </Btn>,
       );
+      // Owner, 2026-12-09: screenshots, documents and links attached in the pop-up.
+      if (b.files.length) body.push(<Muted key="f">{`${b.files.length} file${b.files.length === 1 ? '' : 's'} attached`}</Muted>);
       break;
     }
 
@@ -1253,12 +1267,20 @@ function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => 
   const choiceId = useId();
   const open = g.stage === 'application_done';
   const locked = b.decision === 'approve';
+  // Owner, 2026-12-09: screenshots, documents and links can be attached any time after the application form is back.
+  const canAttach = stageRank(g.stage) >= stageRank('application_done') && !g.declined;
   const first = g.name.split(' ')[0];
   return (
     <Modal open close={close} title={`Background Check: ${g.name}`} wide>
       <p className="m-0">
         Look {first} up online and tick each item once you have checked it. Your name and the time are saved beside it. Approving needs every item ticked and
         moves {first} on to the Interviews. Nothing is emailed to {first}.
+      </p>
+      <p className="m-0 text-sm">
+        Attach a screenshot, photo, PDF or Word file (up to 20 MB) or a link to any item, or under Findings for the whole check. Only admins can open them.{' '}
+        <a href={BACKGROUND_DRIVE_FOLDER} target="_blank" rel="noopener noreferrer" className="font-semibold">
+          Open the BARP Background Check folder in Google Drive ↗<span className="sr-only"> (opens in a new tab)</span>
+        </a>
       </p>
       <p className="m-0 text-sm">
         <strong>
@@ -1278,7 +1300,7 @@ function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => 
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {BACKGROUND_ITEMS.map((item) => {
           const row = b.items.find((x) => x.key === item.key);
-          return <BackgroundItemRow key={item.key} g={g} item={item} row={row ?? null} href={links[item.key]} locked={locked || !open} />;
+          return <BackgroundItemRow key={item.key} g={g} item={item} row={row ?? null} href={links[item.key]} locked={locked || !open} canAttach={canAttach} />;
         })}
       </ul>
       <div className="flex flex-col items-start gap-1.5">
@@ -1296,6 +1318,7 @@ function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => 
         <Btn disabled={notes.trim() === (b.notes ?? '')} onClick={() => run(g, saveBackgroundNotes, form({ guestId: g.id, notes }), { keep: true })}>
           Save findings
         </Btn>
+        <BackgroundAttachments g={g} item={null} label="Findings" canAttach={canAttach} />
       </div>
       <div className="border-line flex flex-col items-start gap-1.5 border-t pt-3">
         <h3 className="font-display m-0 text-lg font-extrabold">Decision</h3>
@@ -1363,12 +1386,14 @@ function BackgroundItemRow({
   row,
   href,
   locked,
+  canAttach,
 }: {
   g: GuestCardData;
   item: (typeof BACKGROUND_ITEMS)[number];
   row: GuestCardData['background']['items'][number] | null;
   href: string | null;
   locked: boolean;
+  canAttach: boolean;
 }) {
   const { run, pending } = useSteps();
   const [note, setNote] = useState('');
@@ -1421,7 +1446,177 @@ function BackgroundItemRow({
           </Btn>
         </div>
       ) : null}
+      <BackgroundAttachments g={g} item={item.key} label={item.label} canAttach={canAttach} />
     </li>
+  );
+}
+
+/**
+ * Files and links attached to one Background Check item, or (item null) to the whole check under Findings (owner,
+ * 2026-12-09). The file goes straight from the browser to private storage, then the site records it; a link (for
+ * example a file in the team's Google Drive folder) is recorded as it is. Anyone admin can open or remove them.
+ */
+function BackgroundAttachments({ g, item, label, canAttach }: { g: GuestCardData; item: BackgroundItemKey | null; label: string; canAttach: boolean }) {
+  const { run, pending } = useSteps();
+  const files = backgroundFilesFor(g.background, item);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [linking, setLinking] = useState(false);
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [removing, setRemoving] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fileId = useId();
+  const urlId = useId();
+  const titleId = useId();
+  const accept = Object.keys(BACKGROUND_FILE_TYPES)
+    .map((x) => `.${x}`)
+    .join(',');
+  const where = item ? `to ${label}` : 'for the whole check';
+
+  async function upload(file: File) {
+    setError('');
+    const ext = fileExtension(file.name);
+    const type = BACKGROUND_FILE_TYPES[ext];
+    if (!type) return setError(`That kind of file can't be added. ${BACKGROUND_FILE_HINT}`);
+    if (file.size > BACKGROUND_FILE_MAX_BYTES) return setError('That file is over 20 MB. Please use a smaller file.');
+    if (!file.size) return setError('That file is empty.');
+    setBusy(true);
+    try {
+      const path = backgroundFilePath(g.id, ext, crypto.randomUUID());
+      const { error: e } = await createClient().storage.from('background-files').upload(path, file, { contentType: type });
+      if (e) throw e;
+      await run(g, addBackgroundFile, form({ guestId: g.id, item: item ?? '', path, fileName: file.name, size: String(file.size) }), { keep: true });
+    } catch {
+      setError('Upload failed. Please try again.');
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  }
+
+  if (!files.length && !canAttach) return null;
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      {item === null ? <span className="label m-0">Files for the whole check</span> : null}
+      {files.length ? (
+        <ul className="m-0 flex w-full list-none flex-col gap-1 p-0" aria-label={`Files attached to ${label}`}>
+          {files.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
+              <a href={f.href} target="_blank" rel="noopener noreferrer" className="font-semibold break-all">
+                <span aria-hidden="true">{f.kind === 'link' ? '🔗 ' : '📎 '}</span>
+                {f.title}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              <span className="text-ink-muted">
+                {f.size ? `${fileSize(f.size)} · ` : ''}
+                {f.addedBy}
+                {f.addedAt ? `, ${f.addedAt}` : ''}
+              </span>
+              {removing === f.id ? (
+                <span className="flex items-baseline gap-2">
+                  <button
+                    type="button"
+                    className="text-red cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold underline disabled:opacity-60"
+                    disabled={pending}
+                    onClick={() => run(g, removeBackgroundFile, form({ id: f.id }), { keep: true }).then(() => setRemoving(null))}
+                  >
+                    Yes, remove<span className="sr-only"> {f.title}</span>
+                  </button>
+                  <button type="button" className={linkButton} onClick={() => setRemoving(null)}>
+                    Keep it
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className={linkButton} disabled={pending} onClick={() => setRemoving(f.id)}>
+                  Remove<span className="sr-only"> {f.title}</span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {canAttach ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <label htmlFor={fileId} className={`btn btn-outline btn-sm ${busy || pending ? 'pointer-events-none opacity-60' : 'cursor-pointer'}`}>
+            {busy ? 'Uploading…' : 'Attach a file'}
+            <span className="sr-only"> {where}</span>
+          </label>
+          <input
+            ref={inputRef}
+            id={fileId}
+            type="file"
+            accept={accept}
+            className="sr-only"
+            disabled={busy || pending}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void upload(file);
+            }}
+          />
+          {!linking ? (
+            <button type="button" className={linkButton} onClick={() => setLinking(true)} disabled={pending}>
+              Add a link<span className="sr-only"> {where}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {canAttach && linking ? (
+        <div className="flex w-full flex-wrap items-end gap-2">
+          <div className="min-w-[220px] flex-[2]">
+            <label className="label m-0 text-[13px]" htmlFor={urlId}>
+              Link (for example a file in the Google Drive folder)
+            </label>
+            <input
+              id={urlId}
+              className="field"
+              type="url"
+              inputMode="url"
+              maxLength={2000}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://"
+            />
+          </div>
+          <div className="min-w-[160px] flex-1">
+            <label className="label m-0 text-[13px]" htmlFor={titleId}>
+              Name (optional)
+            </label>
+            <input
+              id={titleId}
+              className="field"
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Yelp page screenshot"
+            />
+          </div>
+          <Btn
+            disabled={!url.trim()}
+            onClick={() =>
+              run(g, addBackgroundLink, form({ guestId: g.id, item: item ?? '', url, title }), { keep: true }).then((r) => {
+                if (r.status === 'success') {
+                  setUrl('');
+                  setTitle('');
+                  setLinking(false);
+                }
+              })
+            }
+            sr={where}
+          >
+            Add link
+          </Btn>
+          <button type="button" className={linkButton} onClick={() => setLinking(false)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
+      {error ? (
+        <span role="alert" className="text-red text-sm font-semibold">
+          {error}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

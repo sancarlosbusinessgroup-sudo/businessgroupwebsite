@@ -985,6 +985,45 @@ export type Database = {
         Update: { guest_id?: string; item?: string; checked_at?: string; checked_by?: string | null; note?: string | null };
         Relationships: [];
       };
+      guest_background_files: {
+        Row: {
+          id: string;
+          guest_id: string;
+          item: string | null;
+          title: string;
+          storage_path: string | null;
+          url: string | null;
+          content_type: string | null;
+          size_bytes: number | null;
+          created_at: string;
+          created_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          guest_id: string;
+          item?: string | null;
+          title: string;
+          storage_path?: string | null;
+          url?: string | null;
+          content_type?: string | null;
+          size_bytes?: number | null;
+          created_at?: string;
+          created_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          guest_id?: string;
+          item?: string | null;
+          title?: string;
+          storage_path?: string | null;
+          url?: string | null;
+          content_type?: string | null;
+          size_bytes?: number | null;
+          created_at?: string;
+          created_by?: string | null;
+        };
+        Relationships: [];
+      };
       guest_final_votes: {
         Row: { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at: string };
         Insert: { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at?: string };

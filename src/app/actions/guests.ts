@@ -14,8 +14,11 @@ import { announceNewMember, onGuestStep, onMemberStatus, sendApplicationReceived
 import { deliver, loadRecipients, safely, siteUrl } from '@/lib/email/notify';
 import * as T from '@/lib/email/templates';
 import {
+  BACKGROUND_FILE_MAX_BYTES,
+  BACKGROUND_FILE_TYPES,
   BACKGROUND_ITEMS,
   GUEST_STAGES,
+  isBackgroundFilePath,
   finalVoteTally,
   guestStageLabels,
   guestStepLabels,
@@ -896,6 +899,109 @@ export async function setBackgroundItem(_prev: ActionState, formData: FormData):
   }
   refresh();
   return { status: 'success', message: checked === 'true' ? `${label}: checked.` : `${label}: unticked.` };
+}
+
+// --- Background Check files (owner, 2026-12-09) --------------------------------------------------------------------
+// The browser uploads the file straight to the private "background-files" bucket (admins only), then calls
+// addBackgroundFile to record it. A link (for example to a file in the team's Google Drive) is recorded the same way.
+// Files can be added and removed at any time after the application form is back, even once the check is approved.
+
+const fileItem = z
+  .string()
+  .optional()
+  .transform((v) => v || null)
+  .refine((v) => v === null || isBackgroundItem(v), 'Unknown checklist item.');
+
+const fileSchema = z.object({
+  guestId: z.uuid(),
+  item: fileItem,
+  path: z.string().max(300),
+  fileName: z.string().trim().min(1, 'Choose a file.').max(200),
+  size: z.coerce.number().int().min(1, 'That file is empty.').max(BACKGROUND_FILE_MAX_BYTES, 'That file is over 20 MB. Please use a smaller file.'),
+});
+
+const linkSchema = z.object({
+  guestId: z.uuid(),
+  item: fileItem,
+  url: z
+    .string()
+    .trim()
+    .max(2000, 'That link is too long.')
+    .refine((v) => /^https:\/\/[^\s]+\.[^\s]+/i.test(v), 'Paste a full link starting with https://'),
+  title: z.string().trim().max(200, 'Name: 200 characters at most.').optional(),
+});
+
+/** Where an attachment goes, for the guest's history: "Yelp reviews" or "Findings". */
+const attachedTo = (item: string | null) => (item ? (BACKGROUND_ITEMS.find((i) => i.key === item)?.label ?? item) : 'Findings');
+
+async function backgroundOpen(db: Db, guestId: string): Promise<string | null> {
+  const g = await backgroundGuest(db, guestId);
+  if (!g) return GENERIC;
+  if (stageRank(g.pipeline_stage) < stageRank('application_done')) return 'Their application form is not back yet.';
+  return null;
+}
+
+/** Records a file the browser has just uploaded for a guest's Background Check. */
+export async function addBackgroundFile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const parsed = fileSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: 'error', message: parsed.error.issues[0]?.message ?? GENERIC };
+  const { guestId, item, path, fileName, size } = parsed.data;
+  if (!isBackgroundFilePath(path, guestId)) return { status: 'error', message: 'Use a screenshot, photo, PDF or Word file.' };
+  const db = await createClient();
+  const closed = await backgroundOpen(db, guestId);
+  if (closed) {
+    await db.storage.from('background-files').remove([path]);
+    return { status: 'error', message: closed };
+  }
+  const ext = path.split('.').pop()!.toLowerCase();
+  const { error } = await db.from('guest_background_files').insert({
+    guest_id: guestId,
+    item,
+    title: fileName.replace(/[\\/:*?"<>|]+/g, '-'),
+    storage_path: path,
+    content_type: BACKGROUND_FILE_TYPES[ext],
+    size_bytes: size,
+    created_by: viewer.userId,
+  });
+  if (error) {
+    await db.storage.from('background-files').remove([path]);
+    return { status: 'error', message: GENERIC };
+  }
+  await log(db, guestId, viewer.userId, 'note', `Background Check: file added to ${attachedTo(item)} (${fileName.slice(0, 120)})`);
+  refresh();
+  return { status: 'success', message: `Added “${fileName}” to ${attachedTo(item)}.` };
+}
+
+/** Adds a link (for example a file in the team's Google Drive folder) to a guest's Background Check. */
+export async function addBackgroundLink(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const parsed = linkSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: 'error', message: parsed.error.issues[0]?.message ?? GENERIC };
+  const { guestId, item, url, title } = parsed.data;
+  const db = await createClient();
+  const closed = await backgroundOpen(db, guestId);
+  if (closed) return { status: 'error', message: closed };
+  const name = title || (/drive\.google\.com|docs\.google\.com/i.test(url) ? 'Google Drive file' : url.replace(/^https:\/\//i, '').slice(0, 200));
+  const { error } = await db.from('guest_background_files').insert({ guest_id: guestId, item, title: name, url, created_by: viewer.userId });
+  if (error) return { status: 'error', message: GENERIC };
+  await log(db, guestId, viewer.userId, 'note', `Background Check: link added to ${attachedTo(item)} (${name.slice(0, 120)})`);
+  refresh();
+  return { status: 'success', message: `Added the link to ${attachedTo(item)}.` };
+}
+
+/** Removes a file (from storage too) or a link from a guest's Background Check. */
+export async function removeBackgroundFile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const id = idOf(formData);
+  if (!id) return { status: 'error', message: GENERIC };
+  const db = await createClient();
+  const { data, error } = await db.from('guest_background_files').delete().eq('id', id).select('guest_id, item, title, storage_path').maybeSingle();
+  if (error || !data) return { status: 'error', message: GENERIC };
+  if (data.storage_path) await db.storage.from('background-files').remove([data.storage_path]);
+  await log(db, data.guest_id, viewer.userId, 'note', `Background Check: removed “${data.title.slice(0, 120)}” from ${attachedTo(data.item)}`);
+  refresh();
+  return { status: 'success', message: `Removed “${data.title}”.` };
 }
 
 const notesSchema = z.object({ guestId: z.uuid(), notes: z.string().trim().max(4000, 'Findings: 4000 characters at most.') });

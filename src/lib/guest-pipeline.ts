@@ -308,6 +308,7 @@ export const interviewsPassed = (rows: { done_at: string | null; decision: strin
 // checked it (their name and the time show beside it), with an optional note, plus one findings box for the whole
 // check. Approve needs every item ticked; only an approved Background Check moves the guest on to the Interviews.
 // Items follow "1. Business legitimacy" of the Interview Guidelines, plus the online reviews the owner named.
+// Owner, 2026-12-09: screenshots, documents and links can be attached to each item and to the whole check.
 
 export type BackgroundItemKey = 'website' | 'linkedin' | 'google' | 'yelp' | 'bbb' | 'registered' | 'licenses' | 'years';
 
@@ -349,12 +350,29 @@ export function backgroundLinks(g: { name: string; business: string | null; webs
   };
 }
 
+/**
+ * A screenshot, document or link attached to the Background Check (owner, 2026-12-09). `item` is the checklist item it
+ * belongs to, or null for the whole check (shown under Findings). `href` opens it: the site's own short-lived link for
+ * an uploaded file, the address itself for a link.
+ */
+export type BackgroundFile = {
+  id: string;
+  item: BackgroundItemKey | null;
+  title: string;
+  kind: 'file' | 'link';
+  href: string;
+  size: number | null;
+  addedBy: string;
+  addedAt: string;
+};
+
 export type BackgroundCheck = {
   items: { key: BackgroundItemKey; checkedBy: string | null; checkedAt: string | null; note: string | null }[];
   notes: string | null;
   decision: 'approve' | 'disapprove' | null;
   decidedBy: string | null;
   decidedAt: string | null;
+  files: BackgroundFile[];
 };
 
 /** A Background Check nobody has started. */
@@ -364,7 +382,43 @@ export const emptyBackground = (): BackgroundCheck => ({
   decision: null,
   decidedBy: null,
   decidedAt: null,
+  files: [],
 });
+
+/**
+ * The Management team's Google Drive folder for Background Check files (owner, 2026-12-09: "BARP BACKGROUND CHECK" in
+ * the team's Shared Drive). Only people the folder is shared with can open it.
+ */
+export const BACKGROUND_DRIVE_FOLDER = 'https://drive.google.com/drive/folders/1tebEXe6A2lE4Olk9IoXX7LQE5jcaGDIJ';
+
+/** What can be uploaded to a Background Check: screenshots, photos, PDFs, Word and text files, up to 20 MB. */
+export const BACKGROUND_FILE_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  txt: 'text/plain',
+};
+export const BACKGROUND_FILE_MAX_BYTES = 20 * 1024 * 1024;
+export const BACKGROUND_FILE_HINT = 'A screenshot, photo, PDF or Word file, up to 20 MB.';
+
+/** Where an uploaded file goes in storage: one folder per guest, a random name, the file's own extension. */
+export function backgroundFilePath(guestId: string, ext: string, id: string): string {
+  return `${guestId}/${id}.${ext}`;
+}
+
+/** True when a storage path is one the upload above makes for this guest (so nobody can claim another file). */
+export function isBackgroundFilePath(path: string, guestId: string): boolean {
+  const m = path.match(/^([0-9a-f-]{36})\/[0-9a-f-]{36}\.([a-z0-9]{2,5})$/i);
+  return !!m && m[1]?.toLowerCase() === guestId.toLowerCase() && (m[2] ?? '').toLowerCase() in BACKGROUND_FILE_TYPES;
+}
+
+/** The files for one checklist item, or (item null) for the whole check, oldest first. */
+export const backgroundFilesFor = (b: BackgroundCheck, item: BackgroundItemKey | null): BackgroundFile[] => b.files.filter((f) => f.item === item);
 
 /** How many items are ticked, and whether all are (needed to approve). */
 export function backgroundTally(b: BackgroundCheck): { checked: number; total: number; complete: boolean } {

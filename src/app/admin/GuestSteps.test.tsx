@@ -21,6 +21,9 @@ vi.mock('@/app/actions/admin', () => ({ inviteToApply: vi.fn(), sendZoomLink: vi
 vi.mock('@/app/actions/guests', () => ({
   ...actions,
   acceptGuest: vi.fn(),
+  addBackgroundFile: vi.fn(),
+  addBackgroundLink: vi.fn(),
+  removeBackgroundFile: vi.fn(),
   approveApplicant: vi.fn(),
   archiveGuest: vi.fn(),
   castFinalVote: vi.fn(),

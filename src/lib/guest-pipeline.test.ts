@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   BACKGROUND_ITEMS,
+  backgroundFilePath,
+  backgroundFilesFor,
   backgroundLinks,
+  isBackgroundFilePath,
   backgroundTally,
   emptyBackground,
   finalVoteTally,
@@ -439,6 +442,31 @@ describe('Background Check (owner, 2026-12-08)', () => {
     expect(guestReminders(flowFor({ stage: 'application_done', status: 'applied', background: { ...emptyBackground(), decision: 'disapprove' } }))).toEqual([
       { step: 'background', text: expect.stringContaining('Background Check not approved'), tone: 'red' },
     ]);
+  });
+});
+
+describe('Background Check files (owner, 2026-12-09)', () => {
+  const g1 = '11111111-2222-4333-8444-555555555555';
+  const g2 = '66666666-2222-4333-8444-555555555555';
+  const id = '99999999-8888-4777-8666-555555555555';
+
+  it('uploads go in the guest’s own folder, and only such paths can be recorded for that guest', () => {
+    expect(backgroundFilePath(g1, 'png', id)).toBe(`${g1}/${id}.png`);
+    expect(isBackgroundFilePath(`${g1}/${id}.png`, g1)).toBe(true);
+    expect(isBackgroundFilePath(`${g1}/${id}.PDF`, g1)).toBe(true);
+    expect(isBackgroundFilePath(`${g1}/${id}.png`, g2)).toBe(false);
+    expect(isBackgroundFilePath(`${g1}/${id}.exe`, g1)).toBe(false);
+    expect(isBackgroundFilePath(`${g1}/../${id}.png`, g1)).toBe(false);
+    expect(isBackgroundFilePath(`recap/${id}.png`, g1)).toBe(false);
+  });
+
+  it('files are listed under their own item, or under Findings when they are for the whole check', () => {
+    const f = (fid: string, item: 'yelp' | 'bbb' | null) =>
+      ({ id: fid, item, title: fid, kind: 'link', href: 'https://x.example', size: null, addedBy: 'A', addedAt: '' }) as const;
+    const b = { ...emptyBackground(), files: [f('a', 'yelp'), f('b', null), f('c', 'yelp'), f('d', 'bbb')] };
+    expect(backgroundFilesFor(b, 'yelp').map((x) => x.id)).toEqual(['a', 'c']);
+    expect(backgroundFilesFor(b, null).map((x) => x.id)).toEqual(['b']);
+    expect(backgroundFilesFor(emptyBackground(), 'website')).toEqual([]);
   });
 });
 
