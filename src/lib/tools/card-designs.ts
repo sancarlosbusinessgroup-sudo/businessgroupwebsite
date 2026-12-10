@@ -305,17 +305,15 @@ export function drawCardDesign(
             if (last && f.bold.widthOfTextAtSize(`${last} ${w}`, 6.4) <= pw - 14) lines[lines.length - 1] = `${last} ${w}`;
             else lines.push(w);
           }
-          lines
-            .slice(0, 2)
-            .forEach((l, i) =>
-              text(page, l, ox + pw / 2, oy + H / 2 - 0.3 * PT - 4 - i * 8.5, {
-                font: f.bold,
-                size: 6.4,
-                color: onColor(color),
-                maxW: pw - 14,
-                align: 'center',
-              }),
-            );
+          lines.slice(0, 2).forEach((l, i) =>
+            text(page, l, ox + pw / 2, oy + H / 2 - 0.3 * PT - 4 - i * 8.5, {
+              font: f.bold,
+              size: 6.4,
+              color: onColor(color),
+              maxW: pw - 14,
+              align: 'center',
+            }),
+          );
         }
         details(page, { ...c, business: c.business && !c.logo ? '' : c.business }, f, ox + pw + 12, oy + H / 2, R - (ox + pw + 12), {
           accent: acc,
