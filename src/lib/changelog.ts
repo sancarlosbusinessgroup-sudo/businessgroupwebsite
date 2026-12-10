@@ -39,6 +39,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'changed',
+    title: 'Video Guides: ready to play each chapter from YouTube',
+    details:
+      'Once the guide videos are uploaded to YouTube (unlisted) and their links added, each chapter plays from YouTube instead of from the website. Until then the videos play as before.',
+  },
+  {
+    date: '2026-12-10',
+    kind: 'changed',
     title: 'Behind the scenes: the website now runs on Next.js 16.5.1',
     details:
       'The framework the website is built on was updated from 16.4.6 to 16.5.1, ready for the security update due on 15 December, which only comes for 16.5. Nothing changes in how the site looks or works.',
