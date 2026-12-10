@@ -87,7 +87,10 @@ test.describe('member tools', () => {
     await expectAccessible(page, ['[data-testid="signature-preview"]']);
   });
 
-  test('email signature designs: icons, handwritten name and photo as PNG pictures from the site (owner, 2026-12-10)', async ({ page, request }) => {
+  test('email signature designs: icons, handwritten name and photo as PNG pictures from the site (owner, 2026-12-10) @responsive', async ({
+    page,
+    request,
+  }) => {
     // A tiny WebP headshot (profile pictures are WebP), so the photo picture can be checked.
     const webp = Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA', 'base64');
     const key = await serviceKey();
@@ -103,6 +106,11 @@ test.describe('member tools', () => {
       await login(page, users.member, undefined, '/tools/email-signature');
       await page.getByLabel('Address (optional)').fill('123 Laurel St, San Carlos, CA');
       await page.locator('label.chip', { hasText: /^Elegant$/ }).click();
+      // The page fits the screen at every size; only the preview box scrolls sideways (2026-12-11: on phones the
+      // whole page had become wider than the screen, cutting off design buttons).
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      expect(fits).toBe(true);
+      await expect(page.locator('label.chip', { hasText: /^Centred$/ })).toBeInViewport();
       await expect(page.getByLabel('Name style')).toHaveValue('flowing');
       const preview = page.frameLocator('[data-testid="signature-preview"]');
       // Icons in circles, in the member's colour; the name becomes a handwritten picture with the name as alt text.

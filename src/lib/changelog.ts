@@ -38,6 +38,13 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-10',
+    kind: 'fixed',
+    title: 'Tools → Email signature: the page fits phone screens again',
+    details:
+      'After the new signature designs, the page was wider than a phone screen, so some design buttons were cut off. Now only the preview box scrolls sideways (with a hint to swipe), and keyboard users can scroll it too.',
+  },
+  {
+    date: '2026-12-10',
     kind: 'changed',
     ref: 'f6badce',
     title: 'Tools is a demo for now: off the menu and off profiles, still open by its address',
