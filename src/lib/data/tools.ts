@@ -18,6 +18,8 @@ export type ToolProfile = {
   website: string;
   photoUrl: string | null;
   logoUrl: string | null;
+  /** Shown in the public directory, so the site can serve their photo and logo for email signatures. */
+  publicListed: boolean;
   profileUrl: string;
   linkPageUrl: string;
   reviewPageUrl: string;
@@ -44,6 +46,7 @@ export async function getToolProfile(p: Tables<'profiles'>, loginEmail: string |
     website,
     photoUrl: mediaUrl('profile-media', p.avatar_path),
     logoUrl: mediaUrl('profile-media', p.logo_path),
+    publicListed: p.status === 'approved' && p.show_in_directory && !p.is_past_member,
     profileUrl: `${site}/members/${p.slug}`,
     linkPageUrl: `${site}${linkPagePath(p.slug)}`,
     reviewPageUrl: `${site}${reviewPagePath(p.slug)}`,

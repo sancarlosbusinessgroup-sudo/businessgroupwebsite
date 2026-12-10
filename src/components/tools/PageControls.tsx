@@ -53,7 +53,7 @@ export function PageControls({
         <p className="text-ink-soft m-0 text-[15px]">An admin switched this page off. Use Support → Contact Us if you think that’s a mistake.</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <output className="bg-band-2 min-w-0 flex-[1_1_240px] rounded-xl px-3 py-2 font-mono text-sm break-all">{url}</output>
+        <output className="bg-teal-tint text-ink min-w-0 flex-[1_1_240px] rounded-xl px-3 py-2 font-mono text-sm break-all">{url}</output>
         <a href={url} target="_blank" rel="noopener" className="btn btn-outline btn-sm">
           View<span className="sr-only"> (opens in a new tab)</span>
         </a>

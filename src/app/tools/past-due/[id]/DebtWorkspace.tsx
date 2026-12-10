@@ -227,7 +227,7 @@ export function DebtWorkspace({
               {current ? (
                 <>
                   <p className="m-0 text-sm font-semibold">Subject: {current.subject}</p>
-                  <p className="bg-band-2 m-0 rounded-xl p-3 text-[15px] whitespace-pre-wrap">{current.body}</p>
+                  <p className="bg-teal-tint text-ink m-0 rounded-xl p-3 text-[15px] whitespace-pre-wrap">{current.body}</p>
                   <div className="flex flex-wrap gap-2">
                     <CopyButton text={current.body} label="Copy message" />
                     {debt.client_email ? (
@@ -295,7 +295,7 @@ export function DebtWorkspace({
               </ol>
               {debt.status !== 'plan' ? (
                 <>
-                  <p className="bg-band-2 m-0 rounded-xl p-3 text-[15px] whitespace-pre-wrap">{planOfferMessage(letter).body}</p>
+                  <p className="bg-teal-tint text-ink m-0 rounded-xl p-3 text-[15px] whitespace-pre-wrap">{planOfferMessage(letter).body}</p>
                   <div className="flex flex-wrap gap-2">
                     <CopyButton text={planOfferMessage(letter).body} label="Copy offer" />
                     <button
