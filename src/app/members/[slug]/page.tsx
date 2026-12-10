@@ -9,6 +9,8 @@ import { GalleryGrid } from '@/app/gallery/GalleryGrid';
 import { formatShortDate } from '@/lib/dates';
 import { mediaUrl } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
+import { publicClient } from '@/lib/supabase/public';
+import { linkPagePath, reviewPagePath } from '@/lib/tools/member-pages';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -52,7 +54,16 @@ export default async function MemberProfilePage({ params }: Props) {
     phone = await getPublicPhone(slug);
   }
 
-  const [wins, current, photos] = await Promise.all([getChampionAwards(24, profile.id), getCrownedChampion(), getMemberPhotos(profile.id)]);
+  const [wins, current, photos, pagesRes] = await Promise.all([
+    getChampionAwards(24, profile.id),
+    getCrownedChampion(),
+    getMemberPhotos(profile.id),
+    // The member's own pages that are on and that they chose to show here (owner, 2026-12-10).
+    publicClient().from('member_pages').select('kind, slug').eq('profile_id', profile.id).eq('show_on_profile', true),
+  ]);
+  const myPages = pagesRes.data ?? [];
+  const linkPage = myPages.find((x) => x.kind === 'links');
+  const reviewPage = myPages.find((x) => x.kind === 'review');
   const isSelf = viewer?.userId === profile.id;
   const champion = { current: current?.profileId === profile.id ? current.label : null, past: wins.map((w) => w.label) };
 
@@ -69,6 +80,20 @@ export default async function MemberProfilePage({ params }: Props) {
         ) : null}
       </div>
       <ProfileView profile={profile} contact={{ email, phone, membersOnly: !member }} viewerIsMember={member} isSelf={isSelf} champion={champion} />
+      {linkPage || reviewPage ? (
+        <div className="flex flex-wrap gap-3" aria-label={`${profile.first_name}’s pages`} role="group">
+          {linkPage ? (
+            <Link href={linkPagePath(linkPage.slug)} className="btn btn-outline">
+              My links
+            </Link>
+          ) : null}
+          {reviewPage ? (
+            <Link href={reviewPagePath(reviewPage.slug)} className="btn btn-outline">
+              Leave a review
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
       {/* The member's own gallery (owner, 2026-11-24): photos they're tagged in (approved) or uploaded. */}
       {photos.length || isSelf ? (
         <section className="card flex flex-col gap-4 p-6" aria-labelledby="member-photos-h">

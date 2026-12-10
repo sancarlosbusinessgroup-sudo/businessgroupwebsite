@@ -60,6 +60,8 @@ export const memberNav: readonly NavItem[] = [
   { href: '/gallery', label: 'Gallery' },
   // Owner, 2026-10-31: member events, beside Gallery.
   { href: '/events', label: 'Events' },
+  // Owner, 2026-12-10: free member tools (signature, business card, link page, review page, PDF, AI helpers, past-due kit).
+  { href: '/tools', label: 'Tools' },
   // "My profile" sits top right with Admin and Log out (owner, 2026-10-30).
   // Owner 2026-10-30: "Invite A Guest" sits right next to Support, even when the menu wraps.
   { href: '/invite-guest', label: 'Invite A Guest', keepWith: 'help' },
@@ -280,6 +282,8 @@ export const adminLinks = [
   { href: '/admin/champion', label: 'BARP Champion', blurb: 'The points ranking for each meeting’s champion. Confirm the pick or choose someone else.' },
   { href: '/admin/leadership', label: 'Management', blurb: 'Who is listed in the Management section of the About page and on the Management Team slide.' },
   { href: '/admin/gallery', label: 'Gallery', blurb: 'Reorder, recaption or remove the photos members upload.', superAdmin: true },
+  // Owner, 2026-12-10: the public pages members make with Tools, with a switch to turn any page off.
+  { href: '/admin/member-pages', label: 'Member Pages', blurb: 'Every link page and Google review page members made with Tools. Open one, or switch it off.' },
   { href: '/admin/history', label: 'Change History', blurb: 'Every change an admin made to someone else’s data, and the log of every email the site sent.' },
   {
     href: '/admin/video-guides',
