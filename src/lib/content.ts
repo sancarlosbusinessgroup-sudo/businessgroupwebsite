@@ -1,5 +1,7 @@
 // Site copy that rarely changes. Everything that members create lives in Supabase.
 
+import { toolsListed } from './tools/visibility';
+
 export const site = {
   name: 'Bay Area Referral Partners',
   shortName: 'Bay Area Referral Partners',
@@ -61,7 +63,8 @@ export const memberNav: readonly NavItem[] = [
   // Owner, 2026-10-31: member events, beside Gallery.
   { href: '/events', label: 'Events' },
   // Owner, 2026-12-10: free member tools (signature, business card, link page, review page, PDF, AI helpers, past-due kit).
-  { href: '/tools', label: 'Tools' },
+  // Same day: a demo for now, so the tab is left out of the menu while `toolsListed` is false; /tools still opens by its address.
+  ...(toolsListed ? [{ href: '/tools', label: 'Tools' }] : []),
   // "My profile" sits top right with Admin and Log out (owner, 2026-10-30).
   // Owner 2026-10-30: "Invite A Guest" sits right next to Support, even when the menu wraps.
   { href: '/invite-guest', label: 'Invite A Guest', keepWith: 'help' },

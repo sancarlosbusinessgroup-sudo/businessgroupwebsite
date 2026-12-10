@@ -20,6 +20,7 @@ import { MyPresentations } from './MyPresentations';
 import { ProfileForm } from './ProfileForm';
 import { MyPagesCard } from '@/components/tools/MyPagesCard';
 import { getMyPages } from '@/lib/data/tools';
+import { toolsListed } from '@/lib/tools/visibility';
 import { env } from '@/lib/env';
 
 export const metadata: Metadata = { title: 'My profile' };
@@ -47,7 +48,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     getCrownedChampion(),
     editing ? pendingEmailChange(p.id) : Promise.resolve(null),
     // My pages (owner, 2026-12-10): the member's link page and Google review page, shown under the public view.
-    !editing && !presenting ? getMyPages(p.id) : Promise.resolve(null),
+    // Hidden while Tools is a demo (`toolsListed`, same day).
+    toolsListed && !editing && !presenting ? getMyPages(p.id) : Promise.resolve(null),
   ]);
   const loginEmail = viewer.email ?? contactRes.data?.email ?? '';
   const champion = { current: currentChampion?.profileId === p.id ? currentChampion.label : null, past: wins.map((w) => w.label) };

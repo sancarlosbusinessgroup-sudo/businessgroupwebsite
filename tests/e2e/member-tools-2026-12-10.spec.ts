@@ -1,10 +1,13 @@
 import { PDFDocument } from 'pdf-lib';
 import { expect, test, type Page } from '@playwright/test';
 import { STACK, db, expectAccessible, login, serviceKey, trackConsole, users } from './support';
+import { toolsListed } from '../../src/lib/tools/visibility';
 
 // Owner, 2026-12-10: the members-only Tools tab. Email signature, business card designer, link page and digital card,
 // Google review page, PDF toolkit, AI writing helpers (off until the keys are added) and the past-due recovery kit.
 // Link and review pages are saved to the member's profile and editable; admins can switch any page off.
+// Same day: Tools is a demo for now. While `toolsListed` is false the tab is not in the menu and the profile boxes are
+// hidden, but every page still opens by its address. The checks below follow the switch, so they hold either way.
 
 async function rest(path: string, method = 'GET', body?: unknown) {
   const key = await serviceKey();
@@ -46,12 +49,15 @@ test.describe('member tools', () => {
     await clearMemberData(me.id);
   });
 
-  test('the Tools tab is members only and lists every tool @responsive', async ({ page }) => {
+  test('the Tools page is members only, opens by its address and lists every tool; the menu follows the switch @responsive', async ({ page }) => {
     await page.goto('/tools');
     await expect(page).toHaveURL(/\/login\?next=%2Ftools/);
     const errors = trackConsole(page);
     await login(page, users.member, undefined, '/tools');
     await expect(page.getByRole('heading', { name: 'Tools', level: 1 })).toBeVisible();
+    // The members' menu is on the page (Events is in it); Tools is in it only when the switch is on.
+    await expect(page.locator('#site-nav a[href="/events"]')).not.toHaveCount(0);
+    await expect(page.locator('#site-nav a[href="/tools"]')).toHaveCount(toolsListed ? 1 : 0);
     for (const name of [
       'Email signature',
       'Business card designer',
@@ -188,11 +194,20 @@ test.describe('member tools', () => {
       .poll(async () => (await db<{ visits: number }>(`member_pages?profile_id=eq.${me.id}&kind=eq.links&select=visits`))[0]?.visits)
       .toBeGreaterThan(0);
 
-    // The public profile shows "My links"; My profile shows My pages.
+    // With the switch on, the public profile shows "My links" and My profile shows My pages. While Tools is a demo,
+    // neither is shown (the profile pages themselves still load).
     await v.goto(`/members/${me.slug}`);
-    await expect(v.getByRole('link', { name: 'My links' })).toHaveAttribute('href', `/l/${me.slug}`);
+    await expect(v.getByRole('heading', { name: 'Morgan Member' }).first()).toBeVisible();
     await page.goto('/profile');
-    await expect(page.getByRole('heading', { name: 'My pages' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Edit profile' }).first()).toBeVisible();
+    if (toolsListed) {
+      await expect(v.getByRole('link', { name: 'My links' })).toHaveAttribute('href', `/l/${me.slug}`);
+      await expect(page.getByRole('heading', { name: 'My pages' })).toBeVisible();
+    } else {
+      await expect(v.getByRole('link', { name: 'My links' })).toHaveCount(0);
+      await expect(v.getByRole('link', { name: 'Leave a review' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'My pages' })).toHaveCount(0);
+    }
 
     // Switched off: the link shows "not found" until it's switched back on.
     await page.goto('/tools/link-page');

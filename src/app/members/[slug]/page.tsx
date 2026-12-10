@@ -11,6 +11,7 @@ import { mediaUrl } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
 import { publicClient } from '@/lib/supabase/public';
 import { linkPagePath, reviewPagePath } from '@/lib/tools/member-pages';
+import { toolsListed } from '@/lib/tools/visibility';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -59,7 +60,10 @@ export default async function MemberProfilePage({ params }: Props) {
     getCrownedChampion(),
     getMemberPhotos(profile.id),
     // The member's own pages that are on and that they chose to show here (owner, 2026-12-10).
-    publicClient().from('member_pages').select('kind, slug').eq('profile_id', profile.id).eq('show_on_profile', true),
+    // Not shown while Tools is a demo (`toolsListed`, same day); the pages themselves still open by their addresses.
+    toolsListed
+      ? publicClient().from('member_pages').select('kind, slug').eq('profile_id', profile.id).eq('show_on_profile', true)
+      : Promise.resolve({ data: [] as { kind: string; slug: string }[] }),
   ]);
   const myPages = pagesRes.data ?? [];
   const linkPage = myPages.find((x) => x.kind === 'links');
