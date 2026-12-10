@@ -5,7 +5,17 @@ import { saveToolSettings, type ToolResult } from '@/app/actions/tools';
 import { StatusLine, dataUrlToBytes, download, imageAsPng, qrDataUrl } from '@/components/tools/client';
 import { drawPage, openPdf } from '@/components/tools/pdfjs';
 import type { ToolProfile } from '@/lib/data/tools';
-import { buildPrintPdf, buildSheetPdf, cardBacks, cardLayouts, type CardBack, type CardInput, type CardLayout } from '@/lib/tools/card';
+import {
+  buildPrintPdf,
+  buildSheetPdf,
+  cardBacks,
+  cardDesigns,
+  cardLayouts,
+  designBacks,
+  type CardBack,
+  type CardInput,
+  type CardLayout,
+} from '@/lib/tools/card';
 
 type Props = { me: ToolProfile; referLine: string; qrTargets: { value: string; label: string }[]; saved: Record<string, unknown> | null };
 
@@ -133,24 +143,35 @@ export function CardDesigner({ me, referLine, qrTargets, saved }: Props) {
         <h2 id="card-form-h" className="h3 m-0">
           Design
         </h2>
-        <div>
-          <label className="label" htmlFor="card-layout">
-            Front
-          </label>
-          <select id="card-layout" className="field" value={layout} onChange={(e) => setLayout(e.target.value as CardLayout)}>
-            {cardLayouts.map((l) => (
-              <option key={l.value} value={l.value}>
+        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend className="label">Front design</legend>
+          <div className="flex flex-wrap gap-2">
+            {cardDesigns.map((l) => (
+              <label key={l.value} className={`chip cursor-pointer ${layout === l.value ? 'bg-teal-tint text-teal-text' : ''}`}>
+                <input type="radio" name="card-layout" value={l.value} checked={layout === l.value} onChange={() => setLayout(l.value)} className="sr-only" />
                 {l.label}
-              </option>
+              </label>
             ))}
-          </select>
-        </div>
+          </div>
+          <p className="label m-0 mt-2">Simple</p>
+          <div className="flex flex-wrap gap-2">
+            {cardLayouts.map((l) => (
+              <label key={l.value} className={`chip cursor-pointer ${layout === l.value ? 'bg-teal-tint text-teal-text' : ''}`}>
+                <input type="radio" name="card-layout" value={l.value} checked={layout === l.value} onChange={() => setLayout(l.value)} className="sr-only" />
+                {l.label}
+              </label>
+            ))}
+          </div>
+          {(layout === 'photo-half' || layout === 'round-photo') && !me.photoUrl ? (
+            <p className="help m-0">Add a headshot on My profile to show it here; until then your logo or initials are used.</p>
+          ) : null}
+        </fieldset>
         <div>
           <label className="label" htmlFor="card-back">
             Back
           </label>
           <select id="card-back" className="field" value={back} onChange={(e) => setBack(e.target.value as CardBack)}>
-            {cardBacks.map((l) => (
+            {[...cardBacks, ...designBacks].map((l) => (
               <option key={l.value} value={l.value}>
                 {l.label}
               </option>

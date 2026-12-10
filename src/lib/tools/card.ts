@@ -1,10 +1,13 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
+import { drawCardDesign, drawDesignBack, isCardDesign, designBacks, type CardDesign, type DesignBack, type DesignFonts } from './card-designs';
+
+export { cardDesigns, designBacks } from './card-designs';
 
 /**
  * Business card designer (owner, 2026-12-10). US standard card, 3.5 × 2 inches. Builds:
  * - a print-ready PDF: front and back pages with a 1/8 inch bleed and crop marks, for any print shop;
  * - a Letter sheet of 10 cards (2 × 5) for home printing on perforated card stock.
- * Fonts are the PDF standard Helvetica family so the file opens the same everywhere.
+ * Fonts are the PDF standard Helvetica, Times and Courier families so the file opens the same everywhere.
  */
 
 export const PT = 72; // points per inch
@@ -21,7 +24,7 @@ export const cardLayouts = [
   { value: 'text', label: 'Text only' },
   { value: 'vertical', label: 'Vertical' },
 ] as const;
-export type CardLayout = (typeof cardLayouts)[number]['value'];
+export type CardLayout = (typeof cardLayouts)[number]['value'] | CardDesign;
 
 export const cardBacks = [
   { value: 'qr', label: 'QR code and a line of text' },
@@ -29,7 +32,7 @@ export const cardBacks = [
   { value: 'refer', label: '“How to refer me” and QR code' },
   { value: 'blank', label: 'Plain colour' },
 ] as const;
-export type CardBack = (typeof cardBacks)[number]['value'];
+export type CardBack = (typeof cardBacks)[number]['value'] | DesignBack;
 
 export type CardInput = {
   layout: CardLayout;
@@ -100,7 +103,7 @@ export function pdfSafe(s: string | undefined): string {
     .trim();
 }
 
-type Fonts = { bold: PDFFont; regular: PDFFont };
+type Fonts = DesignFonts;
 type Imgs = { photo?: PDFImage; logo?: PDFImage; qr?: PDFImage };
 
 function drawImageFit(page: PDFPage, img: PDFImage, x: number, y: number, w: number, h: number) {
@@ -117,6 +120,11 @@ function contactLines(c: CardInput): string[] {
 /** Draws the front of the card with its trim box at (ox, oy). Bleed backgrounds extend `bleed` past the trim. */
 function drawFront(page: PDFPage, c: CardInput, f: Fonts, im: Imgs, ox: number, oy: number, bleed: number) {
   const color = hexToRgb(c.color);
+  if (isCardDesign(c.layout)) {
+    const content = { name: pdfSafe(c.name), title: pdfSafe(c.title), business: pdfSafe(c.business), lines: contactLines(c), photo: im.photo, logo: im.logo };
+    drawCardDesign(page, c.layout, color, content, f, ox, oy, CARD_W, CARD_H, bleed);
+    return;
+  }
   const name = pdfSafe(c.name);
   const sub = [pdfSafe(c.title), pdfSafe(c.business)].filter(Boolean).join(' · ');
   const lines = contactLines(c);
@@ -202,6 +210,11 @@ function drawBack(page: PDFPage, c: CardInput, f: Fonts, im: Imgs, ox: number, o
   const vertical = c.layout === 'vertical';
   const W = vertical ? CARD_H : CARD_W;
   const H = vertical ? CARD_W : CARD_H;
+  if (designBacks.some((d) => d.value === c.back)) {
+    const content = { name: pdfSafe(c.name), title: pdfSafe(c.title), business: pdfSafe(c.business), lines: contactLines(c), photo: im.photo, logo: im.logo };
+    drawDesignBack(page, c.back as DesignBack, color, content, f, ox, oy, W, H, bleed);
+    return;
+  }
   page.drawRectangle({ x: ox - bleed, y: oy - bleed, width: W + 2 * bleed, height: H + 2 * bleed, color });
   if (c.back === 'blank') return;
   if (c.back === 'logo') {
@@ -289,7 +302,14 @@ async function setup(c: CardInput) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Business card: ${pdfSafe(c.name)}`);
   doc.setCreator('Bay Area Referral Partners member tools');
-  const f = { bold: await doc.embedFont(StandardFonts.HelveticaBold), regular: await doc.embedFont(StandardFonts.Helvetica) };
+  const f: Fonts = {
+    bold: await doc.embedFont(StandardFonts.HelveticaBold),
+    regular: await doc.embedFont(StandardFonts.Helvetica),
+    serif: await doc.embedFont(StandardFonts.TimesRoman),
+    serifBold: await doc.embedFont(StandardFonts.TimesRomanBold),
+    serifItalic: await doc.embedFont(StandardFonts.TimesRomanItalic),
+    mono: await doc.embedFont(StandardFonts.Courier),
+  };
   const im: Imgs = {};
   if (c.photo?.length) im.photo = await doc.embedPng(c.photo);
   if (c.logo?.length) im.logo = await doc.embedPng(c.logo);
