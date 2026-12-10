@@ -9,10 +9,13 @@ import { getNextMeeting, guestMeetingOptions, referrerByCode } from '@/lib/data/
 import { formatMeetingDate, formatMeetingTime } from '@/lib/dates';
 import { referralCode as referralCodeSchema } from '@/lib/validation';
 import { GuestRequestForm } from './GuestRequestForm';
+import { JsonLd } from '@/components/site/JsonLd';
+import { breadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Visit a meeting',
   description: 'Visit a meeting as our guest: what to expect, when we meet, and how to request an invitation.',
+  alternates: { canonical: '/visit' },
 };
 
 export default async function VisitPage({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
@@ -27,6 +30,7 @@ export default async function VisitPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <JsonLd data={breadcrumbJsonLd([{ name: 'Visit a meeting', path: '/visit' }])} />
       <PageHero
         crumb={`Visit ${site.name}`}
         title={`Come visit ${site.name}`}

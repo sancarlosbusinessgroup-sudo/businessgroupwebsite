@@ -1,10 +1,13 @@
 import 'server-only';
 import { revalidateTag, unstable_cache } from 'next/cache';
+import { after } from 'next/server';
 import { cache } from 'react';
 import { createAdminClient } from '../supabase/admin';
 import { publicClient } from '../supabase/public';
 import type { Tables } from '../database.types';
 import { formatMeetingDate } from '../dates';
+import { pingIndexNow } from '../indexnow';
+import { indexNowUrlsFor } from '../seo';
 
 // Public data is the same for everyone, so each loader runs as an anonymous visitor and its result is shared across
 // requests for up to a minute (audit, 2026-10-27). Admin and member actions that change this data revalidate the pages
@@ -266,6 +269,15 @@ export const getCategorySeats = shared('getCategorySeats', ['categories'], async
 /** Drop the shared public-data cache for a tag (see lib/data/public.ts) so the next visitor sees the change at once. */
 export async function bustPublic(...tags: ('meetings' | 'directory' | 'gallery' | 'categories' | 'leadership')[]) {
   for (const t of tags) revalidateTag(t, 'max');
+  // Tell search engines which public pages changed, after the response so the admin isn't kept waiting (2026-12-10).
+  const urls = indexNowUrlsFor(tags);
+  if (urls.length) {
+    try {
+      after(() => pingIndexNow(urls));
+    } catch {
+      // Outside a request (a script or test): no ping.
+    }
+  }
 }
 
 /**

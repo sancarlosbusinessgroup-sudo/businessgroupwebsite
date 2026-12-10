@@ -5,10 +5,13 @@ import { Avatar, PageHero, SectionHead } from '@/components/ui';
 import { leadership, metrics, values, site } from '@/lib/content';
 import { getLeadership } from '@/lib/data/public';
 import { mediaUrl } from '@/lib/env';
+import { JsonLd } from '@/components/site/JsonLd';
+import { aboutPageJsonLd, breadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'About',
   description: 'Who we are: a San Carlos–based referral networking group meeting every other Monday since 2016, our leadership, and how membership works.',
+  alternates: { canonical: '/about' },
 };
 
 const icons = [
@@ -21,6 +24,8 @@ export default async function AboutPage() {
   const team = await getLeadership();
   return (
     <>
+      <JsonLd data={aboutPageJsonLd(team.map((t) => ({ name: t.name, role: t.role, business: t.profile?.business_name ?? null })))} />
+      <JsonLd data={breadcrumbJsonLd([{ name: 'About', path: '/about' }])} />
       <PageHero
         crumb="About"
         title={`About ${site.name}`}
@@ -54,7 +59,11 @@ export default async function AboutPage() {
                 return (
                   <li key={t.id} className="card flex flex-col items-center gap-2 p-6 text-center">
                     <span className="bg-teal-tint relative flex h-[120px] w-[120px] items-center justify-center overflow-hidden rounded-full">
-                      {photo ? <Image src={photo} alt="" fill sizes="120px" className="object-cover" /> : <Avatar name={t.name} size={120} index={i} />}
+                      {photo ? (
+                        <Image src={photo} alt={t.role ? `${t.name}, ${t.role}` : t.name} fill sizes="120px" className="object-cover" />
+                      ) : (
+                        <Avatar name={t.name} size={120} index={i} />
+                      )}
                     </span>
                     <h3 className="font-display m-0 text-xl">{t.profile ? <Link href={`/members/${t.profile.slug}`}>{t.name}</Link> : t.name}</h3>
                     <p className="text-teal-text m-0 font-bold">{t.role}</p>

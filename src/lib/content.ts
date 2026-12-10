@@ -12,6 +12,9 @@ export const site = {
   serviceArea:
     // Owner meeting 2026-10-30: no city list (it always missed towns); the wider area instead.
     'the San Francisco Bay Area and Northern California',
+  /** The group's own profiles elsewhere (LinkedIn, Facebook, Meetup…), listed as `sameAs` in the structured data.
+   *  Add each one here as it is created (search plan, 2026-12-10). */
+  profiles: [] as string[],
 };
 
 /** The Interview Guidelines page (owner, 2026-12-08), linked from the interviews and the emails about them. */
@@ -96,7 +99,12 @@ export const memberGuideVideos = {
   narrated: true,
   full: { file: 'members-guide-full', title: "Member's Guide: the full tour", duration: '19:48' },
   chapters: [
-    { file: '01-logging-in', title: 'Logging in for the first time', duration: '1:11', text: 'Log in with your temporary password, choose your own, and Forgot your password.' },
+    {
+      file: '01-logging-in',
+      title: 'Logging in for the first time',
+      duration: '1:11',
+      text: 'Log in with your temporary password, choose your own, and Forgot your password.',
+    },
     { file: '02-onboarding', title: 'Finishing your onboarding', duration: '1:26', text: 'Headshot and logo, your details, and the two agreements.' },
     {
       file: '03-dashboard',
@@ -116,7 +124,12 @@ export const memberGuideVideos = {
       duration: '1:26',
       text: 'Send a referral slip, see the confirmation, and update the ones you received.',
     },
-    { file: '06-one-on-ones', title: 'One-to-ones', duration: '1:33', text: 'Answer a request (with a message), report a one-to-one, request one, and the emails each step sends.' },
+    {
+      file: '06-one-on-ones',
+      title: 'One-to-ones',
+      duration: '1:33',
+      text: 'Answer a request (with a message), report a one-to-one, request one, and the emails each step sends.',
+    },
     {
       file: '07-closed-business',
       title: 'Closed business',
@@ -128,7 +141,12 @@ export const memberGuideVideos = {
     { file: '10-leaderboard', title: 'Leaderboard', duration: '0:39', text: 'The group’s totals and top members for any month, quarter or year, live.' },
     { file: '11-directory', title: 'Member Directory', duration: '1:04', text: 'Search members, filter and sort, download the contacts, and open a profile.' },
     { file: '12-events', title: 'Events', duration: '0:58', text: 'See member events and post your own workshop, mixer or open house.' },
-    { file: '13-gallery', title: 'Gallery', duration: '1:08', text: 'Browse photos, upload your own, tag the members in them, and approve a photo you’re tagged in.' },
+    {
+      file: '13-gallery',
+      title: 'Gallery',
+      duration: '1:08',
+      text: 'Browse photos, upload your own, tag the members in them, and approve a photo you’re tagged in.',
+    },
     {
       file: '14-my-profile',
       title: 'My profile',
@@ -202,8 +220,18 @@ export const adminGuideVideos = {
       duration: '2:09',
       text: 'Check the after-meeting email, choose the visitors, add your message and files, send it, and see it as a member receives it.',
     },
-    { file: '08-management-recap', title: 'Management Recap', duration: '1:09', text: 'The Management Team’s attendance email, its preview and switch, and the email as an admin receives it.' },
-    { file: '09-email-blast', title: 'Email Blast', duration: '2:06', text: 'Choose who gets it, write it, send yourself a test, send it, see it in a member’s inbox, and use it again.' },
+    {
+      file: '08-management-recap',
+      title: 'Management Recap',
+      duration: '1:09',
+      text: 'The Management Team’s attendance email, its preview and switch, and the email as an admin receives it.',
+    },
+    {
+      file: '09-email-blast',
+      title: 'Email Blast',
+      duration: '2:06',
+      text: 'Choose who gets it, write it, send yourself a test, send it, see it in a member’s inbox, and use it again.',
+    },
     {
       file: '10-guests',
       title: 'Guest Invites & Applications',
@@ -216,14 +244,51 @@ export const adminGuideVideos = {
       duration: '4:15',
       text: 'Filters, adding a past member, search, editing a profile, the admin role, fixing what a member filed, photo and logo, and approving a pending member (with the welcome email).',
     },
-    { file: '12-member-activity', title: 'Member Activity', duration: '1:19', text: 'Every report members filed, live as it comes in; delete duplicates and mistakes.' },
-    { file: '13-member-stats', title: 'Member Stats', duration: '1:29', text: 'Each member’s numbers for any period or dates, closed business, sorting, and the CSV.' },
+    {
+      file: '12-member-activity',
+      title: 'Member Activity',
+      duration: '1:19',
+      text: 'Every report members filed, live as it comes in; delete duplicates and mistakes.',
+    },
+    {
+      file: '13-member-stats',
+      title: 'Member Stats',
+      duration: '1:29',
+      text: 'Each member’s numbers for any period or dates, closed business, sorting, and the CSV.',
+    },
     { file: '14-report-cards', title: 'Report Cards', duration: '1:17', text: 'A quarterly check-in sheet per member: goals, a member’s card, and the PDFs.' },
-    { file: '15-barp-champion', title: 'BARP Champion', duration: '1:34', text: 'How points add up, the rankings, choosing a champion with a reason, and removing one.' },
-    { file: '16-management', title: 'Management', duration: '1:29', text: 'Who is listed on the About page and the slide, adding and removing people, and who gets the guest update emails.' },
-    { file: '17-gallery', title: 'Gallery', duration: '1:06', text: 'Put photos in order, fix a caption or album, or remove a photo (Super Admins).', superAdmin: true },
-    { file: '18-change-history', title: 'Change History', duration: '1:02', text: 'Who changed what in members’ data, and every email the site sent, with Resend for any that failed.' },
-    { file: '19-changelog', title: 'Changelog', duration: '0:45', text: 'Every change made to the website, and when: search it or show one kind (Super Admins).', superAdmin: true },
+    {
+      file: '15-barp-champion',
+      title: 'BARP Champion',
+      duration: '1:34',
+      text: 'How points add up, the rankings, choosing a champion with a reason, and removing one.',
+    },
+    {
+      file: '16-management',
+      title: 'Management',
+      duration: '1:29',
+      text: 'Who is listed on the About page and the slide, adding and removing people, and who gets the guest update emails.',
+    },
+    {
+      file: '17-gallery',
+      title: 'Gallery',
+      duration: '1:06',
+      text: 'Put photos in order, fix a caption or album, or remove a photo (Super Admins).',
+      superAdmin: true,
+    },
+    {
+      file: '18-change-history',
+      title: 'Change History',
+      duration: '1:02',
+      text: 'Who changed what in members’ data, and every email the site sent, with Resend for any that failed.',
+    },
+    {
+      file: '19-changelog',
+      title: 'Changelog',
+      duration: '0:45',
+      text: 'Every change made to the website, and when: search it or show one kind (Super Admins).',
+      superAdmin: true,
+    },
   ],
 } as const;
 

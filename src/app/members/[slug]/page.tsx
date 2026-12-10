@@ -12,13 +12,27 @@ import { createClient } from '@/lib/supabase/server';
 import { publicClient } from '@/lib/supabase/public';
 import { linkPagePath, reviewPagePath } from '@/lib/tools/member-pages';
 import { toolsListed } from '@/lib/tools/visibility';
+import { JsonLd } from '@/components/site/JsonLd';
+import { breadcrumbJsonLd, memberDescription, memberProfileJsonLd } from '@/lib/seo';
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const p = (await getMemberBySlug(slug)) ?? (isApproved(await getViewer()) ? await hiddenProfileForMember(slug) : null);
-  return { title: p ? `${p.business_name} · ${p.first_name} ${p.last_name}` : 'Member' };
+  const pub = await getMemberBySlug(slug);
+  const p = pub ?? (isApproved(await getViewer()) ? await hiddenProfileForMember(slug) : null);
+  if (!p) return { title: 'Member' };
+  const photo = mediaUrl('profile-media', p.avatar_path);
+  // Each profile gets its own search description from the member's own words (search plan, 2026-12-10).
+  const description = memberDescription({ ...p, category: p.categories?.name ?? null });
+  return {
+    title: `${p.business_name} · ${p.first_name} ${p.last_name}`,
+    description,
+    alternates: { canonical: `/members/${p.slug}` },
+    // Profiles hidden from the directory (the support team) stay out of search engines.
+    robots: pub ? undefined : { index: false, follow: false },
+    openGraph: { type: 'profile', title: `${p.first_name} ${p.last_name} · ${p.business_name}`, description, images: photo ? [photo] : undefined },
+  };
 }
 
 /**
@@ -73,6 +87,23 @@ export default async function MemberProfilePage({ params }: Props) {
 
   return (
     <div className="container-site flex flex-col gap-4 py-8">
+      {publicProfile ? (
+        <>
+          <JsonLd
+            data={memberProfileJsonLd({
+              ...profile,
+              category: profile.categories?.name ?? null,
+              photo: mediaUrl('profile-media', profile.avatar_path),
+            })}
+          />
+          <JsonLd
+            data={breadcrumbJsonLd([
+              { name: 'Members', path: '/members' },
+              { name: profile.business_name, path: `/members/${profile.slug}` },
+            ])}
+          />
+        </>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Breadcrumb" className="text-ink-muted text-sm">
           <Link href="/">Home</Link> / <Link href="/members">Members</Link> / <span aria-current="page">{profile.business_name}</span>

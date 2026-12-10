@@ -10,10 +10,13 @@ import { mediaUrl } from '@/lib/env';
 import { barpSheetUrl, businessLine, site } from '@/lib/content';
 import { ChampionBadge } from '@/components/ChampionBadge';
 import { getActivityPoints, getCurrentChampion } from '@/lib/data/champion';
+import { JsonLd } from '@/components/site/JsonLd';
+import { breadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Members',
   description: 'Meet our members: one trusted business per category across the SF Peninsula, with what each does and who they are looking to help.',
+  alternates: { canonical: '/members' },
 };
 
 const PAGE_SIZE = 24;
@@ -58,6 +61,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
+      <JsonLd data={breadcrumbJsonLd([{ name: 'Members', path: '/members' }])} />
       <PageHero
         crumb="Members"
         title={`Our ${site.name} members`}
@@ -210,7 +214,7 @@ function MemberCard({
         className={`relative flex items-center justify-center overflow-hidden ${row ? 'aspect-[4/3] sm:aspect-auto sm:min-h-[260px] sm:w-[42%] sm:flex-none' : 'aspect-[4/3]'} ${bands[i % bands.length]}`}
       >
         {photo ? (
-          <Image src={photo} alt="" fill sizes="(max-width: 640px) 100vw, 300px" className="object-cover object-top" />
+          <Image src={photo} alt={`${name}, ${p.business_name}`} fill sizes="(max-width: 640px) 100vw, 300px" className="object-cover object-top" />
         ) : (
           <span className="bg-surface flex h-[150px] w-[150px] items-center justify-center rounded-full">
             <Avatar name={name} size={132} index={i} />

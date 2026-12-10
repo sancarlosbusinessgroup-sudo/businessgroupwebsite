@@ -9,10 +9,13 @@ import { GalleryGrid } from './GalleryGrid';
 import { UploadPhoto } from './UploadPhoto';
 import { TagRequests, WaitingPhotos } from './TagRequests';
 import { loadMyTagRequests, loadMyWaitingPhotos, loadTagOptions } from '@/lib/data/gallery-tags';
+import { JsonLd } from '@/components/site/JsonLd';
+import { breadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Gallery',
   description: 'Photos from our meetings, mixers, member spotlights and community events.',
+  alternates: { canonical: '/gallery' },
 };
 
 export default async function GalleryPage() {
@@ -32,6 +35,7 @@ export default async function GalleryPage() {
 
   return (
     <>
+      <JsonLd data={breadcrumbJsonLd([{ name: 'Gallery', path: '/gallery' }])} />
       <PageHero crumb="Gallery" title="Gallery" lead="Mixers, hybrid meetings, member spotlights and community events.">
         {member && viewer ? null : (
           <Link className="btn btn-primary" href="/login?next=/gallery">

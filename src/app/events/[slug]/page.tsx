@@ -10,7 +10,8 @@ import { Linkify, VenueLink } from '@/components/TextLinks';
 import { speakerFor } from '@/components/meetings';
 import { Avatar, PageHero } from '@/components/ui';
 import { getViewer, isAdmin, isApproved } from '@/lib/auth';
-import { JsonLd, eventJsonLd } from '@/components/site/JsonLd';
+import { JsonLd } from '@/components/site/JsonLd';
+import { breadcrumbJsonLd, eventJsonLd } from '@/lib/seo';
 import { env } from '@/lib/env';
 import { site, slotDescriptions, slotTitles } from '@/lib/content';
 import { getCalendarItemBySlug, getSeriesDates, listPathFor } from '@/lib/data/events';
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = await getCalendarItemBySlug(slug);
   return {
     title: m?.title ?? 'Event',
+    alternates: m ? { canonical: `/events/${m.slug}` } : undefined,
     description: m
       ? m.description
         ? m.description.slice(0, 160)
@@ -58,13 +60,32 @@ export default async function EventDetail({ params }: Props) {
       <JsonLd
         data={eventJsonLd({
           name: m.title,
+          slug: m.slug,
           startsAt: m.starts_at,
           endsAt: m.ends_at,
-          url: `${env.siteUrl}/events/${m.slug}`,
           online: m.is_online,
           location: m.location,
           description: m.description,
+          group: m.kind === 'group',
+          regular: m.regular,
+          cancelled: cancelled,
+          image,
+          speakers: m.speakers.filter((sp) => sp.display_name).map((sp) => ({ name: sp.display_name as string, business: sp.business })),
+          hostName: m.hostName,
         })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd(
+          m.kind === 'group'
+            ? [
+                { name: 'Meeting Schedules', path: '/group-meetings' },
+                { name: m.title, path: `/events/${m.slug}` },
+              ]
+            : [
+                { name: 'Member events', path: '/events' },
+                { name: m.title, path: `/events/${m.slug}` },
+              ],
+        )}
       />
       <PageHero
         crumb={m.kind === 'group' ? 'Meetings' : 'Member events'}

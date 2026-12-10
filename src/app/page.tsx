@@ -3,23 +3,25 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { InviteGuestDialog } from '@/components/InviteGuestDialog';
 import { EventCard, NextMeetingCard } from '@/components/meetings';
-import { JsonLd, organizationJsonLd } from '@/components/site/JsonLd';
+import { JsonLd } from '@/components/site/JsonLd';
+import { organizationGraph } from '@/lib/seo';
 import { EmptyState, Notice, SectionHead } from '@/components/ui';
 import { getViewer, isApproved } from '@/lib/auth';
 import { howItWorks, site } from '@/lib/content';
 import { getUpcomingCalendar } from '@/lib/data/events';
-import { getGallery, getMemberCount, getNextMeeting, getYearActivity, guestMeetingOptions } from '@/lib/data/public';
+import { getDirectory, getGallery, getMemberCount, getNextMeeting, getYearActivity, guestMeetingOptions } from '@/lib/data/public';
 import { formatMoney, formatShortDate } from '@/lib/dates';
 import { mediaUrl } from '@/lib/env';
 
 export const metadata: Metadata = {
   description:
     'Bay Area Referral Partners is a San Carlos business networking group: one trusted member per category, meeting every other Monday to pass referrals and grow together across the SF Peninsula.',
+  alternates: { canonical: '/' },
 };
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
   const { account } = await searchParams;
-  const [viewer, next, meetings, events, photos, count, year] = await Promise.all([
+  const [viewer, next, meetings, events, photos, count, year, directory] = await Promise.all([
     getViewer(),
     getNextMeeting(),
     getUpcomingCalendar(3, 'group'),
@@ -27,6 +29,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getGallery(undefined, 3),
     getMemberCount(),
     getYearActivity(),
+    // The member businesses, for the structured data only (search plan, 2026-12-10).
+    getDirectory().catch(() => []),
   ]);
   const member = isApproved(viewer);
   // Members' "Invite A Guest" opens the guest form in a pop-up (owner, 2026-10-30).
@@ -35,7 +39,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <JsonLd data={organizationJsonLd()} />
+      <JsonLd data={organizationGraph(directory)} />
       {account === 'deleted' ? (
         <div className="container-site pt-4">
           <Notice tone="success">Your account has been deleted. Thank you for being part of {site.name}.</Notice>
@@ -97,7 +101,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               : []),
           ].map((s) => (
             // Label after the value visually (column-reverse keeps dt before dd for screen readers); justify-end = top in reverse
-            <div key={s.l} className={`card flex flex-col-reverse justify-end gap-1.5 p-6${'wide' in s && s.wide ? ' sm:col-span-2 lg:col-span-3' : ''}`}>
+            <div key={s.l} className={`card flex flex-col-reverse justify-end gap-1.5 p-6${'wide' in s && s.wide ? 'sm:col-span-2 lg:col-span-3' : ''}`}>
               <dt className="text-ink-muted">{s.l}</dt>
               <dd className="font-display text-teal-text m-0 text-[34px] leading-tight font-extrabold">{s.v}</dd>
             </div>

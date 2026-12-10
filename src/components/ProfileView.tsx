@@ -38,7 +38,11 @@ export function ProfileView({ profile: p, contact, champion }: Props) {
         <div className="flex flex-wrap items-end gap-6 px-7 pt-24 pb-7">
           <span className="relative flex-none">
             <span className="relative flex h-[120px] w-[120px] items-center justify-center overflow-hidden rounded-full border-[6px] border-white bg-white">
-              {avatar ? <Image src={avatar} alt="" fill sizes="120px" className="object-cover" /> : <Avatar name={name} size={108} />}
+              {avatar ? (
+                <Image src={avatar} alt={`${name}, ${p.business_name}`} fill sizes="120px" className="object-cover" />
+              ) : (
+                <Avatar name={name} size={108} />
+              )}
             </span>
             {/* Prize rosette on the current champion's photo (owner meeting 2026-10-30). */}
             {champion?.current ? <ChampionRosette size={56} className="absolute -right-4 -bottom-6 drop-shadow-md" /> : null}

@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { JsonLd } from '@/components/site/JsonLd';
+import { breadcrumbJsonLd } from '@/lib/seo';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
@@ -13,6 +15,7 @@ import { ScrollArea } from '@/components/ScrollArea';
 export const metadata: Metadata = {
   title: 'Bylaws & Procedures',
   description: 'The bylaws and procedures Bay Area Referral Partners members agree to.',
+  alternates: { canonical: '/bylaws' },
 };
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
@@ -51,6 +54,7 @@ export default async function BylawsPage() {
 
   return (
     <>
+      <JsonLd data={breadcrumbJsonLd([{ name: 'Bylaws & Procedures', path: '/bylaws' }])} />
       <PageHero
         crumb="Bylaws & Procedures"
         title="Bylaws & Procedures"

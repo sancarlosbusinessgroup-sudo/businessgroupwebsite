@@ -4,6 +4,7 @@ import { PageHero } from '@/components/ui';
 export const metadata: Metadata = {
   title: 'Privacy statement',
   description: 'How Bay Area Referral Partners collects and uses the information members and visitors share with us.',
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPage() {

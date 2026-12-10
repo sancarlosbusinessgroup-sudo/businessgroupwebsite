@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { noticeFor } from './lib/approval';
 import type { Database } from './lib/database.types';
+import { legacyHostRedirect } from './lib/seo';
 
 /** Pages still open while a member must choose a new password. */
 const CHOOSE_OK = ['/choose-password', '/auth', '/login', '/forgot-password', '/reset-password', '/privacy', '/terms'];
@@ -33,6 +34,11 @@ const NOT_APPROVED_OK = ['/auth', '/reset-password'];
  * (and are enforced again by RLS in the database).
  */
 export async function proxy(request: NextRequest) {
+  // The old businessgroupwebsite.vercel.app address served a full copy of the site: send it to the real address with a
+  // permanent redirect, so old links keep working and search engines credit www (search plan, 2026-12-10).
+  const moved = legacyHostRedirect(request.headers.get('host'), `${request.nextUrl.pathname}${request.nextUrl.search}`, process.env.VERCEL_ENV);
+  if (moved) return NextResponse.redirect(moved, 308);
+
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

@@ -4,6 +4,7 @@ import { PageHero } from '@/components/ui';
 export const metadata: Metadata = {
   title: 'Terms of use',
   description: 'The terms for using the Bay Area Referral Partners website.',
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsPage() {
