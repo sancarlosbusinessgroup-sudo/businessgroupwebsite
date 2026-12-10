@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'changed',
+    ref: 'f6badce',
     title: 'Tools is a demo for now: off the menu and off profiles, still open by its address',
     details:
       'The Tools tab is no longer in the members’ menu, My profile no longer shows the My pages box, and public profiles no longer show the “My links” and “Leave a review” buttons. Nothing was removed: a signed-in member can still open Tools at /tools, link pages and review pages already made still work at their own addresses, and Admin → Member Pages is unchanged. One switch in the code brings all three back.',
