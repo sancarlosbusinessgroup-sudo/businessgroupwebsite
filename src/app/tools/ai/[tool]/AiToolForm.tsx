@@ -7,7 +7,9 @@ import { AI_INPUT_MAX, type AiField } from '@/lib/tools/ai-tools';
 
 /** The form for one AI helper, and the draft it returns (editable, copy, email). */
 export function AiToolForm({ toolId, fields, on }: { toolId: string; fields: AiField[]; on: boolean }) {
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.name, f.kind === 'select' ? (f.options?.[0] ?? '') : ''])));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(fields.map((f) => [f.name, f.kind === 'select' ? (f.options?.[0] ?? '') : ''])),
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -36,7 +38,8 @@ export function AiToolForm({ toolId, fields, on }: { toolId: string; fields: AiF
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <form noValidate
+      <form
+        noValidate
         className="card flex flex-col gap-4 p-6"
         aria-label="Your details"
         onSubmit={(e) => {
@@ -68,7 +71,12 @@ export function AiToolForm({ toolId, fields, on }: { toolId: string; fields: AiF
                 ) : null}
               </label>
               {f.kind === 'textarea' ? (
-                <textarea {...common} maxLength={f.max ?? AI_INPUT_MAX} placeholder={f.placeholder} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+                <textarea
+                  {...common}
+                  maxLength={f.max ?? AI_INPUT_MAX}
+                  placeholder={f.placeholder}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+                />
               ) : f.kind === 'select' ? (
                 <select {...common} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}>
                   {f.options?.map((o) => (
@@ -78,7 +86,12 @@ export function AiToolForm({ toolId, fields, on }: { toolId: string; fields: AiF
                   ))}
                 </select>
               ) : (
-                <input {...common} maxLength={f.max ?? 200} placeholder={f.placeholder} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+                <input
+                  {...common}
+                  maxLength={f.max ?? 200}
+                  placeholder={f.placeholder}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+                />
               )}
               {err ? (
                 <p className="error-text m-0" id={`${id}-err`}>
@@ -116,7 +129,11 @@ export function AiToolForm({ toolId, fields, on }: { toolId: string; fields: AiF
         />
         <div className="flex flex-wrap gap-2">
           <CopyButton text={draft} label="Copy" />
-          <a className={`btn btn-outline btn-sm ${draft ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!draft} href={draft ? `mailto:?body=${encodeURIComponent(draft)}` : undefined}>
+          <a
+            className={`btn btn-outline btn-sm ${draft ? '' : 'pointer-events-none opacity-50'}`}
+            aria-disabled={!draft}
+            href={draft ? `mailto:?body=${encodeURIComponent(draft)}` : undefined}
+          >
             Open in my email
           </a>
         </div>

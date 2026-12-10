@@ -9,7 +9,10 @@ export const metadata: Metadata = { title: 'PDF toolkit', robots: { index: false
 export default async function PdfToolPage() {
   await requireMember('/tools/pdf');
   return (
-    <ToolShell title="PDF toolkit" lead="Merge, split, shrink, turn photos into a PDF, and sign your own forms. Your files never leave your device: nothing is uploaded.">
+    <ToolShell
+      title="PDF toolkit"
+      lead="Merge, split, shrink, turn photos into a PDF, and sign your own forms. Your files never leave your device: nothing is uploaded."
+    >
       <PdfToolkit />
     </ToolShell>
   );

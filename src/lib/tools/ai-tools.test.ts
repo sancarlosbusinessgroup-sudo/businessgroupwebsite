@@ -44,7 +44,15 @@ describe('AI writing helpers (owner, 2026-12-10, tools 21–32)', () => {
   it('lists every tool page on the Tools tab', () => {
     const hrefs = toolGroups.flatMap((g) => g.tools.map((t) => t.href));
     expect(hrefs).toEqual(
-      expect.arrayContaining(['/tools/email-signature', '/tools/business-card', '/tools/link-page', '/tools/review-page', '/tools/past-due', '/tools/pdf', '/tools/ai']),
+      expect.arrayContaining([
+        '/tools/email-signature',
+        '/tools/business-card',
+        '/tools/link-page',
+        '/tools/review-page',
+        '/tools/past-due',
+        '/tools/pdf',
+        '/tools/ai',
+      ]),
     );
   });
 });

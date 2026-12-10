@@ -93,7 +93,10 @@ export const reviewPageSchema = z.object({
   googleReviewUrl: z
     .string()
     .trim()
-    .refine(isGoogleReviewUrl, 'Paste the review link from your Google Business Profile (it starts with https://g.page/r/ or https://search.google.com/local/writereview)'),
+    .refine(
+      isGoogleReviewUrl,
+      'Paste the review link from your Google Business Profile (it starts with https://g.page/r/ or https://search.google.com/local/writereview)',
+    ),
   showOnProfile: z.boolean(),
 });
 

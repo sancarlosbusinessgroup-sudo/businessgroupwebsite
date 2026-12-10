@@ -13,7 +13,7 @@ export default async function AiToolsPage() {
   return (
     <ToolShell
       title="AI writing helpers"
-      lead={`Drafts in seconds: you read them, change anything, and send them yourself. ${AI_DAILY_LIMIT} drafts a day each, free. Nothing you type is saved.`}
+      lead={`Drafts in seconds: you read them, change anything, and send them yourself. ${AI_DAILY_LIMIT} drafts a day each. Nothing you type is saved.`}
     >
       {!on ? (
         <p className="bg-amber-tint m-0 rounded-xl p-4 font-semibold" role="status">
@@ -31,8 +31,9 @@ export default async function AiToolsPage() {
         ))}
       </ul>
       <p className="text-ink-muted m-0 max-w-[760px] text-sm">
-        How it works: your words go to an AI service (Google Gemini, or Z.ai if Gemini is busy) only to write the draft. Google’s free service may use what you send to
-        improve its products, so leave out clients’ private details. Always check a draft before you send it: AI can get things wrong.
+        How it works: your words go to an AI service (Google Gemini, or Z.ai if Gemini is busy) only to write the draft. The Gemini plan the site uses lets
+        Google use what you send to improve its products, so leave out clients’ private details. Always check a draft before you send it: AI can get things
+        wrong.
       </p>
     </ToolShell>
   );

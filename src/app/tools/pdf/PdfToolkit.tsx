@@ -4,7 +4,18 @@ import { useEffect, useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import { dataUrlToBytes, download } from '@/components/tools/client';
 import { drawPage, openPdf, pageToJpeg } from '@/components/tools/pdfjs';
-import { PDF_MAX_BYTES, extractPages, imagesToPdf, mergePdfs, pageCount, parseRanges, pdfName, rotatePages, splitEveryPage, stampSignature } from '@/lib/tools/pdf-tools';
+import {
+  PDF_MAX_BYTES,
+  extractPages,
+  imagesToPdf,
+  mergePdfs,
+  pageCount,
+  parseRanges,
+  pdfName,
+  rotatePages,
+  splitEveryPage,
+  stampSignature,
+} from '@/lib/tools/pdf-tools';
 
 type Job = 'merge' | 'split' | 'shrink' | 'images' | 'rotate' | 'sign';
 const jobs: { value: Job; label: string; help: string }[] = [
@@ -72,7 +83,19 @@ export function PdfToolkit() {
   );
 }
 
-function FilePick({ id, label, multiple = false, accept = 'application/pdf,.pdf', onFiles }: { id: string; label: string; multiple?: boolean; accept?: string; onFiles: (f: File[]) => void }) {
+function FilePick({
+  id,
+  label,
+  multiple = false,
+  accept = 'application/pdf,.pdf',
+  onFiles,
+}: {
+  id: string;
+  label: string;
+  multiple?: boolean;
+  accept?: string;
+  onFiles: (f: File[]) => void;
+}) {
   return (
     <div>
       <label className="label" htmlFor={id}>
@@ -109,10 +132,21 @@ function Merge() {
                 <button type="button" className="btn btn-outline btn-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${f.name} up`}>
                   ↑
                 </button>
-                <button type="button" className="btn btn-outline btn-sm" disabled={i === files.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${f.name} down`}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={i === files.length - 1}
+                  onClick={() => move(i, 1)}
+                  aria-label={`Move ${f.name} down`}
+                >
                   ↓
                 </button>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}
+                  aria-label={`Remove ${f.name}`}
+                >
                   Remove
                 </button>
               </span>
@@ -179,7 +213,14 @@ function Split() {
         <label className="label" htmlFor="split-ranges">
           Pages to keep
         </label>
-        <input id="split-ranges" className="field" value={ranges} onChange={(e) => setRanges(e.target.value)} placeholder="1-3, 5, 8-" aria-describedby="split-help" />
+        <input
+          id="split-ranges"
+          className="field"
+          value={ranges}
+          onChange={(e) => setRanges(e.target.value)}
+          placeholder="1-3, 5, 8-"
+          aria-describedby="split-help"
+        />
         <p className="help m-0" id="split-help">
           Numbers and ranges, separated by commas. “8-” means page 8 to the end.
         </p>
@@ -298,7 +339,11 @@ function Images() {
   return (
     <>
       <FilePick id="img-files" label="Choose photos (JPG or PNG)" multiple accept="image/jpeg,image/png" onFiles={(f) => (setFiles(f), m.clear())} />
-      {files.length ? <p className="m-0">{files.length} photo{files.length === 1 ? '' : 's'}, in the order chosen.</p> : null}
+      {files.length ? (
+        <p className="m-0">
+          {files.length} photo{files.length === 1 ? '' : 's'}, in the order chosen.
+        </p>
+      ) : null}
       <button
         type="button"
         className="btn btn-primary self-start"
@@ -310,7 +355,9 @@ function Images() {
           if (tooBig(files)) return m.err(tooBig(files)!);
           setBusy(true);
           try {
-            const out = await imagesToPdf(await Promise.all(files.map(async (f) => ({ bytes: await readBytes(f), type: f.type === 'image/png' ? ('png' as const) : ('jpg' as const) }))));
+            const out = await imagesToPdf(
+              await Promise.all(files.map(async (f) => ({ bytes: await readBytes(f), type: f.type === 'image/png' ? ('png' as const) : ('jpg' as const) }))),
+            );
             download(out, pdfName(files[0]!.name, 'photos'));
             m.ok(`Made a ${files.length}-page PDF (${size(out.length)}).`);
           } catch {
@@ -398,7 +445,8 @@ function Sign() {
     let live = true;
     (async () => {
       const doc = await openPdf(await readBytes(file));
-      if (live && preview.current) await drawPage(doc, Math.min(page, pages), preview.current, Math.min(560, (preview.current.parentElement?.clientWidth ?? 560) - 4));
+      if (live && preview.current)
+        await drawPage(doc, Math.min(page, pages), preview.current, Math.min(560, (preview.current.parentElement?.clientWidth ?? 560) - 4));
       await doc.destroy();
     })().catch(() => m.err('That page couldn’t be shown.'));
     return () => {
@@ -491,7 +539,14 @@ function Sign() {
             <label className="sr-only" htmlFor="sig-typed">
               Type your name
             </label>
-            <input id="sig-typed" className="field max-w-[520px]" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Your full name" />
+            <input
+              id="sig-typed"
+              className="field max-w-[520px]"
+              maxLength={60}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="Your full name"
+            />
           </div>
         )}
       </fieldset>

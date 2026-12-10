@@ -197,7 +197,8 @@ export async function polishReview(slug: string, text: string): Promise<PolishRe
   const t = typeof text === 'string' ? text.trim() : '';
   if (!/^[a-z0-9-]{1,80}$/.test(slug) || t.length < 3) return { ok: false, message: 'Write a few words first.' };
   if (t.length > REVIEW_TEXT_MAX) return { ok: false, message: `Keep it to ${REVIEW_TEXT_MAX} characters.` };
-  if (!process.env.GEMINI_API_KEY && !process.env.ZAI_API_KEY) return { ok: false, message: 'Tidying isn’t available right now. Your own words are perfect as they are.' };
+  if (!process.env.GEMINI_API_KEY && !process.env.ZAI_API_KEY)
+    return { ok: false, message: 'Tidying isn’t available right now. Your own words are perfect as they are.' };
   const visitor = await visitorHash();
   if (!visitor) return { ok: false, message: 'Tidying isn’t available right now. Your own words are perfect as they are.' };
   const supabase = await createClient();
@@ -321,7 +322,9 @@ export async function recordDebtStep(debtId: string, input: DebtStepInput): Prom
   if (!m) return { ok: false, message: 'Please log in again.' };
   const { data: debt } = await m.supabase.from('member_debts').select('amount_cents, paid_cents, status').eq('id', debtId).maybeSingle();
   if (!debt) return { ok: false, message: GENERIC };
-  const { error } = await m.supabase.from('member_debt_steps').insert({ debt_id: debtId, step: s.step, done_on: s.doneOn, channel: s.channel, cents, note: s.note });
+  const { error } = await m.supabase
+    .from('member_debt_steps')
+    .insert({ debt_id: debtId, step: s.step, done_on: s.doneOn, channel: s.channel, cents, note: s.note });
   if (error) return { ok: false, message: GENERIC };
   const update: { paid_cents?: number; status?: string; updated_at: string } = { updated_at: new Date().toISOString() };
   if (s.step === 'payment' && cents) {

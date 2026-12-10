@@ -33,11 +33,14 @@ export default async function ReviewPage({ params }: Props) {
           <h1 id="rv-h" className="font-display text-heading m-0 text-2xl font-extrabold">
             Leave a review for {page.business_name}
           </h1>
-          <p className="text-ink-soft m-0">
-            {name} asked for your honest feedback. It takes about a minute.
-          </p>
+          <p className="text-ink-soft m-0">{name} asked for your honest feedback. It takes about a minute.</p>
         </section>
-        <ReviewFlow slug={slug} business={page.business_name} googleUrl={page.google_review_url} aiOn={!!(process.env.GEMINI_API_KEY || process.env.ZAI_API_KEY)} />
+        <ReviewFlow
+          slug={slug}
+          business={page.business_name}
+          googleUrl={page.google_review_url}
+          aiOn={!!(process.env.GEMINI_API_KEY || process.env.ZAI_API_KEY)}
+        />
         <p className="text-ink-muted m-0 text-center text-xs">
           {name} is a member of {site.name}. Nothing you type here is saved.
         </p>

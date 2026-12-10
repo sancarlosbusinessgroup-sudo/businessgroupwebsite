@@ -85,7 +85,11 @@ export default async function AdminMemberPagesPage() {
                       <td className="p-3">{p.visits}</td>
                       <td className="p-3">{fmt.format(new Date(p.updated_at))}</td>
                       <td className="p-3">
-                        <AdminPageSwitch id={p.id} off={p.admin_off} label={`${p.kind === 'links' ? 'link page' : 'review page'} of ${o ? `${o.first_name} ${o.last_name}` : p.slug}`} />
+                        <AdminPageSwitch
+                          id={p.id}
+                          off={p.admin_off}
+                          label={`${p.kind === 'links' ? 'link page' : 'review page'} of ${o ? `${o.first_name} ${o.last_name}` : p.slug}`}
+                        />
                       </td>
                     </tr>
                   );

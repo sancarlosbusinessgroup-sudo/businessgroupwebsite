@@ -41,7 +41,9 @@ export function PageControls({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`chip ${live ? 'bg-green-tint text-green-ink' : 'bg-amber-tint text-heading'}`}>{live ? 'On' : adminOff ? 'Switched off by an admin' : 'Off'}</span>
+        <span className={`chip ${live ? 'bg-green-tint text-green-ink' : 'bg-amber-tint text-heading'}`}>
+          {live ? 'On' : adminOff ? 'Switched off by an admin' : 'Off'}
+        </span>
         <span className="text-ink-muted text-sm">
           {visits} visit{visits === 1 ? '' : 's'}
           {tapsLabel ? ` · ${tapsLabel}` : ''}

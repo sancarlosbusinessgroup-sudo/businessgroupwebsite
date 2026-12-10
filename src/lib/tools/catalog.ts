@@ -1,5 +1,5 @@
 /**
- * The members-only Tools tab (owner, 2026-12-10): free tools modelled on paid apps. One card per tool on /tools.
+ * The members-only Tools tab (owner, 2026-12-10): tools modelled on paid apps, at no cost to members. One card per tool on /tools.
  * `needs`: shown on the card when the tool works but a part of it waits on a setting (for example the AI keys).
  */
 export type ToolCard = { href: string; title: string; summary: string; icon: string };

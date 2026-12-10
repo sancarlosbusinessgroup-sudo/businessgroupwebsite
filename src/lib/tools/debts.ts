@@ -90,7 +90,10 @@ export function nextStep(debt: DebtLike, steps: readonly StepLike[], today: stri
 export function nextAllowedContact(steps: readonly StepLike[]): string | null {
   const sent = steps.filter((s) => s.step === 'friendly' || s.step === 'firm' || s.step === 'plan_offer' || s.step === 'final_demand');
   if (!sent.length) return null;
-  const last = sent.map((s) => s.done_on).sort().at(-1)!;
+  const last = sent
+    .map((s) => s.done_on)
+    .sort()
+    .at(-1)!;
   return addDays(last, 7);
 }
 

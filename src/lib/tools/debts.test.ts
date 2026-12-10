@@ -39,7 +39,12 @@ describe('past-due recovery kit (owner, 2026-12-10)', () => {
 
   it('keeps to one reminder a week', () => {
     expect(nextAllowedContact([])).toBeNull();
-    expect(nextAllowedContact([{ step: 'friendly', done_on: '2026-12-01' }, { step: 'payment', done_on: '2026-12-09' }])).toBe('2026-12-08');
+    expect(
+      nextAllowedContact([
+        { step: 'friendly', done_on: '2026-12-01' },
+        { step: 'payment', done_on: '2026-12-09' },
+      ]),
+    ).toBe('2026-12-08');
   });
 
   it('works out the California deadline to sue: 4 years written, 2 years spoken', () => {

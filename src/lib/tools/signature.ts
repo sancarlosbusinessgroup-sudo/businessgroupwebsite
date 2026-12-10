@@ -59,7 +59,10 @@ export function safeHref(url: string | undefined | null): string | null {
 
 /** "example.com/page" from a full address, for the visible text of a website link. */
 export function displayUrl(url: string): string {
-  return url.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+  return url
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/$/, '');
 }
 
 /** A phone number as a tel: link (digits and a leading +). */
@@ -68,15 +71,14 @@ export function telHref(phone: string): string {
   return `tel:${digits}`;
 }
 
-const FONT = "Arial, Helvetica, sans-serif";
+const FONT = 'Arial, Helvetica, sans-serif';
 
 export function buildSignatureHtml(input: SignatureInput): string {
   const color = safeColor(input.color);
   const muted = '#555555';
   const line = (content: string, extra = '') =>
     `<tr><td style="padding:0 0 2px 0;font-family:${FONT};font-size:13px;line-height:18px;color:${muted};${extra}">${content}</td></tr>`;
-  const link = (href: string, text: string, style = '') =>
-    `<a href="${esc(href)}" style="color:${color};text-decoration:none;${style}">${esc(text)}</a>`;
+  const link = (href: string, text: string, style = '') => `<a href="${esc(href)}" style="color:${color};text-decoration:none;${style}">${esc(text)}</a>`;
 
   const rows: string[] = [];
   rows.push(

@@ -50,7 +50,10 @@ describe('shared AI engine (owner, 2026-12-10): Gemini first, Z.ai backup, free 
     expect(await generate({ system: 's', prompt: 'p' })).toEqual({ ok: true, text: 'Hi from GLM', provider: 'zai' });
     expect(String(f.mock.calls[1]![0])).toContain('/chat/completions');
 
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 500 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('down', { status: 500 })),
+    );
     expect(await generate({ system: 's', prompt: 'p' })).toEqual({ ok: false, reason: 'unavailable' });
   });
 

@@ -52,7 +52,15 @@ test.describe('member tools', () => {
     const errors = trackConsole(page);
     await login(page, users.member, undefined, '/tools');
     await expect(page.getByRole('heading', { name: 'Tools', level: 1 })).toBeVisible();
-    for (const name of ['Email signature', 'Business card designer', 'Link page and digital card', 'Google review page', 'Past-due recovery kit', 'PDF toolkit', 'AI writing helpers'])
+    for (const name of [
+      'Email signature',
+      'Business card designer',
+      'Link page and digital card',
+      'Google review page',
+      'Past-due recovery kit',
+      'PDF toolkit',
+      'AI writing helpers',
+    ])
       await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
     await expectAccessible(page);
     expect(errors).toEqual([]);
@@ -76,7 +84,9 @@ test.describe('member tools', () => {
   test('business card: front and back preview, and a print-ready PDF download', async ({ page }) => {
     await login(page, users.member, undefined, '/tools/business-card');
     await expect(page.getByRole('img', { name: 'Front of the card' })).toBeVisible();
-    await expect.poll(async () => page.getByRole('img', { name: 'Front of the card' }).evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 15_000 }).toBeGreaterThan(100);
+    await expect
+      .poll(async () => page.getByRole('img', { name: 'Front of the card' }).evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 15_000 })
+      .toBeGreaterThan(100);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download print-ready PDF' }).click()]);
     expect(download.suggestedFilename()).toMatch(/card-print-ready\.pdf$/);
     const doc = await PDFDocument.load(await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c as Buffer[])));
@@ -89,7 +99,10 @@ test.describe('member tools', () => {
     await page.getByLabel('Business name').fill('Test Member Studio');
     await page.getByLabel('One-line headline (optional)').fill('Photos that tell your story');
     await page.getByRole('button', { name: '+ Add a button' }).click();
-    const last = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Remove button/ }) }).last();
+    const last = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: /^Remove button/ }) })
+      .last();
     await last.getByRole('textbox').first().fill('My portfolio');
     await last.getByRole('textbox').last().fill('not a link');
     await page.getByRole('button', { name: 'Make my page' }).click();
@@ -111,7 +124,9 @@ test.describe('member tools', () => {
     expect(await vcf.text()).toContain('FN:Morgan Member');
     await expect(v).toHaveTitle(/Test Member Studio/);
     await expectAccessible(v);
-    await expect.poll(async () => (await db<{ visits: number }>(`member_pages?profile_id=eq.${me.id}&kind=eq.links&select=visits`))[0]?.visits).toBeGreaterThan(0);
+    await expect
+      .poll(async () => (await db<{ visits: number }>(`member_pages?profile_id=eq.${me.id}&kind=eq.links&select=visits`))[0]?.visits)
+      .toBeGreaterThan(0);
 
     // The public profile shows "My links"; My profile shows My pages.
     await v.goto(`/members/${me.slug}`);
@@ -179,7 +194,9 @@ test.describe('member tools', () => {
     await google.waitForURL('https://g.page/r/CbTest123/review');
     await expect(c.getByText('Google opened in a new tab. Three steps there:')).toBeVisible();
     expect(await c.evaluate(() => navigator.clipboard.readText())).toBe('Family photos. Relaxed and fun, a bit late starting.');
-    await expect.poll(async () => (await db<{ taps: Record<string, number> }>(`member_pages?profile_id=eq.${me.id}&kind=eq.review&select=taps`))[0]?.taps?.google).toBe(1);
+    await expect
+      .poll(async () => (await db<{ taps: Record<string, number> }>(`member_pages?profile_id=eq.${me.id}&kind=eq.review&select=taps`))[0]?.taps?.google)
+      .toBe(1);
     await expectAccessible(c);
     await ctx.close();
   });

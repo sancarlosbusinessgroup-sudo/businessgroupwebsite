@@ -130,7 +130,8 @@ export const aiTools: readonly AiTool[] = [
       { name: 'details', label: 'Details: who it’s for, area, how it works', kind: 'textarea', required: true },
       { name: 'questions', label: 'Questions clients ask', kind: 'textarea', placeholder: 'How long does it take? Do you serve Redwood City?' },
     ],
-    notice: 'Real estate and housing: wording must follow fair housing rules. Describe the property and services, never the kind of people who should live there.',
+    notice:
+      'Real estate and housing: wording must follow fair housing rules. Describe the property and services, never the kind of people who should live there.',
     system:
       GROUND_RULES +
       ' Write so each answer starts with a direct one-sentence answer, then detail. For housing or real estate, never describe or prefer people by race, religion, sex, family status, disability, national origin or other protected traits.',

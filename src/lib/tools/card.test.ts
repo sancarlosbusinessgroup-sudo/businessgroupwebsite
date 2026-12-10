@@ -33,7 +33,8 @@ describe('business card designer (owner, 2026-12-10)', () => {
     const v = await PDFDocument.load(await buildPrintPdf({ ...card, layout: 'vertical' }));
     expect(Math.round(v.getPage(0).getTrimBox().width)).toBe(CARD_H);
     for (const layout of ['logo-left', 'photo-left', 'centered', 'band', 'text', 'vertical'] as const)
-      for (const back of ['qr', 'logo', 'refer', 'blank'] as const) expect((await buildPrintPdf({ ...card, layout, back, backText: 'Homeowners thinking of selling' })).length).toBeGreaterThan(500);
+      for (const back of ['qr', 'logo', 'refer', 'blank'] as const)
+        expect((await buildPrintPdf({ ...card, layout, back, backText: 'Homeowners thinking of selling' })).length).toBeGreaterThan(500);
   });
 
   it('makes a Letter sheet of 10 for home printing, fronts then backs', async () => {

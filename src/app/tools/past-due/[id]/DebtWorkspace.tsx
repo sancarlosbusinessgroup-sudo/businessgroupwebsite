@@ -35,7 +35,17 @@ type Plan = { instalments: { due: string; cents: number; paid: boolean }[]; acce
 
 const centsToText = (c: number | null) => (c ? (c / 100).toFixed(2) : '');
 
-export function DebtWorkspace({ debt, steps, today, me }: { debt: Debt; steps: Step[]; today: string; me: { name: string; business: string; contact: string } }) {
+export function DebtWorkspace({
+  debt,
+  steps,
+  today,
+  me,
+}: {
+  debt: Debt;
+  steps: Step[];
+  today: string;
+  me: { name: string; business: string; contact: string };
+}) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -163,7 +173,7 @@ export function DebtWorkspace({ debt, steps, today, me }: { debt: Debt; steps: S
 
       {debt.status === 'disputed' ? (
         <p className="bg-red-tint m-0 rounded-xl p-4 font-semibold" role="note">
-          The client disputes this debt, so reminders are paused. Get advice before going further: a BARP attorney member can help, or the court’s free small claims
+          The client disputes this debt, so reminders are paused. Get advice before going further: a BARP attorney member can help, or the court’s small claims
           advisor.
         </p>
       ) : null}
@@ -204,7 +214,15 @@ export function DebtWorkspace({ debt, steps, today, me }: { debt: Debt; steps: S
                 <p className="text-ink-soft m-0 text-sm">The kit keeps to one reminder a week. The next one can go on {formatDay(allowed)}.</p>
               ) : null}
               {next.step === 'plan_offer' && !plan?.instalments.length ? (
-                <PlanBuilder count={planCount} setCount={setPlanCount} start={planStart} setStart={setPlanStart} owed={owed} busy={busy} onSave={() => act(saveDebtPlan(debt.id, planCount, planStart))} />
+                <PlanBuilder
+                  count={planCount}
+                  setCount={setPlanCount}
+                  start={planStart}
+                  setStart={setPlanStart}
+                  owed={owed}
+                  busy={busy}
+                  onSave={() => act(saveDebtPlan(debt.id, planCount, planStart))}
+                />
               ) : null}
               {current ? (
                 <>
@@ -242,7 +260,10 @@ export function DebtWorkspace({ debt, steps, today, me }: { debt: Debt; steps: S
                       className="btn btn-primary btn-sm"
                       onClick={async () => {
                         const l = finalDemandLetter(letter);
-                        download(await demandLetterPdf(l.paragraphs, debt.client_address), `final-demand-${debt.client_name.replace(/[^A-Za-z0-9]+/g, '-')}.pdf`);
+                        download(
+                          await demandLetterPdf(l.paragraphs, debt.client_address),
+                          `final-demand-${debt.client_name.replace(/[^A-Za-z0-9]+/g, '-')}.pdf`,
+                        );
                       }}
                     >
                       Download the letter (PDF)
@@ -277,7 +298,12 @@ export function DebtWorkspace({ debt, steps, today, me }: { debt: Debt; steps: S
                   <p className="bg-band-2 m-0 rounded-xl p-3 text-[15px] whitespace-pre-wrap">{planOfferMessage(letter).body}</p>
                   <div className="flex flex-wrap gap-2">
                     <CopyButton text={planOfferMessage(letter).body} label="Copy offer" />
-                    <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => record({ step: 'plan_accepted', doneOn: today, note: 'Client agreed to the plan' })}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      disabled={busy}
+                      onClick={() => record({ step: 'plan_accepted', doneOn: today, note: 'Client agreed to the plan' })}
+                    >
                       Client accepted
                     </button>
                   </div>
@@ -294,18 +320,19 @@ export function DebtWorkspace({ debt, steps, today, me }: { debt: Debt; steps: S
             </h2>
             <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[15px]">
               <li>
-                <strong>Small claims court</strong> (California): up to {money(SMALL_CLAIMS.individualCents)} if you’re suing as yourself or a sole proprietor, up to{' '}
-                {money(SMALL_CLAIMS.businessCents)} for a company. No lawyers in the courtroom; the court has free advisors.{' '}
+                <strong>Small claims court</strong> (California): up to {money(SMALL_CLAIMS.individualCents)} if you’re suing as yourself or a sole proprietor,
+                up to {money(SMALL_CLAIMS.businessCents)} for a company. No lawyers in the courtroom; the court has small claims advisors who can help.{' '}
                 <a href="https://selfhelp.courts.ca.gov/small-claims-basics" target="_blank" rel="noopener noreferrer">
                   California Courts: small claims<span className="sr-only"> (opens in a new tab)</span>
                 </a>
               </li>
               <li>
-                <strong>Deadline to file:</strong> about {formatDay(deadline)} ({debt.agreement === 'oral' ? '2 years for a spoken agreement' : '4 years for a written agreement'}).
-                A guide only.
+                <strong>Deadline to file:</strong> about {formatDay(deadline)} (
+                {debt.agreement === 'oral' ? '2 years for a spoken agreement' : '4 years for a written agreement'}). A guide only.
               </li>
               <li>
-                <strong>Ask a BARP member:</strong> an attorney or collections professional in the group. <Link href="/members">Find one in the Directory</Link>.
+                <strong>Ask a BARP member:</strong> an attorney or collections professional in the group. <Link href="/members">Find one in the Directory</Link>
+                .
               </li>
             </ul>
             <button
@@ -339,7 +366,13 @@ export function DebtWorkspace({ debt, steps, today, me }: { debt: Debt; steps: S
                   {s.cents ? `: ${money(s.cents)}` : ''}
                   {s.note ? <span className="text-ink-soft"> · {s.note}</span> : null}
                 </span>
-                <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act(deleteDebtStep(debt.id, s.id))} aria-label={`Remove ${stepLabels[s.step as DebtStepKind] ?? s.step} on ${formatDay(s.done_on)}`}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={busy}
+                  onClick={() => act(deleteDebtStep(debt.id, s.id))}
+                  aria-label={`Remove ${stepLabels[s.step as DebtStepKind] ?? s.step} on ${formatDay(s.done_on)}`}
+                >
                   Remove
                 </button>
               </li>

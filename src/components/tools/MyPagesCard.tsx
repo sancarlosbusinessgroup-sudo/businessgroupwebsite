@@ -9,8 +9,22 @@ import { PageControls } from './PageControls';
  */
 export function MyPagesCard({ siteUrl, slug, links, review }: { siteUrl: string; slug: string; links: MemberPage | null; review: MemberPage | null }) {
   const rows = [
-    { kind: 'links' as const, title: 'Link page and digital card', page: links, edit: '/tools/link-page', url: `${siteUrl}${linkPagePath(slug)}`, qr: `${slug}-link-page-qr.png` },
-    { kind: 'review' as const, title: 'Google review page', page: review, edit: '/tools/review-page', url: `${siteUrl}${reviewPagePath(slug)}`, qr: `${slug}-review-page-qr.png` },
+    {
+      kind: 'links' as const,
+      title: 'Link page and digital card',
+      page: links,
+      edit: '/tools/link-page',
+      url: `${siteUrl}${linkPagePath(slug)}`,
+      qr: `${slug}-link-page-qr.png`,
+    },
+    {
+      kind: 'review' as const,
+      title: 'Google review page',
+      page: review,
+      edit: '/tools/review-page',
+      url: `${siteUrl}${reviewPagePath(slug)}`,
+      qr: `${slug}-review-page-qr.png`,
+    },
   ];
   return (
     <section className="card flex flex-col gap-5 p-6" aria-labelledby="my-pages-h" id="my-pages">

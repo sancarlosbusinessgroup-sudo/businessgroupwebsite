@@ -64,7 +64,15 @@ describe('email signature (owner, 2026-12-10)', () => {
 
   it('has a plain-text version with the same details', () => {
     const t = buildSignatureText({ ...base, licence: 'DRE #01234567', links: [{ label: 'Book a time', url: 'https://cal.example/e' }] });
-    expect(t.split('\n')).toEqual(['Elena Vasquez', 'Realtor · Bay Homes', '(650) 555-0123', 'elena@example.com', 'bayhomes.example', 'DRE #01234567', 'Book a time: https://cal.example/e']);
+    expect(t.split('\n')).toEqual([
+      'Elena Vasquez',
+      'Realtor · Bay Homes',
+      '(650) 555-0123',
+      'elena@example.com',
+      'bayhomes.example',
+      'DRE #01234567',
+      'Book a time: https://cal.example/e',
+    ]);
   });
 
   it('small helpers', () => {

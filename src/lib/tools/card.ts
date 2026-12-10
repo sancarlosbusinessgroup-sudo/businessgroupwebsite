@@ -211,7 +211,13 @@ function drawBack(page: PDFPage, c: CardInput, f: Fonts, im: Imgs, ox: number, o
       drawImageFit(page, im.logo, ox + (W - box) / 2, oy + (H - box) / 2, box, box);
     } else {
       const t = fitText(f.bold, pdfSafe(c.business || c.name), 14, W - 2 * SAFE);
-      page.drawText(t.text, { x: ox + (W - f.bold.widthOfTextAtSize(t.text, t.size)) / 2, y: oy + H / 2 - t.size / 3, size: t.size, font: f.bold, color: WHITE });
+      page.drawText(t.text, {
+        x: ox + (W - f.bold.widthOfTextAtSize(t.text, t.size)) / 2,
+        y: oy + H / 2 - t.size / 3,
+        size: t.size,
+        font: f.bold,
+        color: WHITE,
+      });
     }
     return;
   }

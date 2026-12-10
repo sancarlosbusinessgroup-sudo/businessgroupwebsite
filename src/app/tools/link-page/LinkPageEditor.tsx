@@ -54,7 +54,8 @@ export function LinkPageEditor({ me, page, starter }: { me: ToolProfile; page: S
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      <form noValidate
+      <form
+        noValidate
         className="card flex flex-col gap-5 p-6"
         aria-labelledby="lp-form-h"
         onSubmit={(e) => {
@@ -66,8 +67,8 @@ export function LinkPageEditor({ me, page, starter }: { me: ToolProfile; page: S
           {page ? 'Edit your page' : 'Make your page'}
         </h2>
         <p className="text-ink-soft m-0 text-[15px]">
-          The top of the page is your digital card: your photo, name and business, with a <strong>Save my contact</strong> button that adds you to the visitor’s phone
-          (only the phone, email and website you put on the page below).
+          The top of the page is your digital card: your photo, name and business, with a <strong>Save my contact</strong> button that adds you to the visitor’s
+          phone (only the phone, email and website you put on the page below).
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -117,7 +118,10 @@ export function LinkPageEditor({ me, page, starter }: { me: ToolProfile; page: S
           <ol className="m-0 flex list-none flex-col gap-3 p-0">
             {buttons.map((b, i) => {
               const k = kindOf(b.kind);
-              const err = errors[`buttons.${i}.value`] ?? errors[`buttons.${i}.label`] ?? (b.value && !buttonHref(b) ? 'That doesn’t look right for this kind of button' : '');
+              const err =
+                errors[`buttons.${i}.value`] ??
+                errors[`buttons.${i}.label`] ??
+                (b.value && !buttonHref(b) ? 'That doesn’t look right for this kind of button' : '');
               return (
                 <li key={b.id} className="border-line flex flex-col gap-2 rounded-xl border p-3">
                   <div className="grid gap-2 sm:grid-cols-[150px_1fr]">
@@ -172,7 +176,13 @@ export function LinkPageEditor({ me, page, starter }: { me: ToolProfile; page: S
                     {err ? <p className="error-text m-0">{err}</p> : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" className="btn btn-outline btn-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move button ${i + 1} up`}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      disabled={i === 0}
+                      onClick={() => move(i, -1)}
+                      aria-label={`Move button ${i + 1} up`}
+                    >
                       ↑ Up
                     </button>
                     <button
@@ -184,7 +194,12 @@ export function LinkPageEditor({ me, page, starter }: { me: ToolProfile; page: S
                     >
                       ↓ Down
                     </button>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setButtons((x) => x.filter((_, j) => j !== i))} aria-label={`Remove button ${i + 1}`}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => setButtons((x) => x.filter((_, j) => j !== i))}
+                      aria-label={`Remove button ${i + 1}`}
+                    >
                       Remove
                     </button>
                     {page?.taps[b.id] ? <span className="text-ink-muted text-sm">{page.taps[b.id]} taps</span> : null}

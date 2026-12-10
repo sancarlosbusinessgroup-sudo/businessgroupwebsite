@@ -45,9 +45,19 @@ describe('member pages (owner, 2026-12-10)', () => {
   });
 
   it('starts a new page from the profile and reads stored buttons safely', () => {
-    expect(starterButtons({ website: 'bayhomes.example', phone: '(650) 555-0123', email: 'me@biz.example' }).map((b) => b.kind)).toEqual(['call', 'email', 'website']);
+    expect(starterButtons({ website: 'bayhomes.example', phone: '(650) 555-0123', email: 'me@biz.example' }).map((b) => b.kind)).toEqual([
+      'call',
+      'email',
+      'website',
+    ]);
     expect(starterButtons({ website: 'http://bayhomes.example' })[0]?.value).toBe('https://bayhomes.example');
-    expect(readButtons([{ id: 'b1', kind: 'website', label: 'Site', value: 'https://a.example' }, { id: 'x', kind: 'website', label: 'Bad', value: 'javascript:1' }, 'junk'])).toHaveLength(1);
+    expect(
+      readButtons([
+        { id: 'b1', kind: 'website', label: 'Site', value: 'https://a.example' },
+        { id: 'x', kind: 'website', label: 'Bad', value: 'javascript:1' },
+        'junk',
+      ]),
+    ).toHaveLength(1);
     expect(readButtons(null)).toEqual([]);
     expect(newButtonId([{ id: 'b1' }, { id: 'b2' }])).toBe('b3');
   });

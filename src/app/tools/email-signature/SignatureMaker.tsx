@@ -63,7 +63,26 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
       ],
       badge: withBadge ? { label: 'Member, Bay Area Referral Partners', url: me.profileUrl } : null,
     }),
-    [layout, color, name, title, business, phone, email, website, licence, disclaimer, bookUrl, payUrl, withLinks, withReview, withBadge, me, hasLinkPage, hasReviewPage],
+    [
+      layout,
+      color,
+      name,
+      title,
+      business,
+      phone,
+      email,
+      website,
+      licence,
+      disclaimer,
+      bookUrl,
+      payUrl,
+      withLinks,
+      withReview,
+      withBadge,
+      me,
+      hasLinkPage,
+      hasReviewPage,
+    ],
   );
   const html = useMemo(() => buildSignatureHtml(input), [input]);
   const text = useMemo(() => buildSignatureText(input), [input]);
@@ -137,7 +156,13 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
           <label className="label m-0" htmlFor="sig-color">
             Colour
           </label>
-          <input id="sig-color" type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-10 w-16 cursor-pointer rounded border-0 bg-transparent" />
+          <input
+            id="sig-color"
+            type="color"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+            className="h-10 w-16 cursor-pointer rounded border-0 bg-transparent"
+          />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {field('sig-name', 'Name', name, setName, { maxLength: 80 })}

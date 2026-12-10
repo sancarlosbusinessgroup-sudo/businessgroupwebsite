@@ -99,7 +99,11 @@ export function CardDesigner({ me, referLine, qrTargets, saved }: Props) {
     try {
       const c = await input();
       const bytes = kind === 'print' ? await buildPrintPdf(c) : await buildSheetPdf(c);
-      const base = (business || name).replace(/[^A-Za-z0-9 ._-]/g, '').trim().replace(/\s+/g, '-') || 'business-card';
+      const base =
+        (business || name)
+          .replace(/[^A-Za-z0-9 ._-]/g, '')
+          .trim()
+          .replace(/\s+/g, '-') || 'business-card';
       download(bytes, kind === 'print' ? `${base}-card-print-ready.pdf` : `${base}-cards-sheet-of-10.pdf`);
     } finally {
       setBusy(false);
@@ -157,7 +161,13 @@ export function CardDesigner({ me, referLine, qrTargets, saved }: Props) {
           <label className="label m-0" htmlFor="card-color">
             Colour
           </label>
-          <input id="card-color" type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-10 w-16 cursor-pointer rounded border-0 bg-transparent" />
+          <input
+            id="card-color"
+            type="color"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+            className="h-10 w-16 cursor-pointer rounded border-0 bg-transparent"
+          />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {field('card-name', 'Name', name, setName, { maxLength: 60 })}
@@ -182,16 +192,16 @@ export function CardDesigner({ me, referLine, qrTargets, saved }: Props) {
                 ))}
               </select>
             </div>
-            {back === 'qr'
-              ? field('card-tagline', 'Line beside the QR code', tagline, setTagline, { maxLength: 90 })
-              : (
-                <div>
-                  <label className="label" htmlFor="card-refer">
-                    How to refer me
-                  </label>
-                  <textarea id="card-refer" className="field" maxLength={200} value={backText} onChange={(e) => setBackText(e.target.value)} />
-                </div>
-              )}
+            {back === 'qr' ? (
+              field('card-tagline', 'Line beside the QR code', tagline, setTagline, { maxLength: 90 })
+            ) : (
+              <div>
+                <label className="label" htmlFor="card-refer">
+                  How to refer me
+                </label>
+                <textarea id="card-refer" className="field" maxLength={200} value={backText} onChange={(e) => setBackText(e.target.value)} />
+              </div>
+            )}
           </>
         ) : null}
         {back !== 'blank' && back !== 'logo' ? (
@@ -213,7 +223,9 @@ export function CardDesigner({ me, referLine, qrTargets, saved }: Props) {
           <h2 id="card-preview-h" className="h3 m-0">
             Preview
           </h2>
-          <p className="text-ink-muted m-0 text-sm">The thin black lines are crop marks: the printer cuts there. The colour runs past them on purpose (bleed).</p>
+          <p className="text-ink-muted m-0 text-sm">
+            The thin black lines are crop marks: the printer cuts there. The colour runs past them on purpose (bleed).
+          </p>
           <div className="flex flex-col gap-3" data-testid="card-preview">
             <div className="bg-line-soft rounded-lg p-2">
               <canvas ref={front} aria-label="Front of the card" role="img" className="block max-w-full" />
@@ -236,12 +248,12 @@ export function CardDesigner({ me, referLine, qrTargets, saved }: Props) {
           <h2 className="h3 m-0">Printing</h2>
           <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
             <li>
-              <strong>Print shop or online printer:</strong> upload the print-ready PDF and choose US standard 3.5 × 2 inch cards, double-sided. Colours can shift a
-              little between screens and paper; ask for a proof if colour matters.
+              <strong>Print shop or online printer:</strong> upload the print-ready PDF and choose US standard 3.5 × 2 inch cards, double-sided. Colours can
+              shift a little between screens and paper; ask for a proof if colour matters.
             </li>
             <li>
-              <strong>At home:</strong> the sheet of 10 fits US Letter perforated card stock (2 across, 5 down). Print page 1, turn the sheet over on its long edge,
-              print page 2. Print at 100% (“actual size”), not “fit to page”.
+              <strong>At home:</strong> the sheet of 10 fits US Letter perforated card stock (2 across, 5 down). Print page 1, turn the sheet over on its long
+              edge, print page 2. Print at 100% (“actual size”), not “fit to page”.
             </li>
             <li>A BARP member who prints? Use the Directory to send them the job.</li>
           </ul>

@@ -6,16 +6,16 @@ import { toolGroups } from '@/lib/tools/catalog';
 
 export const metadata: Metadata = {
   title: 'Tools',
-  description: 'Free tools for members: email signature, business card, link page, Google review page, PDF toolkit, AI writing helpers and more.',
+  description: 'Tools for members: email signature, business card, link page, Google review page, PDF toolkit, AI writing helpers and more.',
   robots: { index: false, follow: false },
 };
 
-/** Members-only Tools tab (owner, 2026-12-10): free versions of paid business apps. */
+/** Members-only Tools tab (owner, 2026-12-10): versions of paid business apps, at no cost to members (owner wording: never "free"). */
 export default async function ToolsPage() {
   await requireMember('/tools');
   return (
     <>
-      <PageHero crumb="Tools" title="Tools" lead="Free tools for your business, made for members. Most fill themselves in from your profile." />
+      <PageHero crumb="Tools" title="Tools" lead="Tools for your business, just for members. Most fill themselves in from your profile." />
       <div className="container-site flex flex-col gap-10 pt-10 pb-16">
         {toolGroups.map((g) => (
           <section key={g.id} aria-labelledby={`tools-${g.id}`} className="flex flex-col gap-4">

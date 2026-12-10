@@ -45,7 +45,8 @@ export function DebtForm({ id = null, initial = {}, memberName }: { id?: string 
   );
 
   return (
-    <form noValidate
+    <form
+      noValidate
       className="flex flex-col gap-4"
       aria-label={id ? 'Edit this invoice' : 'Add an unpaid invoice'}
       onSubmit={async (e) => {

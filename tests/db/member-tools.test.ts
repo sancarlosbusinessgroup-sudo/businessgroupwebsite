@@ -45,25 +45,62 @@ const pageOf = (id: string, slug: string, kind = 'links', extra = '') =>
 describe('member tools', () => {
   it('a member makes their own link page at their own profile address, and edits it', async () => {
     await as(user(ids.member), async (q) => {
-      await q(`insert into member_pages (profile_id, kind, slug, business_name, buttons) values ($1, 'links', $2, 'Northstar', '[{"id":"b1"}]')`, [ids.member, MEMBER_SLUG]);
+      await q(`insert into member_pages (profile_id, kind, slug, business_name, buttons) values ($1, 'links', $2, 'Northstar', '[{"id":"b1"}]')`, [
+        ids.member,
+        MEMBER_SLUG,
+      ]);
       await q(`update member_pages set headline = 'Hello', visits = 999, admin_off = true, slug = 'stolen' where profile_id = $1`, [ids.member]);
       expect(await q(`select headline, visits, admin_off, slug from member_pages where profile_id = $1`, [ids.member])).toEqual([
         { headline: 'Hello', visits: 0, admin_off: false, slug: MEMBER_SLUG },
       ]);
       // Not someone else's address, not for someone else, not with preset counts, only one link page each.
-      await fails(q, `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'review', $2, 'X')`, [ids.member, OTHER_SLUG], /row-level security|check constraint/);
-      await fails(q, `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'links', $2, 'X')`, [ids.member3, OTHER_SLUG], /row-level security/);
-      await fails(q, `insert into member_pages (profile_id, kind, slug, business_name, visits) values ($1, 'review', $2, 'X', 5)`, [ids.member, MEMBER_SLUG], /row-level security|check constraint/);
-      await fails(q, `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'links', $2, 'X')`, [ids.member, MEMBER_SLUG], /duplicate key/);
+      await fails(
+        q,
+        `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'review', $2, 'X')`,
+        [ids.member, OTHER_SLUG],
+        /row-level security|check constraint/,
+      );
+      await fails(
+        q,
+        `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'links', $2, 'X')`,
+        [ids.member3, OTHER_SLUG],
+        /row-level security/,
+      );
+      await fails(
+        q,
+        `insert into member_pages (profile_id, kind, slug, business_name, visits) values ($1, 'review', $2, 'X', 5)`,
+        [ids.member, MEMBER_SLUG],
+        /row-level security|check constraint/,
+      );
+      await fails(
+        q,
+        `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'links', $2, 'X')`,
+        [ids.member, MEMBER_SLUG],
+        /duplicate key/,
+      );
     });
   });
 
   it('accepts only Google review links on a review page', async () => {
     await as(user(ids.member), async (q) => {
       for (const bad of ['https://evil.example/review', 'http://g.page/r/abc/review', 'javascript:alert(1)'])
-        await fails(q, `insert into member_pages (profile_id, kind, slug, business_name, google_review_url) values ($1, 'review', $2, 'X', $3)`, [ids.member, MEMBER_SLUG, bad], /check constraint/);
-      await fails(q, `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'review', $2, 'X')`, [ids.member, MEMBER_SLUG], /check constraint/);
-      await q(`insert into member_pages (profile_id, kind, slug, business_name, google_review_url) values ($1, 'review', $2, 'X', $3)`, [ids.member, MEMBER_SLUG, REVIEW_URL]);
+        await fails(
+          q,
+          `insert into member_pages (profile_id, kind, slug, business_name, google_review_url) values ($1, 'review', $2, 'X', $3)`,
+          [ids.member, MEMBER_SLUG, bad],
+          /check constraint/,
+        );
+      await fails(
+        q,
+        `insert into member_pages (profile_id, kind, slug, business_name) values ($1, 'review', $2, 'X')`,
+        [ids.member, MEMBER_SLUG],
+        /check constraint/,
+      );
+      await q(`insert into member_pages (profile_id, kind, slug, business_name, google_review_url) values ($1, 'review', $2, 'X', $3)`, [
+        ids.member,
+        MEMBER_SLUG,
+        REVIEW_URL,
+      ]);
     });
   });
 
@@ -102,7 +139,9 @@ describe('member tools', () => {
   });
 
   it('counts visits and taps (numbers only) for pages that are on', async () => {
-    const setup = [`insert into member_pages (profile_id, kind, slug, business_name, buttons) values ('${ids.member}', 'links', '${MEMBER_SLUG}', 'B', '[{"id":"b1"}]')`];
+    const setup = [
+      `insert into member_pages (profile_id, kind, slug, business_name, buttons) values ('${ids.member}', 'links', '${MEMBER_SLUG}', 'B', '[{"id":"b1"}]')`,
+    ];
     await asAfter(setup, anon, async (q) => {
       await q(`select record_member_page_hit('links', $1)`, [MEMBER_SLUG]);
       await q(`select record_member_page_hit('links', $1, 'b1')`, [MEMBER_SLUG]);

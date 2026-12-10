@@ -9,7 +9,13 @@ import { DebtForm } from './DebtForm';
 
 export const metadata: Metadata = { title: 'Past-due recovery kit', robots: { index: false, follow: false } };
 
-const statusPill = { open: ['amber', 'Open'], plan: ['teal', 'On a payment plan'], paid: ['green', 'Paid'], disputed: ['red', 'Disputed: paused'], closed: ['gray', 'Closed'] } as const;
+const statusPill = {
+  open: ['amber', 'Open'],
+  plan: ['teal', 'On a payment plan'],
+  paid: ['green', 'Paid'],
+  disputed: ['red', 'Disputed: paused'],
+  closed: ['gray', 'Closed'],
+} as const;
 
 /** Tools → Past-due recovery kit (owner, 2026-12-10, tool 34). Private to the member. */
 export default async function PastDuePage() {
@@ -31,8 +37,9 @@ export default async function PastDuePage() {
       lead="For clients who haven’t paid. A step-by-step ladder from a friendly reminder to a final written demand, a payment plan, and an evidence pack if it goes further."
     >
       <p className="bg-amber-tint m-0 max-w-[860px] rounded-xl p-4 text-[15px]" role="note">
-        <strong>Private to you.</strong> Nobody else, admins included, can see these clients or amounts. <strong>Not legal advice:</strong> the wording is calm and
-        factual on purpose. If a client disputes the debt, stop and get advice. Collection laws in California apply to businesses collecting their own debts too.
+        <strong>Private to you.</strong> Nobody else, admins included, can see these clients or amounts. <strong>Not legal advice:</strong> the wording is calm
+        and factual on purpose. If a client disputes the debt, stop and get advice. Collection laws in California apply to businesses collecting their own debts
+        too.
       </p>
 
       <section className="card flex flex-col gap-4 p-6" aria-labelledby="pd-list-h">
@@ -57,7 +64,10 @@ export default async function PastDuePage() {
               const [tone, label] = statusPill[d.status as keyof typeof statusPill] ?? statusPill.open;
               return (
                 <li key={d.id}>
-                  <Link href={`/tools/past-due/${d.id}`} className="border-line hover:border-teal flex flex-wrap items-center gap-3 rounded-xl border p-4 no-underline">
+                  <Link
+                    href={`/tools/past-due/${d.id}`}
+                    className="border-line hover:border-teal flex flex-wrap items-center gap-3 rounded-xl border p-4 no-underline"
+                  >
                     <span className="min-w-0 flex-[1_1_240px]">
                       <span className="text-heading block font-bold">{d.client_name}</span>
                       <span className="text-ink-soft block text-sm">
@@ -93,7 +103,9 @@ export default async function PastDuePage() {
           Get paid without chasing next time
         </h2>
         <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
-          <li>Agree the job, price and due date in writing (an email reply counts). California gives you 4 years to sue on a written agreement, 2 on a spoken one.</li>
+          <li>
+            Agree the job, price and due date in writing (an email reply counts). California gives you 4 years to sue on a written agreement, 2 on a spoken one.
+          </li>
           <li>Take a deposit for larger jobs.</li>
           <li>Put the due date, how to pay and any late fee on the quote, before work starts.</li>
           <li>Send the invoice the day the work is done, with a link or details to pay.</li>

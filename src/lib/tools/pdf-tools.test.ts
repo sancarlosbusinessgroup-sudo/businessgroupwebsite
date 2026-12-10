@@ -32,7 +32,14 @@ describe('PDF toolkit (owner, 2026-12-10)', () => {
   });
 
   it('makes a PDF from photos and stamps a signature on a page', async () => {
-    expect(await pageCount(await imagesToPdf([{ bytes: PNG, type: 'png' }, { bytes: PNG, type: 'png' }]))).toBe(2);
+    expect(
+      await pageCount(
+        await imagesToPdf([
+          { bytes: PNG, type: 'png' },
+          { bytes: PNG, type: 'png' },
+        ]),
+      ),
+    ).toBe(2);
     const signed = await stampSignature(await pdfWith(2), PNG, 1, 0.5, 0.9, 0.3);
     expect(await pageCount(signed)).toBe(2);
   });

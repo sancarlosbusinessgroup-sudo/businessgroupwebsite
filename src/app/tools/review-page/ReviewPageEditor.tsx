@@ -40,7 +40,8 @@ export function ReviewPageEditor({ me, page, aiOn }: { me: ToolProfile; page: Sa
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-6">
-        <form noValidate
+        <form
+          noValidate
           className="card flex flex-col gap-5 p-6"
           aria-labelledby="rp-form-h"
           onSubmit={(e) => {
@@ -84,8 +85,8 @@ export function ReviewPageEditor({ me, page, aiOn }: { me: ToolProfile; page: Sa
               <p className="error-text m-0">{errors.googleReviewUrl}</p>
             ) : (
               <p className="help m-0" id="rp-url-help">
-                Where to find it: search for your business on Google while signed in, or open your Google Business Profile, then choose <strong>Ask for reviews</strong> (or
-                “Get more reviews”) and copy the link.
+                Where to find it: search for your business on Google while signed in, or open your Google Business Profile, then choose{' '}
+                <strong>Ask for reviews</strong> (or “Get more reviews”) and copy the link.
               </p>
             )}
           </div>
@@ -116,8 +117,8 @@ export function ReviewPageEditor({ me, page, aiOn }: { me: ToolProfile; page: Sa
             <li>“Copy and open Google”: their text is copied and your Google review form opens. They paste, tap their stars and post.</li>
           </ol>
           <p className="text-ink-muted m-0 text-sm">
-            Google’s rules shape this page: no tool can post a review for someone, every client gets the same Google button whatever rating they choose, and there are no
-            rewards for reviewing. Nothing clients type is saved.
+            Google’s rules shape this page: no tool can post a review for someone, every client gets the same Google button whatever rating they choose, and
+            there are no rewards for reviewing. Nothing clients type is saved.
           </p>
         </section>
       </div>

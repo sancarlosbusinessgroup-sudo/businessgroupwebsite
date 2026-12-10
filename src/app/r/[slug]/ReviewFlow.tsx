@@ -143,8 +143,8 @@ export function ReviewFlow({ slug, business, googleUrl, aiOn }: { slug: string; 
           ) : null}
           {aiOn ? (
             <p className="text-ink-muted m-0 text-xs">
-              Tidy up sends your text to an AI service (Google Gemini, or Z.ai if Gemini is busy) only to fix spelling and flow. Google’s free service may use it to improve
-              its products. Skip it if you prefer: your own words are perfect.
+              Tidy up sends your text to an AI service (Google Gemini, or Z.ai if Gemini is busy) only to fix spelling and flow. The Gemini plan the site uses
+              lets Google use it to improve its products. Skip it if you prefer: your own words are perfect.
             </p>
           ) : null}
           <button type="button" className="btn btn-primary" onClick={copyAndOpen}>
@@ -159,7 +159,11 @@ export function ReviewFlow({ slug, business, googleUrl, aiOn }: { slug: string; 
                 <li>Tap Post.</li>
               </ol>
               <p className="m-0 mt-2 text-sm">
-                Didn’t open? <a href={googleUrl} target="_blank" rel="noopener noreferrer">Open {business} on Google</a>.
+                Didn’t open?{' '}
+                <a href={googleUrl} target="_blank" rel="noopener noreferrer">
+                  Open {business} on Google
+                </a>
+                .
               </p>
             </div>
           ) : null}

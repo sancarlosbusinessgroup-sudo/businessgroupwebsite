@@ -108,4 +108,10 @@ export async function stampSignature(bytes: Uint8Array, png: Uint8Array, pageInd
   return doc.save();
 }
 
-export const pdfName = (base: string, suffix: string) => `${base.replace(/\.pdf$/i, '').replace(/[^A-Za-z0-9 ._-]/g, '').trim() || 'document'}-${suffix}.pdf`;
+export const pdfName = (base: string, suffix: string) =>
+  `${
+    base
+      .replace(/\.pdf$/i, '')
+      .replace(/[^A-Za-z0-9 ._-]/g, '')
+      .trim() || 'document'
+  }-${suffix}.pdf`;

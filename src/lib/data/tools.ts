@@ -67,7 +67,15 @@ export async function getPublicPage(kind: 'links' | 'review', slug: string): Pro
   return data ?? null;
 }
 
-export type PageOwner = { name: string; business: string; category: string; photoUrl: string | null; logoUrl: string | null; slug: string; inDirectory: boolean };
+export type PageOwner = {
+  name: string;
+  business: string;
+  category: string;
+  photoUrl: string | null;
+  logoUrl: string | null;
+  slug: string;
+  inDirectory: boolean;
+};
 
 /**
  * The owner of a public page: name, photo and logo, so clients can tell the page is genuine. Read with the visitor's
