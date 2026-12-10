@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'new',
+    ref: 'a6d9f07',
     title: 'Tools → Business card: 13 new front designs and 2 new backs',
     details:
       'Big name, Two-tone split, Diagonal, Ultra minimal, Monogram, Dark luxe, Classic frame, Dot pattern, Blueprint, Photo half, Round photo, Retro stripes and Corner circle, next to the six simple looks; new backs Big initials and Dot pattern. Picked with buttons like the signature maker. Text in your colour is darkened automatically when the colour is too light to read; without a logo or photo, your initials are used.',
@@ -46,6 +47,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'fixed',
+    ref: 'cd14247',
     title: 'Tools → Email signature: the page fits phone screens again',
     details:
       'After the new signature designs, the page was wider than a phone screen, so some design buttons were cut off. Now only the preview box scrolls sideways (with a hint to swipe), and keyboard users can scroll it too.',
