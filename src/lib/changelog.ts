@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'new',
+    ref: '0f71008',
     title: 'Tools → Email signature: 8 new designs with icons, email-safe fonts and handwritten names',
     details:
       'Side panel, Classic, Elegant, Big photo, Corporate, Centred, Logo first and Brand circle, next to the four simple looks. Choose a font that works in every email app (Arial, Georgia, Trebuchet, Verdana, Tahoma, Times), a handwritten name (sent as a small picture, with the name as text if pictures are hidden), and icons for phone, email, website and address in your colour. New optional Address line. Photos and logos are now sent as PNG pictures so classic Outlook shows them, with photos already cut into a circle. The preview keeps the signature’s real width and scrolls sideways on phones.',
@@ -46,6 +47,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'fixed',
+    ref: '0f71008',
     title: 'Tools: the ready-made messages and page link boxes are easy to read again',
     details:
       'On the past-due kit (reminder and payment plan messages), the Google review page (the “Ask a client” message) and the boxes showing your page address, the text was dark on a dark green box. They are now dark text on a light teal box.',
