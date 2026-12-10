@@ -230,8 +230,8 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
   );
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_680px]">
-      <form noValidate className="card flex flex-col gap-4 p-6" onSubmit={(e) => e.preventDefault()} aria-labelledby="sig-form-h">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_680px]">
+      <form noValidate className="card flex min-w-0 flex-col gap-4 p-6" onSubmit={(e) => e.preventDefault()} aria-labelledby="sig-form-h">
         <h2 id="sig-form-h" className="h3 m-0">
           Your details
         </h2>
@@ -379,7 +379,7 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
         </div>
       </form>
 
-      <section className="flex flex-col gap-4" aria-labelledby="sig-preview-h">
+      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="sig-preview-h">
         <div className="card flex flex-col gap-4 p-6">
           <h2 id="sig-preview-h" className="h3 m-0">
             Preview
@@ -387,7 +387,7 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
           {/* A sandboxed frame: the preview can't run scripts or open links. */}
           {/* A sandboxed frame: no scripts, can't open links. Same-origin only so its height can be read. It keeps the
               signature at its real width and scrolls sideways on phones, so nothing is cut off. */}
-          <div className="overflow-x-auto rounded-lg border border-[#e5e5e5] bg-white">
+          <div role="region" aria-label="Signature preview" tabIndex={0} className="overflow-x-auto rounded-lg border border-[#e5e5e5] bg-white">
             <iframe
               title="Signature preview"
               data-testid="signature-preview"
@@ -401,6 +401,7 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
               className="block w-full min-w-[620px] border-0 bg-white"
             />
           </div>
+          <p className="help m-0 md:hidden">On a phone, swipe the preview sideways to see all of it.</p>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn btn-primary" onClick={copyRich}>
               Copy signature
