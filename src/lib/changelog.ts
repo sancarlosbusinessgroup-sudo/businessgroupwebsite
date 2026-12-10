@@ -37,6 +37,13 @@ export const changeKindLabels: Record<ChangeKind, string> = {
 export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
+    date: '2026-12-10',
+    kind: 'changed',
+    title: 'Behind the scenes: the website now runs on Next.js 16.5.1',
+    details:
+      'The framework the website is built on was updated from 16.4.6 to 16.5.1, ready for the security update due on 15 December, which only comes for 16.5. Nothing changes in how the site looks or works.',
+  },
+  {
     date: '2026-12-09',
     kind: 'new',
     ref: '4be7aa8',
