@@ -141,11 +141,44 @@ test('guest row: seven steps, each email confirmed in a pop-up, Background Check
     await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { status: 'applied' });
     await page.reload();
     await expect(row.getByText('Application returned')).toBeVisible();
-    // Owner, 2026-12-08: the form is back, so they are in the Background Check; the Interviews wait for it.
-    await expect(progress).toHaveAttribute('aria-valuetext', 'Step 4 of 7: Background Check');
+    // Owner, 2026-12-10: the form is back, so the Background Check and the Interviews both start, at the same time.
+    await expect(progress).toHaveAttribute('aria-valuetext', 'Steps 4–5 of 7: Background Check and Interviews');
     await expect(row.getByText('Checked 0 of 8')).toBeVisible();
-    await expect(row.getByText('After the Background Check')).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Interviews for Paula Pipeline' })).toHaveCount(0);
+    await expect(row.getByText('After the Background Check', { exact: true })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Background Check for Paula Pipeline' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Interviews for Paula Pipeline' })).toBeVisible();
+
+    // Interviews first, before the Background Check: three interviewers; two done and approved (no email). Voting waits
+    // for the Background Check.
+    const others = (await voterIds()).filter((x) => x !== mgmt.adminId);
+    const leaders = await rest('leadership?select=profile_id&profile_id=not.is.null');
+    const pool = [...new Set(leaders.map((l) => l.profile_id as string))].filter((x) => x !== mgmt.adminId);
+    await row.getByRole('button', { name: 'Interviews for Paula Pipeline' }).click();
+    const iv = page.getByRole('dialog', { name: 'Interviews: Paula Pipeline' });
+    await expect(iv.getByRole('link', { name: /Interview Guidelines/ }).first()).toHaveAttribute('href', '/interview-guidelines');
+    for (const [n, id] of [mgmt.adminId, pool[0]!, pool[1]!].entries()) {
+      await iv.getByLabel(`Interviewer ${n + 1} for Paula Pipeline`).selectOption(id);
+      await expect(page.getByRole('status').filter({ hasText: `Interviewer ${n + 1}: ` })).toBeVisible();
+    }
+    await expect(iv).toContainText('Approved 0 of 2 needed');
+    for (const n of [1, 2]) {
+      await iv.getByRole('button', { name: `Interview Done (interviewer ${n} of Paula Pipeline)` }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Interview done. Now choose Approve or Disapprove.' })).toBeVisible();
+      await iv.getByLabel(`Approve or Disapprove, interviewer ${n} of Paula Pipeline`).selectOption('approve');
+      await iv.getByRole('button', { name: `Confirm (approve, interviewer ${n} of Paula Pipeline)` }).click();
+      await expect(
+        page
+          .getByRole('status')
+          .filter({ hasText: n === 2 ? 'Two interviews approved: Voting opens once the Background Check is approved.' : /^Paula Pipeline: Approved by / }),
+      ).toBeVisible();
+    }
+    await expect(iv).toContainText('Interviews passed: waiting for the Background Check');
+    expect(await emailsTo(email, /interview/i, 1500)).toHaveLength(0);
+    await iv.getByRole('button', { name: 'Close' }).click();
+    expect((await rest(`guest_requests?id=eq.${g?.id}&select=one_on_ones_done_at`))[0]?.one_on_ones_done_at).toBeNull();
+    await page.reload();
+    await expect(progress).toHaveAttribute('aria-valuetext', 'Step 4 of 7: Background Check');
+    await expect(row.getByText('Two interviews are approved. Approve the Background Check to move them on to Voting.')).toBeVisible();
 
     // Background Check pop-up: each item links to where to look; ticking saves who and when; approve needs all eight.
     await row.getByRole('button', { name: 'Background Check for Paula Pipeline' }).click();
@@ -176,39 +209,13 @@ test('guest row: seven steps, each email confirmed in a pop-up, Background Check
     await expect(page.getByRole('status').filter({ hasText: 'Findings saved.' })).toBeVisible();
     await bg.getByLabel('Approve or Disapprove').selectOption('approve');
     await bg.getByRole('button', { name: 'Confirm the Background Check decision' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Background Check approved. Next: the Interviews.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Background Check approved. Two interviews are approved too: on to Voting.' })).toBeVisible();
     await expect(bg).toHaveCount(0);
-    const [g1] = await rest(`guest_requests?id=eq.${g?.id}&select=pipeline_stage,background_decision,background_notes`);
+    const [g1] = await rest(`guest_requests?id=eq.${g?.id}&select=pipeline_stage,background_decision,background_notes,one_on_ones_done_at`);
     expect(g1).toMatchObject({ pipeline_stage: 'interview', background_decision: 'approve', background_notes: 'Licensed plumber, 5 years, good reviews.' });
+    expect(g1?.one_on_ones_done_at).toBeTruthy();
     await page.reload();
-    await expect(progress).toHaveAttribute('aria-valuetext', 'Step 5 of 7: Interviews');
     await expect(row.getByText(/^By Ada Admin, /)).toBeVisible();
-
-    // Interviews pop-up: three interviewers; two done and approved move them on (no email).
-    const others = (await voterIds()).filter((x) => x !== mgmt.adminId);
-    const leaders = await rest('leadership?select=profile_id&profile_id=not.is.null');
-    const pool = [...new Set(leaders.map((l) => l.profile_id as string))].filter((x) => x !== mgmt.adminId);
-    await row.getByRole('button', { name: 'Interviews for Paula Pipeline' }).click();
-    const iv = page.getByRole('dialog', { name: 'Interviews: Paula Pipeline' });
-    await expect(iv.getByRole('link', { name: /Interview Guidelines/ }).first()).toHaveAttribute('href', '/interview-guidelines');
-    for (const [n, id] of [mgmt.adminId, pool[0]!, pool[1]!].entries()) {
-      await iv.getByLabel(`Interviewer ${n + 1} for Paula Pipeline`).selectOption(id);
-      await expect(page.getByRole('status').filter({ hasText: `Interviewer ${n + 1}: ` })).toBeVisible();
-    }
-    await expect(iv).toContainText('Approved 0 of 2 needed');
-    for (const n of [1, 2]) {
-      await iv.getByRole('button', { name: `Interview Done (interviewer ${n} of Paula Pipeline)` }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Interview done. Now choose Approve or Disapprove.' })).toBeVisible();
-      await iv.getByLabel(`Approve or Disapprove, interviewer ${n} of Paula Pipeline`).selectOption('approve');
-      await iv.getByRole('button', { name: `Confirm (approve, interviewer ${n} of Paula Pipeline)` }).click();
-      await expect(
-        page.getByRole('status').filter({ hasText: n === 2 ? 'Two interviews approved: on to Voting.' : /^Paula Pipeline: Approved by / }),
-      ).toBeVisible();
-    }
-    await expect(iv).toContainText('Passed: on to Voting');
-    expect(await emailsTo(email, /interview/i, 1500)).toHaveLength(0);
-    await iv.getByRole('button', { name: 'Close' }).click();
-    await page.reload();
     await expect(progress).toHaveAttribute('aria-valuetext', 'Step 6 of 7: Voting');
 
     // Owner, 2026-12-09: the voting invitation to all of Management, confirmed in a pop-up; nothing to the guest.
@@ -451,6 +458,37 @@ test('no skipping: Forward opens the Background Check, Interviews and Voting pop
     await archived.getByRole('button', { name: `Bring back ${name}` }).click();
     await expect(row).toBeVisible();
     expect((await rest(`guest_requests?id=eq.${g?.id}&select=archived_at`))[0]?.archived_at).toBeNull();
+  } finally {
+    await rest(`guest_requests?id=eq.${g?.id}`, 'DELETE');
+  }
+});
+
+// Owner, 2026-12-10: the Background Check and the Interviews run at the same time, so Undo from there goes back to the
+// Application Form and takes back both decisions (the ticked items and the chosen interviewers stay).
+test('Undo from the Background Check and Interviews: back to the Application Form, both decisions taken back', async ({ page }) => {
+  const stamp = Date.now();
+  const name = `Una Undo${stamp}`;
+  const [g] = await rest('guest_requests', 'POST', { first_name: 'Una', last_name: `Undo${stamp}`, email: `undo.${stamp}@example.org` });
+  const leaders = await rest('leadership?select=profile_id&profile_id=not.is.null');
+  const interviewer = leaders[0]!.profile_id as string;
+  const now = new Date().toISOString();
+  await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', {
+    status: 'applied',
+    pipeline_stage: 'interview',
+    background_decision: 'approve',
+    background_decided_at: now,
+  });
+  await rest('guest_interviews', 'POST', { guest_id: g!.id, seat: 1, interviewer_id: interviewer, done_at: now, decision: 'approve', decided_at: now });
+  try {
+    await login(page, users.admin, undefined, '/admin/guests#guests');
+    const row = page.getByRole('table', { name: 'Guest invite requests, one column per step' }).getByRole('row').filter({ hasText: name });
+    await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 5 of 7: Interviews');
+    await row.getByRole('button', { name: `↩ Undo: back to Application Form (${name})` }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Moved back to Application Form.' })).toBeVisible();
+    const [after] = await rest(`guest_requests?id=eq.${g?.id}&select=pipeline_stage,background_decision,one_on_ones_done_at`);
+    expect(after).toMatchObject({ pipeline_stage: 'send_application', background_decision: null, one_on_ones_done_at: null });
+    const [seat] = await rest(`guest_interviews?guest_id=eq.${g?.id}&select=interviewer_id,done_at,decision`);
+    expect(seat).toMatchObject({ interviewer_id: interviewer, done_at: null, decision: null });
   } finally {
     await rest(`guest_requests?id=eq.${g?.id}`, 'DELETE');
   }

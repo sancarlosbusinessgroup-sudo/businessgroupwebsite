@@ -21,12 +21,14 @@ import {
   guestStepLabels,
   interviewSeats,
   interviewTally,
+  inVetting,
   isGuestStage,
   laterStage,
   previousStage,
   rankSlots,
   stepState,
   votePassed,
+  vettingOf,
   zoomLinkSender,
   type GuestFlow,
 } from './guest-pipeline';
@@ -38,8 +40,9 @@ describe('guest pipeline (owner, 2026-11-24)', () => {
       // Owner, 2026-11-25: accepting no longer sends the link by itself, so the column is "Zoom Link".
       'Zoom Link',
       'Send Application Form',
-      // Owner, 2026-12-08: once the form is back the guest is in the Background Check.
-      'Background Check',
+      // Owner, 2026-12-08: once the form is back the guest is in the Background Check. Owner, 2026-12-10: the Background
+      // Check and the Interviews start together once the form is back.
+      'Background Check and Interviews',
       // Owner, 2026-12-05: "Panel Interview" is now "Interviews".
       'Interviews',
       'Membership Approved',
@@ -164,7 +167,8 @@ describe('guest steps (owner, 2026-11-25)', () => {
   });
 
   it('interviews done: the guest is at Voting; once the vote approves them, at the Membership Approval (owner, 2026-12-09)', () => {
-    expect(guestProgress('interview')).toEqual({ step: 4, done: 4 });
+    // Owner, 2026-12-10: before Voting, the "interview" stage is the Background Check and Interviews, worked together.
+    expect(guestProgress('interview')).toEqual({ step: 3, done: 3 });
     expect(guestProgress('interview', true)).toEqual({ step: 5, done: 5 });
     expect(stepState('interview', 'panel', true)).toBe('done');
     expect(stepState('interview', 'vote', true)).toBe('current');
@@ -219,6 +223,41 @@ describe('guest steps (owner, 2026-11-25)', () => {
     expect(previousStage('review')).toBeNull();
     expect(previousStage('zoom_sent')).toBe('review');
     expect(previousStage('approved')).toBe('interview');
+    // Owner, 2026-12-10: the Background Check and Interviews are one place: both stages go back to the Application Form.
+    expect(previousStage('application_done')).toBe('send_application');
+    expect(previousStage('interview')).toBe('send_application');
+  });
+
+  // Owner, 2026-12-10: "make the background check and Interviews be triggered at the same time after the application is
+  // returned".
+  it('the Background Check and the Interviews start together when the form is back, and each finishes on its own', () => {
+    const none = { background: false, interviews: false };
+    for (const stage of ['application_done', 'interview'] as const) {
+      expect(inVetting(stage)).toBe(true);
+      expect(stepState(stage, 'form', false, false, none)).toBe('done');
+      expect(stepState(stage, 'background', false, false, none)).toBe('current');
+      expect(stepState(stage, 'panel', false, false, none)).toBe('current');
+      expect(stepState(stage, 'vote', false, false, none)).toBe('todo');
+      expect(guestProgress(stage, false, false, none)).toEqual({ step: 3, done: 3 });
+    }
+    // Interviews passed first: the Background Check is still open.
+    const iv = { background: false, interviews: true };
+    expect(stepState('interview', 'background', false, false, iv)).toBe('current');
+    expect(stepState('interview', 'panel', false, false, iv)).toBe('done');
+    expect(stepState('interview', 'vote', false, false, iv)).toBe('todo');
+    expect(guestProgress('interview', false, false, iv)).toEqual({ step: 3, done: 4 });
+    // Background Check approved first: the Interviews are still open.
+    const bg = { background: true, interviews: false };
+    expect(stepState('interview', 'background', false, false, bg)).toBe('done');
+    expect(stepState('interview', 'panel', false, false, bg)).toBe('current');
+    expect(guestProgress('interview', false, false, bg)).toEqual({ step: 4, done: 4 });
+    // At Voting, both are done whatever was passed.
+    expect(inVetting('interview', true)).toBe(false);
+    expect(stepState('interview', 'background', true, false, none)).toBe('done');
+    expect(stepState('interview', 'panel', true, false, none)).toBe('done');
+    expect(inVetting('send_application')).toBe(false);
+    expect(stepState('send_application', 'background', false, false, none)).toBe('todo');
+    expect(stepState('send_application', 'panel', false, false, none)).toBe('todo');
   });
 
   it('reminds about emails that were not sent and calls to make', () => {
@@ -439,6 +478,41 @@ describe('Background Check (owner, 2026-12-08)', () => {
     expect(guestReminders(flowFor({ stage: 'application_done', status: 'applied', background: { ...emptyBackground(), decision: 'disapprove' } }))).toEqual([
       { step: 'background', text: expect.stringContaining('Background Check not approved'), tone: 'red' },
     ]);
+    // Owner, 2026-12-10: also once interviewers are chosen (the "interview" stage), since both run together.
+    expect(guestReminders(flowFor({ stage: 'interview', status: 'applied', background: { ...emptyBackground(), decision: 'disapprove' } }))).toEqual([
+      { step: 'background', text: expect.stringContaining('Background Check not approved'), tone: 'red' },
+    ]);
+  });
+
+  it('says which of the two side-by-side steps is still open (owner, 2026-12-10)', () => {
+    const twoApproved = interviewSeats([
+      { seat: 1, interviewer_id: 'a', done_at: '2026-12-10T10:00:00Z', decision: 'approve' },
+      { seat: 2, interviewer_id: 'b', done_at: '2026-12-10T11:00:00Z', decision: 'approve' },
+    ]);
+    const bgApproved = { ...emptyBackground(), decision: 'approve' as const };
+    expect(vettingOf({ background: bgApproved, interviews: twoApproved })).toEqual({ background: true, interviews: true });
+    expect(vettingOf({ background: emptyBackground(), interviews: interviewSeats([]) })).toEqual({ background: false, interviews: false });
+    // Interviews passed, Background Check not yet approved.
+    expect(guestReminders(flowFor({ stage: 'interview', status: 'applied', interviews: twoApproved }))).toEqual([
+      { step: 'background', text: 'Two interviews are approved. Approve the Background Check to move them on to Voting.', tone: 'amber' },
+    ]);
+    // Background Check approved, interviews not yet passed.
+    expect(guestReminders(flowFor({ stage: 'interview', status: 'applied', background: bgApproved }))).toEqual([
+      { step: 'panel', text: 'The Background Check is approved. Two approved interviews move them on to Voting.', tone: 'teal' },
+    ]);
+    // Both done: they are at Voting, so neither reminder shows.
+    expect(
+      guestReminders(
+        flowFor({
+          stage: 'interview',
+          status: 'applied',
+          background: bgApproved,
+          interviews: twoApproved,
+          interviewDone: true,
+          votingInvitedOn: 'Dec 10, 2026',
+        }),
+      ),
+    ).toEqual([]);
   });
 });
 

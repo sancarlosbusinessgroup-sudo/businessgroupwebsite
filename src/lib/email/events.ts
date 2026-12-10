@@ -5,7 +5,7 @@ import 'server-only';
 import { applicationPdfBlocks, applicationPdfName, submittedAtLabel, type SubmittedApplication } from '../application-pdf';
 import { referralStatusLabels, site } from '../content';
 import { buildPdf } from '../pdf';
-import { GUEST_STEPS, applicationDue, finalVoteTally, guestProgress, guestStepLabels, isGuestStage } from '../guest-pipeline';
+import { GUEST_STEPS, VETTING_LABEL, applicationDue, finalVoteTally, guestProgress, guestStepLabels, inVetting, isGuestStage } from '../guest-pipeline';
 import { roleParts } from '../leadership';
 import { formatMeetingDate, formatMeetingTime, formatMoney, formatShortDate } from '../dates';
 import { createAdminClient } from '../supabase/admin';
@@ -303,6 +303,8 @@ function stepNow(
   if (g.membership_declined_at) return 'Voting: not approved';
   if (g.pipeline_stage === 'approved') return 'Membership Approved';
   const stage = isGuestStage(g.pipeline_stage) ? g.pipeline_stage : 'review';
+  // Owner, 2026-12-10: the Background Check and the Interviews run at the same time.
+  if (inVetting(stage, !!g.one_on_ones_done_at)) return VETTING_LABEL;
   return guestStepLabels[GUEST_STEPS[guestProgress(stage, !!g.one_on_ones_done_at, votePassed).step]!];
 }
 

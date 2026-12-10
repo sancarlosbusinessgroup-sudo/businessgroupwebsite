@@ -174,20 +174,21 @@ export function buildActionItems(d: ActionInput): ActionItem[] {
     if (app) {
       handled.add(app.id);
       items.push(
-        // Owner, 2026-12-08: Background Check, then two approved interviews, then the Management vote.
+        // Owner, 2026-12-08: Background Check and two approved interviews (at the same time since 2026-12-10), then the
+        // Management vote.
         g.one_on_ones_done_at
           ? {
               ...base,
               key: `guest-${g.id}`,
               title: `Voting for ${g.name}`,
-              detail: `Applied ${short(app.created_at)}; two interviews approved. Everyone on the Management list votes; the majority decides. Then Membership Approval.`,
+              detail: `Applied ${short(app.created_at)}; Background Check and two interviews approved. Everyone on the Management list votes; the majority decides. Then Membership Approval.`,
               tone: 'amber',
             }
           : {
               ...base,
               key: `guest-${g.id}`,
               title: `Background Check and interviews for ${g.name}`,
-              detail: `Applied ${short(app.created_at)}. Approve the Background Check; then two interviews done and approved take them to Voting.`,
+              detail: `Applied ${short(app.created_at)}. The Background Check and the interviews run at the same time: an approved Background Check and two interviews done and approved take them to Voting.`,
               tone: 'teal',
             },
       );

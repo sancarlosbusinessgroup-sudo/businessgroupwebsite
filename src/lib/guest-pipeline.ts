@@ -10,8 +10,9 @@ export const guestStageLabels: Record<GuestStage, string> = {
   review: 'Accept or Reject',
   zoom_sent: 'Zoom Link',
   send_application: 'Send Application Form',
-  // Owner, 2026-12-08: once the form is back the guest is in the Background Check.
-  application_done: 'Background Check',
+  // Owner, 2026-12-08: once the form is back the guest is in the Background Check. Owner, 2026-12-10: the Background
+  // Check and the Interviews start together once the form is back.
+  application_done: 'Background Check and Interviews',
   // Owner, 2026-12-05: the column is "Interviews" (three interviewers, each with their own interview).
   interview: 'Interviews',
   approved: 'Membership Approved',
@@ -24,8 +25,9 @@ export const guestStageHints: Record<GuestStage, string> = {
     'New requests. Check for membership rules compliance, or category conflict, then accept or decline. Accepting then asks you to confirm sending them the Zoom link for the next meeting.',
   zoom_sent: 'Accepted. Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   send_application: 'They have been to a Zoom. Send the application form when the Membership Committee agrees.',
-  application_done: 'They filled in the application. Check their background online, then approve the Background Check.',
-  interview: 'Interviews with members of Management. Two interviews done and approved move them on to Voting.',
+  application_done:
+    'They filled in the application. The Background Check and the Interviews start at the same time. Both approved (two interviews) move them on to Voting.',
+  interview: 'Background Check and Interviews under way. An approved Background Check and two interviews done and approved move them on to Voting.',
   approved: 'Welcome aboard: their membership is approved.',
 };
 
@@ -92,25 +94,52 @@ export const guestStepLabels: Record<GuestStep, string> = {
   membership: 'Membership Approval',
 };
 
+const BACKGROUND_STEP = GUEST_STEPS.indexOf('background');
+const PANEL_STEP = GUEST_STEPS.indexOf('panel');
 const VOTE_STEP = GUEST_STEPS.indexOf('vote');
 const MEMBERSHIP_STEP = GUEST_STEPS.indexOf('membership');
 const stepOfStage: Record<GuestStage, number> = {
   review: 0,
   zoom_sent: 1,
   send_application: 2,
-  application_done: 3,
-  interview: 4,
+  application_done: BACKGROUND_STEP,
+  // Owner, 2026-12-10: the Interviews run at the same time as the Background Check, so this is the same place.
+  interview: BACKGROUND_STEP,
   approved: MEMBERSHIP_STEP,
 };
 
+// Owner, 2026-12-10: "make the background check and Interviews be triggered at the same time after the application is
+// returned". Both open as soon as the form is back and are worked side by side. A guest moves on to Voting only when the
+// Background Check is approved AND two interviews are done and approved (in either order).
+
+/** What the two side-by-side steps have finished: the Background Check approved; two interviews approved. */
+export type Vetting = { background: boolean; interviews: boolean };
+
+/** The name for the two steps together ("Step 4–5 of 7: Background Check and Interviews"). */
+export const VETTING_LABEL = 'Background Check and Interviews';
+
+/** The guest is in the Background Check and the Interviews (form back, not yet at Voting). */
+export const inVetting = (stage: GuestStage, atVote = false) => (stage === 'application_done' || stage === 'interview') && !atVote;
+
+/** What a guest has finished of the two side-by-side steps. */
+export const vettingOf = (g: { background: { decision: string | null }; interviews: InterviewSeat[] }): Vetting => ({
+  background: g.background.decision === 'approve',
+  interviews: interviewTally(g.interviews).passed,
+});
+
 /**
- * How far along a guest is: the step they are on (0–6), and how many of the seven are complete. `atVote`: their
- * interviews are passed, so they are at Voting. `votePassed`: the vote approved them, so they wait for the Membership
- * Approval.
+ * How far along a guest is: the step they are on (0–6), and how many of the seven are complete. `atVote`: the
+ * Background Check and the interviews are passed, so they are at Voting. `votePassed`: the vote approved them, so they
+ * wait for the Membership Approval. While in the Background Check and Interviews (worked at the same time), `step` is
+ * the first of the two still open.
  */
-export function guestProgress(stage: GuestStage, atVote = false, votePassed = false): { step: number; done: number } {
+export function guestProgress(stage: GuestStage, atVote = false, votePassed = false, vetting?: Vetting): { step: number; done: number } {
   if (stage === 'approved') return { step: MEMBERSHIP_STEP, done: GUEST_STEPS.length };
   if (stage === 'interview' && atVote) return votePassed ? { step: MEMBERSHIP_STEP, done: MEMBERSHIP_STEP } : { step: VOTE_STEP, done: VOTE_STEP };
+  if (inVetting(stage)) {
+    const done = BACKGROUND_STEP + Number(!!vetting?.background) + Number(!!vetting?.interviews);
+    return { step: vetting?.background ? PANEL_STEP : BACKGROUND_STEP, done };
+  }
   const step = stepOfStage[stage];
   return { step, done: step };
 }
@@ -121,9 +150,9 @@ export const guestStepHints: Record<GuestStep, string> = {
   zoom: 'Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   form: 'Send the application form when the Membership Committee agrees. They have 30 days to send it back and get a reminder every Monday until then.',
   background:
-    'Press Background Check to look them up online (website, LinkedIn, Google and Yelp reviews, BBB, licenses). Tick each item you checked and add notes. Approving it moves them on to the Interviews.',
+    'Starts when the application form is back, at the same time as the Interviews. Press Background Check to look them up online (website, LinkedIn, Google and Yelp reviews, BBB, licenses). Tick each item you checked and add notes, then approve it.',
   panel:
-    'Press Interviews to choose up to three interviewers from Management. Each interview is marked done, then approved or disapproved. Two interviews done and approved move them on to Voting.',
+    'Starts when the application form is back, at the same time as the Background Check. Press Interviews to choose up to three interviewers from Management. Each interview is marked done, then approved or disapproved. Two interviews approved and an approved Background Check move them on to Voting.',
   vote: 'Send the voting invitation to all of Management. Everyone on the Management list votes Approve or Disapprove; the majority decides. Approved moves them on to the Membership Approval; disapproved sends no email (call them).',
   membership:
     'After the vote approves them: press Approve membership to make them a member, then send the welcome email to them and the announcement to all members.',
@@ -132,9 +161,13 @@ export const guestStepHints: Record<GuestStep, string> = {
 /** The step (column of the guest list) a stage belongs to, by name: "Undo: back to Zoom Link". */
 export const stageStepLabel = (stage: GuestStage) => guestStepLabels[GUEST_STEPS[stepOfStage[stage]]!];
 
-/** "done", "current" or "todo" for one step of a guest. */
-export function stepState(stage: GuestStage, step: GuestStep, atVote = false, votePassed = false): 'done' | 'current' | 'todo' {
+/** "done", "current" or "todo" for one step of a guest. The Background Check and the Interviews can both be current. */
+export function stepState(stage: GuestStage, step: GuestStep, atVote = false, votePassed = false, vetting?: Vetting): 'done' | 'current' | 'todo' {
   if (stage === 'approved') return 'done';
+  if (inVetting(stage, atVote)) {
+    if (step === 'background') return vetting?.background ? 'done' : 'current';
+    if (step === 'panel') return vetting?.interviews ? 'done' : 'current';
+  }
   const i = GUEST_STEPS.indexOf(step);
   const { step: at } = guestProgress(stage, atVote, votePassed);
   return i < at ? 'done' : i === at ? 'current' : 'todo';
@@ -142,6 +175,8 @@ export function stepState(stage: GuestStage, step: GuestStep, atVote = false, vo
 
 /** The column before this one ("Undo" moves a card back one column); null in the first. */
 export function previousStage(stage: GuestStage): GuestStage | null {
+  // Owner, 2026-12-10: the Background Check and the Interviews are one place, so both go back to the Application Form.
+  if (stage === 'interview') return 'send_application';
   const i = stageRank(stage);
   return i > 0 ? GUEST_STAGES[i - 1]! : null;
 }
@@ -304,9 +339,10 @@ export const interviewsPassed = (rows: { done_at: string | null; decision: strin
   rows.filter((r) => r.done_at && r.decision === 'approve').length >= INTERVIEWS_TO_PASS;
 
 // --- Background Check (owner, 2026-12-08) ---------------------------------------------------------------------------
-// Between the application form and the interviews, admins look the guest up online. Each item is ticked by whoever
-// checked it (their name and the time show beside it), with an optional note, plus one findings box for the whole
-// check. Approve needs every item ticked; only an approved Background Check moves the guest on to the Interviews.
+// Once the application form is back (at the same time as the Interviews, owner 2026-12-10), admins look the guest up
+// online. Each item is ticked by whoever checked it (their name and the time show beside it), with an optional note,
+// plus one findings box for the whole check. Approve needs every item ticked; the guest moves on to Voting once the
+// Background Check is approved and two interviews are approved.
 // Items follow "1. Business legitimacy" of the Interview Guidelines, plus the online reviews the owner named.
 
 export type BackgroundItemKey = 'website' | 'linkedin' | 'google' | 'yelp' | 'bbb' | 'registered' | 'licenses' | 'years';
@@ -417,7 +453,10 @@ export type GuestFlow = {
   formDue: { on: string; overdue: boolean } | null;
   /** Their application came back on paper or as a PDF (kept with the guest until they are approved). */
   paperApplication: boolean;
-  /** Their interviews are passed (two done and approved, owner 2026-12-08): they are at Voting. */
+  /**
+   * They are at Voting: two interviews done and approved (owner, 2026-12-08) and, since 2026-12-10, the Background
+   * Check approved too.
+   */
   interviewDone: boolean;
   /** The three interviewers (owner, 2026-12-05), always three seats. */
   interviews: InterviewSeat[];
@@ -482,10 +521,17 @@ export function guestReminders(g: GuestFlow): GuestReminder[] {
       out.push({ step: 'panel', text: 'Interview time not emailed to the guest yet.', tone: 'amber' });
     }
   }
-  if (g.stage === 'application_done' && g.background.decision === 'disapprove')
-    out.push({ step: 'background', text: `Background Check not approved. Call ${g.name}${phone}, or archive them.`, tone: 'red' });
-  if (g.stage === 'interview' && !g.interviewDone && interviewTally(g.interviews).blocked)
-    out.push({ step: 'panel', text: `Too many interviews disapproved to reach two approvals. Call ${g.name}${phone}, or archive them.`, tone: 'red' });
+  if (inVetting(g.stage, g.interviewDone) && g.status !== 'joined') {
+    const v = vettingOf(g);
+    if (g.background.decision === 'disapprove')
+      out.push({ step: 'background', text: `Background Check not approved. Call ${g.name}${phone}, or archive them.`, tone: 'red' });
+    else if (v.interviews && !v.background)
+      out.push({ step: 'background', text: 'Two interviews are approved. Approve the Background Check to move them on to Voting.', tone: 'amber' });
+    if (interviewTally(g.interviews).blocked)
+      out.push({ step: 'panel', text: `Too many interviews disapproved to reach two approvals. Call ${g.name}${phone}, or archive them.`, tone: 'red' });
+    else if (v.background && !v.interviews)
+      out.push({ step: 'panel', text: 'The Background Check is approved. Two approved interviews move them on to Voting.', tone: 'teal' });
+  }
   if (g.membershipDeclined) {
     if (!g.membershipDeclined.called)
       out.push({ step: 'vote', text: `Call ${g.name}${phone}: the vote did not approve them (no email is sent).`, tone: 'red' });

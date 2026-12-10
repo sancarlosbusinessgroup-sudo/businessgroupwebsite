@@ -107,8 +107,15 @@ test('Forward through every step: decision pop-ups, the email options, committee
     await expect(bg).toContainText('Checked 8 of 8');
     await bg.getByLabel('Approve or Disapprove').selectOption('approve');
     await bg.getByRole('button', { name: 'Confirm the Background Check decision' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Background Check approved. Next: the Interviews.' })).toBeVisible();
-    const [checked] = await emailsTo(committee, new RegExp(`^Guest update: ${name}, Interviews$`));
+    // Owner, 2026-12-10: the Background Check and the Interviews run at the same time; Voting waits for both.
+    await expect(page.getByRole('status').filter({ hasText: 'Background Check approved. Voting opens once two interviews are approved.' })).toBeVisible();
+    // The "form came back" update has the same step in its subject now, so wait for the approval's own update.
+    const approvedUpdate = async () =>
+      (await emailsTo(committee, new RegExp(`^Guest update: ${name}, Background Check and Interviews$`))).find((e) =>
+        e.textContent.includes('Background Check: APPROVED.'),
+      );
+    await expect.poll(approvedUpdate).toBeTruthy();
+    const checked = await approvedUpdate();
     expect(checked?.textContent).toContain('Background Check: APPROVED.');
     // Emails about interviews link to the Interview Guidelines.
     expect(checked?.htmlContent).toContain('/interview-guidelines');

@@ -6,13 +6,13 @@ import { SubmitButton } from '@/components/forms';
 import { guestStageLabels } from '@/lib/guest-pipeline';
 import { idle } from '@/lib/validation';
 
-const stages = ['send_application', 'review', 'zoom_sent', 'application_done', 'interview'] as const;
+// Owner, 2026-12-10: the Background Check and the Interviews start together, so "application_done" covers both.
+const stages = ['send_application', 'review', 'zoom_sent', 'application_done'] as const;
 const stageHelp: Record<(typeof stages)[number], string> = {
   review: 'A new invite request: you still accept or reject them.',
   zoom_sent: 'Accepted, not yet been to a Zoom.',
   send_application: 'They have already joined a Zoom (for example with a friend’s link).',
-  application_done: 'They have already filled in the application form.',
-  interview: 'Their interviews are next.',
+  application_done: 'They have already filled in the application form. The Background Check and the Interviews start now.',
 };
 
 /**

@@ -44,7 +44,10 @@ import {
   finalVoteTally,
   guestProgress,
   guestReminders,
+  inVetting,
   stageStepLabel,
+  VETTING_LABEL,
+  vettingOf,
   guestStepLabels,
   interviewDecisionLabels,
   interviewTally,
@@ -710,7 +713,7 @@ function InterviewComment({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
 export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
   const { ask, run, meId } = useSteps();
   const reminders = guestReminders(g).filter((r) => r.step === step);
-  const state = stepState(g.stage, step, atVote(g), votePassed(g));
+  const state = stepState(g.stage, step, atVote(g), votePassed(g), vettingOf(g));
   const reached = (s: Parameters<typeof stageRank>[0]) => stageRank(g.stage) >= stageRank(s);
   const tel = g.phone ? (
     <a href={`tel:${g.phone.replace(/[^\d+]/g, '')}`} className="font-bold">
@@ -848,7 +851,8 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
       }
       break;
 
-    // Owner, 2026-12-08: the Background Check, worked in a pop-up; only its approval moves the guest on.
+    // Owner, 2026-12-08: the Background Check, worked in a pop-up. Owner, 2026-12-10: it starts with the Interviews once
+    // the form is back; both approved move the guest on to Voting.
     case 'background': {
       if (g.declined || !reached('application_done')) break;
       const b = g.background;
@@ -874,12 +878,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           </Pill>,
         );
       body.push(
-        <Btn
-          key="b"
-          primary={g.stage === 'application_done' && b.decision !== 'disapprove'}
-          onClick={() => ask({ kind: 'background', g })}
-          sr={`for ${g.name}`}
-        >
+        <Btn key="b" primary={inVetting(g.stage, atVote(g)) && !b.decision} onClick={() => ask({ kind: 'background', g })} sr={`for ${g.name}`}>
           Background Check
         </Btn>,
       );
@@ -887,16 +886,14 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
     }
 
     case 'panel': {
+      // Owner, 2026-12-10: open as soon as the form is back, at the same time as the Background Check.
       if (g.declined || !reached('application_done')) break;
-      if (!reached('interview')) {
-        body.push(<Muted key="w">After the Background Check</Muted>);
-        break;
-      }
-      // Owner, 2026-12-08: the interviewers are in a pop-up; two interviews done and approved move the guest on.
+      // Owner, 2026-12-08: the interviewers are in a pop-up; two interviews done and approved (and, since 2026-12-10, an
+      // approved Background Check) move the guest on.
       const tally = interviewTally(g.interviews);
       const chosen = g.interviews.filter((x) => x.interviewerName);
       body.push(
-        g.interviewDone ? (
+        tally.passed || g.interviewDone ? (
           <Pill key="st" tone="green">
             Passed: {tally.approve} approved
           </Pill>
@@ -918,7 +915,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           </ul>,
         );
       body.push(
-        <Btn key="b" primary={!g.interviewDone && g.status !== 'joined'} onClick={() => ask({ kind: 'interviews', g })} sr={`for ${g.name}`}>
+        <Btn key="b" primary={!tally.passed && !g.interviewDone && g.status !== 'joined'} onClick={() => ask({ kind: 'interviews', g })} sr={`for ${g.name}`}>
           Interviews
         </Btn>,
       );
@@ -1046,7 +1043,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
             {mine ? (mine.vote ? 'Change my vote' : 'Vote') : 'See the votes'}
           </Btn>,
         );
-      } else if (reached('application_done')) body.push(<Muted key="w">After the interviews</Muted>);
+      } else if (reached('application_done')) body.push(<Muted key="w">After the Background Check and Interviews</Muted>);
       break;
   }
 
@@ -1063,7 +1060,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
   );
 }
 
-/** The guest's interviews are passed (two done and approved): they are at Voting (owner, 2026-12-08). */
+/** Two interviews approved (owner, 2026-12-08) and the Background Check approved (2026-12-10): they are at Voting. */
 const atVote = (g: GuestCardData) => g.stage === 'interview' && g.interviewDone;
 
 /** "Undo: back to …": moves the guest back one step, taking back what moved them on. */
@@ -1076,6 +1073,7 @@ export function UndoStep({ g }: { g: GuestCardData }) {
         ↩ Undo the “disapprove”<span className="sr-only"> for {g.name}</span>
       </button>
     );
+  // Owner, 2026-12-10: from the Background Check and Interviews (either stage), Undo goes back to the Application Form.
   const back = previousStage(g.stage);
   if (!back) return null;
   const label = votePassed(g)
@@ -1108,11 +1106,12 @@ export function forwardQuestion(g: GuestCardData): string | null {
       return g.status === 'requested' ? 'first Zoom done?' : null;
     case 'send_application':
       return g.formSentOn ? 'form came back?' : 'send the form';
-    // Owner, 2026-12-08: nothing is skipped. Forward opens the step's own pop-up.
+    // Owner, 2026-12-08: nothing is skipped. Forward opens the step's own pop-up. Owner, 2026-12-10: the Background
+    // Check and the Interviews run together; Forward opens the Background Check until it is approved, then the Interviews.
     case 'application_done':
-      return 'Background Check';
     case 'interview':
-      return votePassed(g) ? 'Approve membership' : g.interviewDone ? 'Voting' : 'Interviews';
+      if (atVote(g)) return votePassed(g) ? 'Approve membership' : 'Voting';
+      return vettingOf(g).background ? 'Interviews' : 'Background Check';
   }
 }
 
@@ -1122,15 +1121,15 @@ export function ForwardStep({ g }: { g: GuestCardData }) {
   const q = forwardQuestion(g);
   if (!q) return null;
   const kind =
-    g.stage === 'application_done'
-      ? 'background'
-      : g.stage === 'interview'
+    g.stage === 'application_done' || g.stage === 'interview'
+      ? atVote(g)
         ? votePassed(g)
           ? 'approve_membership'
-          : g.interviewDone
-            ? 'vote'
-            : 'interviews'
-        : 'forward';
+          : 'vote'
+        : vettingOf(g).background
+          ? 'interviews'
+          : 'background'
+      : 'forward';
   return (
     <button type="button" className={linkButton} disabled={pending} onClick={() => ask({ kind, g })}>
       Forward: {q} →<span className="sr-only"> ({g.name})</span>
@@ -1251,14 +1250,15 @@ function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => 
   const [choice, setChoice] = useState<'' | 'approve' | 'disapprove'>('');
   const notesId = useId();
   const choiceId = useId();
-  const open = g.stage === 'application_done';
+  // Owner, 2026-12-10: open while the Background Check and the Interviews run, until they reach Voting.
+  const open = inVetting(g.stage, atVote(g));
   const locked = b.decision === 'approve';
   const first = g.name.split(' ')[0];
   return (
     <Modal open close={close} title={`Background Check: ${g.name}`} wide>
       <p className="m-0">
-        Look {first} up online and tick each item once you have checked it. Your name and the time are saved beside it. Approving needs every item ticked and
-        moves {first} on to the Interviews. Nothing is emailed to {first}.
+        Look {first} up online and tick each item once you have checked it. Your name and the time are saved beside it. Approving needs every item ticked. The
+        Interviews run at the same time: an approved Background Check and two approved interviews move {first} on to Voting. Nothing is emailed to {first}.
       </p>
       <p className="m-0 text-sm">
         <strong>
@@ -1425,7 +1425,10 @@ function BackgroundItemRow({
   );
 }
 
-/** Interviews pop-up (owner, 2026-12-08): the three interviewer blocks; two done and approved move the guest on. */
+/**
+ * Interviews pop-up (owner, 2026-12-08): the three interviewer blocks. Owner, 2026-12-10: open as soon as the form is
+ * back, alongside the Background Check; two approved interviews and an approved Background Check move the guest on.
+ */
 function InterviewsDialog({ g: given, close }: { g: GuestCardData; close: () => void }) {
   const { pending, fresh } = useSteps();
   const g = fresh(given);
@@ -1434,26 +1437,29 @@ function InterviewsDialog({ g: given, close }: { g: GuestCardData; close: () => 
   return (
     <Modal open close={close} title={`Interviews: ${g.name}`} wide>
       <p className="m-0">
-        Choose up to three interviewers from Management. After each interview, press Interview Done, then choose Approve or Disapprove and press Confirm. When{' '}
-        <strong>two interviews are done and approved</strong>, {first} moves on to Voting. Nothing is emailed to {first}. <GuidelinesLink />
+        Choose up to three interviewers from Management. After each interview, press Interview Done, then choose Approve or Disapprove and press Confirm. The
+        Background Check runs at the same time. When <strong>two interviews are done and approved</strong> and the Background Check is approved, {first} moves
+        on to Voting. Nothing is emailed to {first}. <GuidelinesLink />
       </p>
       <p className="m-0">
         {g.interviewDone ? (
           <Pill tone="green">Passed: on to Voting</Pill>
+        ) : t.passed ? (
+          <Pill tone="amber">Interviews passed: waiting for the Background Check</Pill>
         ) : (
           <Pill tone={t.blocked ? 'red' : 'amber'}>
             Approved {t.approve} of {INTERVIEWS_TO_PASS} needed · {t.done} done
           </Pill>
         )}
       </p>
-      {g.stage === 'interview' ? (
+      {g.stage === 'application_done' || g.stage === 'interview' ? (
         <div className="grid gap-3 md:grid-cols-3">
           {g.interviews.map((s) => (
             <InterviewerBlock key={`iv-${s.seat}`} g={g} s={s} />
           ))}
         </div>
       ) : (
-        <Muted>Opens once their Background Check is approved.</Muted>
+        <Muted>Opens once their application form is back.</Muted>
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
@@ -1570,15 +1576,22 @@ export function ApplicationDetails({ name, app }: { name: string; app: Applicati
 
 /** Seven-part progress bar: one part per step, filled as the guest moves on. */
 export function GuestProgress({ g }: { g: GuestCardData }) {
-  const { step, done } = guestProgress(g.stage, atVote(g), votePassed(g));
+  const vetting = vettingOf(g);
+  const { step, done } = guestProgress(g.stage, atVote(g), votePassed(g), vetting);
   const n = GUEST_STEPS.length;
+  // Owner, 2026-12-10: the Background Check and the Interviews are worked at the same time.
+  const both = inVetting(g.stage, atVote(g)) && !vetting.background && !vetting.interviews;
   const label = g.declined
     ? 'Rejected'
     : g.stage === 'approved'
       ? 'Member'
       : g.membershipDeclined
         ? 'Voting: disapproved'
-        : `Step ${step + 1} of ${n}: ${guestStepLabels[GUEST_STEPS[step]!]}`;
+        : both
+          ? `Steps ${step + 1}–${step + 2} of ${n}: ${VETTING_LABEL}`
+          : inVetting(g.stage, atVote(g))
+            ? `Step ${step + 1} of ${n}: ${guestStepLabels[vetting.background ? 'panel' : 'background']}`
+            : `Step ${step + 1} of ${n}: ${guestStepLabels[GUEST_STEPS[step]!]}`;
   return (
     <div className="flex flex-col gap-1">
       <div
@@ -1590,16 +1603,10 @@ export function GuestProgress({ g }: { g: GuestCardData }) {
         aria-valuetext={label}
         className="flex w-full max-w-[220px] gap-0.5"
       >
-        {GUEST_STEPS.map((s, i) => {
-          const fill = g.declined
-            ? 'bg-red-tint'
-            : i < Math.floor(done)
-              ? 'bg-teal'
-              : i === step && done % 1
-                ? 'bg-teal/50'
-                : i === step
-                  ? 'bg-accent'
-                  : 'bg-line';
+        {GUEST_STEPS.map((s) => {
+          // Each part follows its step, so the Background Check and the Interviews can both be current (or done).
+          const st = stepState(g.stage, s, atVote(g), votePassed(g), vetting);
+          const fill = g.declined ? 'bg-red-tint' : st === 'done' ? 'bg-teal' : st === 'current' ? 'bg-accent' : 'bg-line';
           return <span key={s} className={`h-2 flex-1 rounded-full ${fill}`} />;
         })}
       </div>

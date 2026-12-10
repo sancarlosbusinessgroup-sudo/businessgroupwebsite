@@ -17,6 +17,7 @@ import {
   isGuestStage,
   stepState,
   votePassed,
+  vettingOf,
   zoomLinkSender,
 } from '@/lib/guest-pipeline';
 import {
@@ -404,7 +405,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
                         ? s === 'accept'
                           ? 'declined'
                           : 'off'
-                        : stepState(g.stage, s, g.stage === 'interview' && g.interviewDone, votePassed(g));
+                        : stepState(g.stage, s, g.stage === 'interview' && g.interviewDone, votePassed(g), vettingOf(g));
                       // The top edge of each step cell is one part of the guest's progress bar.
                       const bar = st === 'declined' ? 'border-t-red' : st === 'done' ? 'border-t-teal' : st === 'current' ? 'border-t-accent' : 'border-t-line';
                       return (

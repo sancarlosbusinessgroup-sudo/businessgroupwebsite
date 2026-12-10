@@ -190,7 +190,8 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
     refresh();
     return { status: 'success', message: 'Moved back to Voting: the votes were cleared and Management votes again.' };
   }
-  // At Voting (interviews passed): back to Interviews. The interview decisions and votes are taken back.
+  // At Voting (Background Check and interviews passed): back to Interviews. The interview decisions and votes are taken
+  // back; the Background Check stays approved.
   if (stage === 'interview' && g.one_on_ones_done_at) {
     const { error } = await db.from('guest_requests').update({ one_on_ones_done_at: null, stage_changed_at: now }).eq('id', id);
     if (error) return { status: 'error', message: GENERIC };
@@ -216,13 +217,14 @@ export async function undoGuestStep(_prev: ActionState, formData: FormData): Pro
   } = { pipeline_stage: back, stage_changed_at: now };
   if (stage === 'zoom_sent') Object.assign(update, { accepted_at: null, accepted_by: null });
   if (stage === 'send_application' && g.status === 'visited') update.status = 'requested';
-  // A form that came back on paper: they are waiting for it again (the stored answers are kept).
-  if (stage === 'application_done' && g.status === 'applied' && !(await applicant())) update.status = 'visited';
-  if (stage === 'interview') {
+  // Owner, 2026-12-10: the Background Check and the Interviews run at the same time, so from either stage Undo goes
+  // back to the Application Form and takes back both: the Background Check decision (the ticked items and notes stay)
+  // and the interviews' "done" marks and decisions (the interviewers stay chosen).
+  if (stage === 'application_done' || stage === 'interview') {
+    // A form that came back on paper: they are waiting for it again (the stored answers are kept).
+    if (g.status === 'applied' && !(await applicant())) update.status = 'visited';
     update.one_on_ones_done_at = null;
-    // Back to the Background Check: its decision is taken back (the ticked items and notes stay).
     Object.assign(update, { background_decision: null, background_decided_at: null, background_decided_by: null });
-    // The interviewers stay chosen; their "done" marks and decisions are taken back with the step.
     await db.from('guest_interviews').update({ done_at: null, done_by: null, decision: null, decided_at: null, decided_by: null }).eq('guest_id', id);
   }
   if (stage === 'approved') {
@@ -266,7 +268,7 @@ export async function markApplicationReturned(_prev: ActionState, formData: Form
   }
   await advanceGuest(db, id, 'application_done');
   await log(db, id, viewer.userId, 'note', 'Application form came back');
-  tell(id, 'Their application form came back. Next: the Background Check.', viewer.userId);
+  tell(id, 'Their application form came back. Next: the Background Check and the Interviews (both start now).', viewer.userId);
   refresh();
   return { status: 'success', message: 'Application form received.', values: { ask: 'received' } };
 }
@@ -715,19 +717,23 @@ async function profileName(db: Db, id: string | null) {
 }
 
 /**
- * The guest's "interviews passed" mark follows the seats (owner, 2026-12-08): set when two interviews are done and
- * approved, cleared otherwise. Passing takes them to Voting.
+ * The guest's "on to Voting" mark (`one_on_ones_done_at`) follows the interviews and the Background Check: set when two
+ * interviews are done and approved (owner, 2026-12-08) and the Background Check is approved (owner, 2026-12-10: the two
+ * run at the same time), cleared otherwise. `interviews`: two interviews approved; `ready`: on to Voting; `moved`: this
+ * call just set the mark.
  */
-async function syncInterviewsDone(db: Db, guestId: string) {
+async function syncInterviewsDone(db: Db, guestId: string): Promise<{ interviews: boolean; ready: boolean; moved: boolean }> {
   const rows = await interviewRows(db, guestId);
-  const allDone = interviewsPassed(rows);
-  const { data: g } = await db.from('guest_requests').select('one_on_ones_done_at').eq('id', guestId).maybeSingle();
-  if (!g || !!g.one_on_ones_done_at === allDone) return allDone;
-  await db
+  const interviews = interviewsPassed(rows);
+  const { data: g } = await db.from('guest_requests').select('one_on_ones_done_at, background_decision').eq('id', guestId).maybeSingle();
+  if (!g) return { interviews, ready: false, moved: false };
+  const ready = interviews && g.background_decision === 'approve';
+  if (!!g.one_on_ones_done_at === ready) return { interviews, ready, moved: false };
+  const { error } = await db
     .from('guest_requests')
-    .update({ one_on_ones_done_at: allDone ? new Date().toISOString() : null })
+    .update({ one_on_ones_done_at: ready ? new Date().toISOString() : null })
     .eq('id', guestId);
-  return allDone;
+  return { interviews, ready: ready && !error, moved: ready && !error };
 }
 
 /** Interviewer dropdown: who holds one of the guest's three interviews (anyone on the Management list), or nobody. */
@@ -741,8 +747,9 @@ export async function setInterviewer(_prev: ActionState, formData: FormData): Pr
   const db = await createClient();
   const { data: g } = await db.from('guest_requests').select('pipeline_stage, declined_at').eq('id', guestId).maybeSingle();
   if (!g) return { status: 'error', message: GENERIC };
-  if (g.declined_at || stageRank(g.pipeline_stage) < stageRank('interview'))
-    return { status: 'error', message: 'Interviewers are chosen once the Background Check is approved.' };
+  // Owner, 2026-12-10: the interviews start when the application form is back, alongside the Background Check.
+  if (g.declined_at || stageRank(g.pipeline_stage) < stageRank('application_done'))
+    return { status: 'error', message: 'Interviewers are chosen once their application form is back.' };
   const rows = await interviewRows(db, guestId);
   const mine = rows.find((r) => r.seat === seat);
   if (mine?.done_at) return { status: 'error', message: 'This interview is marked done. Undo that first to change the interviewer.' };
@@ -764,7 +771,7 @@ export async function setInterviewer(_prev: ActionState, formData: FormData): Pr
   return { status: 'success', message: name ? `Interviewer ${seat}: ${name}.` : `Interviewer ${seat} cleared.` };
 }
 
-/** Interview Done for one interviewer (or undo). When all three are done the guest's interviews are done. */
+/** Interview Done for one interviewer (or undo). */
 export async function setInterviewDone(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await requireAdmin();
   const guestId = idOf(formData, 'guestId');
@@ -811,20 +818,28 @@ export async function setInterviewDecision(_prev: ActionState, formData: FormDat
   const name = await profileName(db, mine.interviewer_id);
   const word = decision === 'approve' ? 'Approved' : decision === 'disapprove' ? 'Disapproved' : null;
   await log(db, guestId, viewer.userId, 'interview', `Interviewer ${seat} (${name}): ${word ? word.toLowerCase() : 'decision taken back'}`);
-  const { data: before } = await db.from('guest_requests').select('one_on_ones_done_at').eq('id', guestId).maybeSingle();
-  const passed = await syncInterviewsDone(db, guestId);
-  const nowPassed = passed && !before?.one_on_ones_done_at;
+  const sync = await syncInterviewsDone(db, guestId);
+  // Two approvals reached with this decision, but the Background Check is still open (owner, 2026-12-10).
+  const waitingForBackground = decision === 'approve' && sync.interviews && !sync.ready;
   tell(
     guestId,
-    nowPassed
-      ? `Interview ${seat} (${name}): ${word?.toLowerCase()}. Two interviews are done and approved. Next: Voting by Management.`
-      : `Interview ${seat} (${name}): ${word ? word.toLowerCase() : 'decision taken back'}.`,
+    sync.moved
+      ? `Interview ${seat} (${name}): ${word?.toLowerCase()}. Two interviews are done and approved and the Background Check is approved. Next: Voting by Management.`
+      : waitingForBackground
+        ? `Interview ${seat} (${name}): ${word?.toLowerCase()}. Two interviews are approved; the Background Check is still to be approved before Voting.`
+        : `Interview ${seat} (${name}): ${word ? word.toLowerCase() : 'decision taken back'}.`,
     viewer.userId,
   );
   refresh();
   return {
     status: 'success',
-    message: nowPassed ? `${word} by ${name}. Two interviews approved: on to Voting.` : word ? `${word} by ${name}.` : 'Decision taken back.',
+    message: sync.moved
+      ? `${word} by ${name}. Two interviews approved: on to Voting.`
+      : waitingForBackground
+        ? `${word} by ${name}. Two interviews approved: Voting opens once the Background Check is approved.`
+        : word
+          ? `${word} by ${name}.`
+          : 'Decision taken back.',
   };
 }
 
@@ -857,7 +872,11 @@ export async function setInterviewComment(_prev: ActionState, formData: FormData
 // --- Background Check (owner, 2026-12-08) ---------------------------------------------------------------------------
 
 async function backgroundGuest(db: Db, guestId: string) {
-  const { data } = await db.from('guest_requests').select('pipeline_stage, declined_at, background_decision').eq('id', guestId).maybeSingle();
+  const { data } = await db
+    .from('guest_requests')
+    .select('pipeline_stage, declined_at, background_decision, one_on_ones_done_at')
+    .eq('id', guestId)
+    .maybeSingle();
   return data;
 }
 
@@ -917,9 +936,9 @@ export async function saveBackgroundNotes(_prev: ActionState, formData: FormData
 }
 
 /**
- * Background Check: Approve (every item ticked) moves the guest on to the Interviews; Disapprove keeps them here with
- * a reminder to call them. An empty decision takes it back ("Change"). The Membership Committee is told. No email to
- * the guest.
+ * Background Check: Approve (every item ticked) counts toward Voting (with two approved interviews, owner 2026-12-10);
+ * Disapprove keeps them here with a reminder to call them. An empty decision takes it back ("Change"). The Membership
+ * Committee is told. No email to the guest.
  */
 export async function setBackgroundDecision(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await requireAdmin();
@@ -930,14 +949,10 @@ export async function setBackgroundDecision(_prev: ActionState, formData: FormDa
   const db = await createClient();
   const g = await backgroundGuest(db, guestId);
   if (!g || g.declined_at) return { status: 'error', message: GENERIC };
-  if (g.pipeline_stage !== 'application_done')
-    return {
-      status: 'error',
-      message:
-        stageRank(g.pipeline_stage) < stageRank('application_done')
-          ? 'Their application form is not back yet.'
-          : 'Use Undo to move them back to the Background Check first.',
-    };
+  // Owner, 2026-12-10: open while the Background Check and the Interviews run (either stage), until they reach Voting.
+  if (stageRank(g.pipeline_stage) < stageRank('application_done')) return { status: 'error', message: 'Their application form is not back yet.' };
+  if (g.pipeline_stage !== 'application_done' && (g.pipeline_stage !== 'interview' || g.one_on_ones_done_at))
+    return { status: 'error', message: 'Use Undo to move them back to the Background Check first.' };
   if (decision === 'approve') {
     const { data: ticked } = await db.from('guest_background_checks').select('item').eq('guest_id', guestId);
     const missing = BACKGROUND_ITEMS.filter((i) => !(ticked ?? []).some((t) => t.item === i.key));
@@ -949,11 +964,20 @@ export async function setBackgroundDecision(_prev: ActionState, formData: FormDa
     .update({ background_decision: decision, background_decided_at: decision ? now : null, background_decided_by: decision ? viewer.userId : null })
     .eq('id', guestId);
   if (error) return { status: 'error', message: GENERIC };
+  let ready = false;
   if (decision === 'approve') {
     await advanceGuest(db, guestId, 'interview');
-    await log(db, guestId, viewer.userId, 'stage', 'interview');
-    tell(guestId, 'Background Check: APPROVED. Next: the Interviews.', viewer.userId);
+    await log(db, guestId, viewer.userId, 'note', 'Background Check: approved');
+    ready = (await syncInterviewsDone(db, guestId)).ready;
+    tell(
+      guestId,
+      ready
+        ? 'Background Check: APPROVED. Two interviews are approved too. Next: Voting by Management.'
+        : 'Background Check: APPROVED. Voting opens once two interviews are done and approved.',
+      viewer.userId,
+    );
   } else {
+    await syncInterviewsDone(db, guestId);
     await log(db, guestId, viewer.userId, 'note', decision ? 'Background Check: not approved' : 'Background Check: decision taken back');
     if (decision) tell(guestId, 'Background Check: NOT APPROVED. No email was sent to them: someone needs to call them.', viewer.userId);
   }
@@ -962,7 +986,9 @@ export async function setBackgroundDecision(_prev: ActionState, formData: FormDa
     status: 'success',
     message:
       decision === 'approve'
-        ? 'Background Check approved. Next: the Interviews.'
+        ? ready
+          ? 'Background Check approved. Two interviews are approved too: on to Voting.'
+          : 'Background Check approved. Voting opens once two interviews are approved.'
         : decision
           ? 'Background Check not approved. No email was sent: please call them.'
           : 'Decision taken back.',

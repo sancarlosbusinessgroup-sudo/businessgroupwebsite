@@ -144,3 +144,57 @@ describe('Voting, then Membership Approval (owner, 2026-12-09)', () => {
     expect(await screen.findByRole('dialog', { name: 'Email Gina that their membership is approved?' })).toBeInTheDocument();
   });
 });
+
+// Owner, 2026-12-10: "make the background check and Interviews be triggered at the same time after the application is
+// returned".
+describe('Background Check and Interviews at the same time (owner, 2026-12-10)', () => {
+  const both = (g: GuestCardData) =>
+    render(
+      <GuestStepsProvider nextMeeting={null} meId="a" guests={[g]}>
+        <GuestProgress g={g} />
+        <div data-testid="background">
+          <StepCell g={g} step="background" />
+        </div>
+        <div data-testid="panel">
+          <StepCell g={g} step="panel" />
+        </div>
+        <div data-testid="vote">
+          <StepCell g={g} step="vote" />
+        </div>
+      </GuestStepsProvider>,
+    );
+  const fresh = { stage: 'application_done' as const, interviewDone: false, votes: [] };
+  const twoApproved = interviewSeats([
+    { seat: 1, interviewer_id: 'a', done_at: '2026-12-10T10:00:00Z', decision: 'approve' },
+    { seat: 2, interviewer_id: 'b', done_at: '2026-12-10T11:00:00Z', decision: 'approve' },
+  ]);
+
+  it('form back: both buttons are there at once, and the progress names both steps', async () => {
+    both(guest(fresh));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Steps 4–5 of 7: Background Check and Interviews');
+    expect(screen.getByRole('button', { name: /^Background Check ?for Gina Guest$/ })).toHaveClass('btn-primary');
+    expect(screen.getByRole('button', { name: /^Interviews ?for Gina Guest$/ })).toHaveClass('btn-primary');
+    expect(screen.getByTestId('panel')).not.toHaveTextContent('After the Background Check');
+    expect(screen.getByTestId('vote')).toHaveTextContent('After the Background Check and Interviews');
+    // The interviewers can be chosen right away.
+    fireEvent.click(screen.getByRole('button', { name: /^Interviews ?for Gina Guest$/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Interviews: Gina Guest' });
+    expect(dialog).not.toHaveTextContent('Opens once their Background Check is approved.');
+    expect(screen.getByRole('combobox', { name: 'Interviewer 1 for Gina Guest' })).toBeInTheDocument();
+  });
+
+  it('interviews passed first: Voting waits for the Background Check', () => {
+    both(guest({ ...fresh, stage: 'interview', interviews: twoApproved }));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 4 of 7: Background Check');
+    expect(screen.getByTestId('panel')).toHaveTextContent('Passed: 2 approved');
+    expect(screen.getByTestId('background')).toHaveTextContent('Two interviews are approved. Approve the Background Check to move them on to Voting.');
+    expect(screen.getByTestId('vote')).toHaveTextContent('After the Background Check and Interviews');
+  });
+
+  it('Background Check approved first: the Interviews are still open', () => {
+    both(guest({ ...fresh, stage: 'interview', background: { ...emptyBackground(), decision: 'approve' } }));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 5 of 7: Interviews');
+    expect(screen.getByTestId('background')).toHaveTextContent('Approved');
+    expect(screen.getByRole('button', { name: /^Interviews ?for Gina Guest$/ })).toHaveClass('btn-primary');
+  });
+});
