@@ -166,6 +166,52 @@ test.describe('member tools', () => {
     await expectAccessible(page);
   });
 
+  test('business card designs: pick a new design and back, preview and download (owner, 2026-12-11) @responsive', async ({ page }) => {
+    await login(page, users.member, undefined, '/tools/business-card');
+    // The page fits the screen; the design buttons wrap.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    for (const label of [
+      'Big name',
+      'Two-tone split',
+      'Diagonal',
+      'Ultra minimal',
+      'Monogram',
+      'Dark luxe',
+      'Classic frame',
+      'Dot pattern',
+      'Blueprint',
+      'Photo half',
+      'Round photo',
+      'Retro stripes',
+      'Corner circle',
+    ])
+      await expect(page.locator('label.chip', { hasText: new RegExp(`^${label}$`) })).toBeVisible();
+    await page.locator('label.chip', { hasText: /^Dark luxe$/ }).click();
+    await page.getByLabel('Back', { exact: true }).selectOption('initials');
+    const front = page.getByRole('img', { name: 'Front of the card' });
+    await expect.poll(async () => front.evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 15_000 }).toBeGreaterThan(100);
+    // The dark design paints the card near-black: an empty part of the card in the preview is dark.
+    await expect
+      .poll(async () =>
+        front.evaluate((c) => {
+          const cv = c as HTMLCanvasElement;
+          const px = cv.getContext('2d')!.getImageData(Math.round(cv.width * 0.8), Math.round(cv.height * 0.7), 1, 1).data;
+          return px[0]! + px[1]! + px[2]!;
+        }),
+      )
+      .toBeLessThan(120);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download print-ready PDF' }).click()]);
+    const doc = await PDFDocument.load(await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c as Buffer[])));
+    expect(doc.getPageCount()).toBe(2);
+    await page.getByRole('button', { name: 'Save my design' }).click();
+    await expect(page.getByRole('status').filter({ hasText: /Saved/ })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('input[name="card-layout"][value="dark"]')).toBeChecked();
+    await expect(page.getByLabel('Back', { exact: true })).toHaveValue('initials');
+    await expectAccessible(page);
+    await rest(`member_tool_settings?profile_id=eq.${me.id}&tool=eq.card`, 'DELETE');
+  });
+
   test('link page: made, shown publicly, on the profile, switched off and on, admin switch-off @responsive', async ({ page, browser }) => {
     await login(page, users.member, undefined, '/tools/link-page');
     await page.getByLabel('Business name').fill('Test Member Studio');

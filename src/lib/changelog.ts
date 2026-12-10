@@ -38,6 +38,13 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-10',
+    kind: 'new',
+    title: 'Tools → Business card: 13 new front designs and 2 new backs',
+    details:
+      'Big name, Two-tone split, Diagonal, Ultra minimal, Monogram, Dark luxe, Classic frame, Dot pattern, Blueprint, Photo half, Round photo, Retro stripes and Corner circle, next to the six simple looks; new backs Big initials and Dot pattern. Picked with buttons like the signature maker. Text in your colour is darkened automatically when the colour is too light to read; without a logo or photo, your initials are used.',
+  },
+  {
+    date: '2026-12-10',
     kind: 'fixed',
     title: 'Tools → Email signature: the page fits phone screens again',
     details:
