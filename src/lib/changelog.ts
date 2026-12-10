@@ -39,6 +39,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'new',
+    ref: 'a578fbb',
     title: 'New Tools tab for members: email signature, business card, link page, review page, PDF, AI helpers and past-due kit',
     details:
       'Tools (members only, in the menu after Events): an email signature maker; a business card designer with a print-ready PDF; a link page and digital card with Save my contact; a Google review page for clients (same Google button for every rating); a PDF toolkit (merge, pick pages, make smaller, photos to PDF, rotate, sign) that works in the browser; 12 AI writing helpers (10 drafts a day each, switched on once the AI keys are added); and a past-due recovery kit with reminder messages, a payment plan, a final demand letter and an evidence pack. Link and review pages are saved to the member’s profile under My pages, where they can edit, switch off or delete them. New admin tab Member Pages lets admins switch a page off. Past-due records are private to the member.',
@@ -46,6 +47,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'changed',
+    ref: 'aec51c0',
     title: 'Video Guides: ready to play each chapter from YouTube',
     details:
       'Once the guide videos are uploaded to YouTube (unlisted) and their links added, each chapter plays from YouTube instead of from the website. Until then the videos play as before.',
@@ -53,6 +55,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'changed',
+    ref: '2dc77dd',
     title: 'Behind the scenes: the website now runs on Next.js 16.5.1',
     details:
       'The framework the website is built on was updated from 16.4.6 to 16.5.1, ready for the security update due on 15 December, which only comes for 16.5. Nothing changes in how the site looks or works.',
