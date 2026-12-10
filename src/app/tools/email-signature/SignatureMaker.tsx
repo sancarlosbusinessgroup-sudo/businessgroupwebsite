@@ -1,15 +1,46 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { saveToolSettings, type ToolResult } from '@/app/actions/tools';
 import { CopyButton, StatusLine } from '@/components/tools/client';
 import type { ToolProfile } from '@/lib/data/tools';
-import { buildSignatureHtml, buildSignatureText, signatureLayouts, type SignatureLayout } from '@/lib/tools/signature';
+import {
+  buildSignatureHtml,
+  buildSignatureText,
+  isDesign,
+  nameImageUrl,
+  nameStyles,
+  signatureDesigns,
+  signatureFonts,
+  signatureLayouts,
+  type NameStyle,
+  type SignatureFont,
+  type SignatureLayout,
+} from '@/lib/tools/signature';
+import { signatureIconStyles, type SignatureIconStyle } from '@/lib/tools/signature-icons';
 
 type Props = { me: ToolProfile; hasLinkPage: boolean; hasReviewPage: boolean; saved: Record<string, unknown> | null };
 
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+const allLooks: readonly string[] = [...signatureDesigns.map((d) => d.value), ...signatureLayouts.map((l) => l.value)];
+
+/** A short, stable tag for a picture's address, so a new photo gets a new signature picture address. */
+function tag(s: string | null): string {
+  let h = 0;
+  for (const ch of s ?? '') h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** Waits until typing stops before asking the site for a new handwritten-name picture. */
+function useSettled<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
 
 const pasteSteps = [
   {
@@ -23,7 +54,17 @@ const pasteSteps = [
 
 export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props) {
   const s = saved ?? {};
-  const [layout, setLayout] = useState<SignatureLayout>((str(s.layout, me.photoUrl ? 'photo' : me.logoUrl ? 'logo' : 'text') as SignatureLayout) || 'photo');
+  // New members start on a design whose name is plain text (the sturdiest); saved choices are kept.
+  const firstLook = me.photoUrl ? 'classic' : 'brand';
+  const savedLayout = str(s.layout, firstLook);
+  const [layout, setLayout] = useState<SignatureLayout>((allLooks.includes(savedLayout) ? savedLayout : firstLook) as SignatureLayout);
+  const preset = signatureDesigns.find((d) => d.value === layout);
+  const [font, setFont] = useState<SignatureFont>(str(s.font, preset?.font ?? 'arial') as SignatureFont);
+  const [nameStyle, setNameStyle] = useState<NameStyle>(str(s.nameStyle, preset?.name ?? 'font') as NameStyle);
+  const [iconStyle, setIconStyle] = useState<SignatureIconStyle>(str(s.iconStyle, preset?.icons ?? 'circle') as SignatureIconStyle);
+  const [address, setAddress] = useState(str(s.address));
+  const [nameImage, setNameImage] = useState<{ src: string; width: number; height: number } | null>(null);
+  const [frameHeight, setFrameHeight] = useState(260);
   const [color, setColor] = useState(str(s.color, '#008080'));
   const [name, setName] = useState(str(s.name, me.name));
   const [title, setTitle] = useState(str(s.title, me.category));
@@ -41,6 +82,42 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
   const [result, setResult] = useState<ToolResult | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
+  // Pictures come from this site: icons, the handwritten name, and the photo and logo as PNG (classic Outlook can't
+  // show the WebP files profiles are stored in, and ignores rounded corners).
+  const assetBase = useMemo(() => new URL(me.profileUrl).origin, [me.profileUrl]);
+  const design = isDesign(layout);
+  const hex = color.replace('#', '').toLowerCase();
+  const ring = layout === 'classic' && /^[0-9a-f]{6}$/.test(hex) ? `&ring=${hex}` : '';
+  const shape = layout === 'bigphoto' ? 'square' : 'circle';
+  const photoUrl = me.photoUrl && me.publicListed ? `${assetBase}/sig/member/${me.slug}/photo.png?shape=${shape}${ring}&v=${tag(me.photoUrl)}` : me.photoUrl;
+  const logoUrl = me.logoUrl && me.publicListed ? `${assetBase}/sig/member/${me.slug}/logo.png?v=${tag(me.logoUrl)}` : me.logoUrl;
+
+  // The handwritten name is a picture; its size is read once it loads, and it's shown at half size (sharp on phones).
+  const settledName = useSettled(name, 600);
+  const nameSrc = design ? nameImageUrl(assetBase, settledName, nameStyle) : null;
+  useEffect(() => {
+    if (!nameSrc) return;
+    let live = true;
+    const img = new Image();
+    img.onload = () => {
+      if (live) setNameImage({ src: nameSrc, width: Math.round(img.naturalWidth / 2), height: Math.round(img.naturalHeight / 2) });
+    };
+    img.src = nameSrc;
+    return () => {
+      live = false;
+    };
+  }, [nameSrc]);
+
+  function chooseLook(value: SignatureLayout) {
+    setLayout(value);
+    const d = signatureDesigns.find((x) => x.value === value);
+    if (d) {
+      setFont(d.font);
+      setNameStyle(d.name);
+      setIconStyle(d.icons);
+    }
+  }
+
   const input = useMemo(
     () => ({
       layout,
@@ -53,8 +130,14 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
       website,
       licence,
       disclaimer,
-      photoUrl: me.photoUrl,
-      logoUrl: me.logoUrl,
+      address,
+      font,
+      nameStyle,
+      iconStyle,
+      assetBase,
+      nameImage: nameSrc && nameImage?.src === nameSrc ? nameImage : null,
+      photoUrl,
+      logoUrl,
       links: [
         ...(bookUrl ? [{ label: 'Book a time', url: bookUrl }] : []),
         ...(withReview && hasReviewPage ? [{ label: 'Leave a review', url: me.reviewPageUrl }] : []),
@@ -74,6 +157,15 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
       website,
       licence,
       disclaimer,
+      address,
+      font,
+      nameStyle,
+      iconStyle,
+      assetBase,
+      nameSrc,
+      nameImage,
+      photoUrl,
+      logoUrl,
       bookUrl,
       payUrl,
       withLinks,
@@ -115,6 +207,10 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
         website,
         licence,
         disclaimer,
+        address,
+        font,
+        nameStyle,
+        iconStyle,
         bookUrl,
         payUrl,
         withLinks,
@@ -134,24 +230,81 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
   );
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_680px]">
       <form noValidate className="card flex flex-col gap-4 p-6" onSubmit={(e) => e.preventDefault()} aria-labelledby="sig-form-h">
         <h2 id="sig-form-h" className="h3 m-0">
           Your details
         </h2>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="label">Look</legend>
+          <legend className="label">Design</legend>
           <div className="flex flex-wrap gap-2">
-            {signatureLayouts.map((l) => (
+            {signatureDesigns.map((l) => (
               <label key={l.value} className={`chip cursor-pointer ${layout === l.value ? 'bg-teal-tint text-teal-text' : ''}`}>
-                <input type="radio" name="layout" value={l.value} checked={layout === l.value} onChange={() => setLayout(l.value)} className="sr-only" />
+                <input type="radio" name="layout" value={l.value} checked={layout === l.value} onChange={() => chooseLook(l.value)} className="sr-only" />
                 {l.label}
               </label>
             ))}
           </div>
-          {layout === 'photo' && !me.photoUrl ? <p className="help m-0">Add a headshot on My profile to show it here.</p> : null}
-          {layout === 'logo' && !me.logoUrl ? <p className="help m-0">Add your logo on My profile to show it here.</p> : null}
+          <p className="label m-0 mt-2">Simple</p>
+          <div className="flex flex-wrap gap-2">
+            {signatureLayouts.map((l) => (
+              <label key={l.value} className={`chip cursor-pointer ${layout === l.value ? 'bg-teal-tint text-teal-text' : ''}`}>
+                <input type="radio" name="layout" value={l.value} checked={layout === l.value} onChange={() => chooseLook(l.value)} className="sr-only" />
+                {l.label}
+              </label>
+            ))}
+          </div>
+          {(layout === 'photo' || preset?.uses.includes('photo')) && !me.photoUrl ? (
+            <p className="help m-0">Add a headshot on My profile to show it here.</p>
+          ) : null}
+          {(layout === 'logo' || preset?.uses.includes('logo')) && !me.logoUrl ? (
+            <p className="help m-0">Add your logo on My profile to show it here.</p>
+          ) : null}
         </fieldset>
+        {design ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="sig-font">
+                Font
+              </label>
+              <select id="sig-font" className="field" value={font} onChange={(e) => setFont(e.target.value as SignatureFont)}>
+                {signatureFonts.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="sig-namestyle">
+                Name style
+              </label>
+              <select id="sig-namestyle" className="field" value={nameStyle} onChange={(e) => setNameStyle(e.target.value as NameStyle)}>
+                {nameStyles.map((n) => (
+                  <option key={n.value} value={n.value}>
+                    {n.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="sig-icons">
+                Icons
+              </label>
+              <select id="sig-icons" className="field" value={iconStyle} onChange={(e) => setIconStyle(e.target.value as SignatureIconStyle)}>
+                {signatureIconStyles.map((i) => (
+                  <option key={i.value} value={i.value}>
+                    {i.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="help m-0 sm:col-span-3">
+              These fonts work in every email app. A handwritten name is sent as a small picture; if an email app hides pictures, it shows your name as text
+              instead.
+            </p>
+          </div>
+        ) : null}
         <div className="flex items-center gap-3">
           <label className="label m-0" htmlFor="sig-color">
             Colour
@@ -172,6 +325,7 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
           {field('sig-email', 'Email', email, setEmail, { type: 'email', maxLength: 200 })}
           {field('sig-web', 'Website', website, setWebsite, { type: 'url', maxLength: 300, placeholder: 'https://yourbusiness.com' })}
         </div>
+        {field('sig-address', 'Address (optional)', address, setAddress, { maxLength: 120, placeholder: '123 Main St, San Carlos, CA' })}
         {field('sig-licence', 'Licence line (optional)', licence, setLicence, { maxLength: 120, placeholder: 'DRE #01234567' })}
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
           <legend className="label">Buttons</legend>
@@ -231,13 +385,22 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
             Preview
           </h2>
           {/* A sandboxed frame: the preview can't run scripts or open links. */}
-          <iframe
-            title="Signature preview"
-            data-testid="signature-preview"
-            sandbox=""
-            srcDoc={`<!doctype html><html><body style="margin:16px;background:#fff">${html}</body></html>`}
-            className="h-[240px] w-full rounded-lg border border-[#e5e5e5] bg-white"
-          />
+          {/* A sandboxed frame: no scripts, can't open links. Same-origin only so its height can be read. It keeps the
+              signature at its real width and scrolls sideways on phones, so nothing is cut off. */}
+          <div className="overflow-x-auto rounded-lg border border-[#e5e5e5] bg-white">
+            <iframe
+              title="Signature preview"
+              data-testid="signature-preview"
+              sandbox="allow-same-origin"
+              srcDoc={`<!doctype html><html><body style="margin:16px;background:#fff">${html}</body></html>`}
+              onLoad={(e) => {
+                const doc = e.currentTarget.contentDocument;
+                if (doc) setFrameHeight(Math.min(900, Math.max(160, doc.documentElement.scrollHeight + 4)));
+              }}
+              style={{ height: frameHeight }}
+              className="block w-full min-w-[620px] border-0 bg-white"
+            />
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn btn-primary" onClick={copyRich}>
               Copy signature
@@ -258,7 +421,8 @@ export function SignatureMaker({ me, hasLinkPage, hasReviewPage, saved }: Props)
             ))}
           </ol>
           <p className="text-ink-muted m-0 text-sm">
-            Your photo and logo come from your profile. If you change them, copy the signature again so new emails show the new picture.
+            Your photo and logo come from your profile. If you change them, copy the signature again so new emails show the new picture. Icons, pictures and the
+            handwritten name load from the BARP website, like the pictures in any email.
           </p>
         </div>
       </section>

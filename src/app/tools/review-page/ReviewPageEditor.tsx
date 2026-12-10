@@ -149,7 +149,7 @@ export function ReviewPageEditor({ me, page, aiOn }: { me: ToolProfile; page: Sa
             <h2 id="rp-ask-h" className="h3 m-0">
               Ask a client
             </h2>
-            <p className="bg-band-2 m-0 rounded-xl p-3 text-[15px]">{ask}</p>
+            <p className="bg-teal-tint text-ink m-0 rounded-xl p-3 text-[15px]">{ask}</p>
             <div className="flex flex-wrap gap-2">
               <CopyButton text={ask} label="Copy message" />
               <a className="btn btn-outline btn-sm" href={`sms:?&body=${encodeURIComponent(ask)}`}>

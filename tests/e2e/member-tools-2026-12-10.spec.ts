@@ -81,6 +81,64 @@ test.describe('member tools', () => {
     await expectAccessible(page, ['[data-testid="signature-preview"]']);
   });
 
+  test('email signature designs: icons, handwritten name and photo as PNG pictures from the site (owner, 2026-12-10)', async ({ page, request }) => {
+    // A tiny WebP headshot (profile pictures are WebP), so the photo picture can be checked.
+    const webp = Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA', 'base64');
+    const key = await serviceKey();
+    const h = { apikey: key, Authorization: `Bearer ${key}` };
+    const path = `${me.id}/e2e-sig-avatar.webp`;
+    await fetch(`${STACK}/storage/v1/object/profile-media/${path}`, {
+      method: 'POST',
+      headers: { ...h, 'Content-Type': 'image/webp', 'x-upsert': 'true' },
+      body: webp,
+    });
+    await rest(`profiles?id=eq.${me.id}`, 'PATCH', { avatar_path: path });
+    try {
+      await login(page, users.member, undefined, '/tools/email-signature');
+      await page.getByLabel('Address (optional)').fill('123 Laurel St, San Carlos, CA');
+      await page.locator('label.chip', { hasText: /^Elegant$/ }).click();
+      await expect(page.getByLabel('Name style')).toHaveValue('flowing');
+      const preview = page.frameLocator('[data-testid="signature-preview"]');
+      // Icons in circles, in the member's colour; the name becomes a handwritten picture with the name as alt text.
+      await expect(preview.locator('img[src*="/sig/icon/circle-mail-008080.png"]')).toHaveCount(1);
+      await expect(preview.locator('img[src*="/sig/icon/circle-pin-008080.png"]')).toHaveCount(1);
+      await expect(preview.getByRole('img', { name: /^Morgan (M\. )?Member$/ }).first()).toBeVisible({ timeout: 10_000 });
+      const nameSrc = await preview.locator('img[src*="/sig/name.png"]').getAttribute('src');
+      expect(nameSrc).toContain('f=flowing');
+      const photoSrc = await preview.locator('img[src*="/sig/member/"]').getAttribute('src');
+      expect(photoSrc).toMatch(/\/sig\/member\/[a-z0-9-]+\/photo\.png\?shape=circle/);
+      for (const src of [nameSrc!, photoSrc!, `/sig/icon/plain-web-123abc.png`]) {
+        const res = await request.get(src);
+        expect(res.status(), src).toBe(200);
+        expect(res.headers()['content-type']).toBe('image/png');
+      }
+      // Pictures the site won't draw.
+      for (const bad of [
+        '/sig/name.png?t=%3Cb%3Ex&f=flowing&c=000000',
+        '/sig/name.png?t=Ok&f=comic&c=000000',
+        '/sig/icon/circle-phone-red.png',
+        '/sig/member/no-such-member/photo.png',
+      ])
+        expect((await request.get(bad)).status(), bad).toBe(404);
+      // A member hidden from the directory: no photo picture from the site.
+      await rest(`profiles?id=eq.${me.id}`, 'PATCH', { show_in_directory: false });
+      expect((await request.get(photoSrc!)).status()).toBe(404);
+      await rest(`profiles?id=eq.${me.id}`, 'PATCH', { show_in_directory: true });
+      // Fonts are web-safe; the choice is saved.
+      await page.locator('#sig-font').selectOption('verdana');
+      await expect(preview.locator('div').first()).toHaveAttribute('style', /Verdana, Geneva, sans-serif/);
+      await page.getByRole('button', { name: 'Save my choices' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+      await page.reload();
+      await expect(page.locator('#sig-font')).toHaveValue('verdana');
+      await expect(page.getByLabel('Address (optional)')).toHaveValue('123 Laurel St, San Carlos, CA');
+      await expectAccessible(page, ['[data-testid="signature-preview"]']);
+    } finally {
+      await rest(`profiles?id=eq.${me.id}`, 'PATCH', { avatar_path: null, show_in_directory: true });
+      await rest(`member_tool_settings?profile_id=eq.${me.id}`, 'DELETE');
+    }
+  });
+
   test('business card: front and back preview, and a print-ready PDF download', async ({ page }) => {
     await login(page, users.member, undefined, '/tools/business-card');
     await expect(page.getByRole('img', { name: 'Front of the card' })).toBeVisible();
@@ -111,6 +169,8 @@ test.describe('member tools', () => {
     await page.getByRole('button', { name: 'Make my page' }).click();
     await expect(page.getByText('Your link page is ready.')).toBeVisible();
     await expect(page.getByText('On', { exact: true })).toBeVisible();
+    // The page link box must be readable (2026-12-10: it was dark text on a dark box).
+    await expectAccessible(page);
 
     // A visitor (not signed in) sees the page and can save the contact.
     const visitor = await browser.newContext();
@@ -172,6 +232,8 @@ test.describe('member tools', () => {
     await page.getByRole('button', { name: 'Make my review page' }).click();
     await expect(page.getByText('Your review page is ready.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Copy message' })).toBeVisible();
+    // The "Ask a client" message must be readable (2026-12-10: it was dark text on a dark box).
+    await expectAccessible(page);
 
     const ctx = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
     await ctx.route('https://g.page/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>Google</title>Google review form' }));
@@ -245,6 +307,8 @@ test.describe('member tools', () => {
     await expect(page.getByRole('heading', { name: 'Sam Example', level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Next: Friendly reminder' })).toBeVisible();
     await expect(page.getByText(/A friendly reminder that \$450\.00 for Headshots was due on November 1, 2026/)).toBeVisible();
+    // The ready message must be readable (2026-12-10: it was dark text on a dark box).
+    await expectAccessible(page);
     await page.getByRole('button', { name: 'Sent by email' }).click();
     await expect(page.getByRole('heading', { name: 'Next: Second friendly reminder' })).toBeVisible();
     await expect(page.getByText(/one reminder a week/)).toBeVisible();
