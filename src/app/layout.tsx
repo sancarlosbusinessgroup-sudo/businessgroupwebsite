@@ -7,6 +7,7 @@ import { LiveChat } from '@/components/site/LiveChat';
 import { MeetingDayZoomPopup } from '@/components/MeetingDayZoomPopup';
 import { MobileMeetingBar } from '@/components/site/MobileMeetingBar';
 import { ServiceWorker } from '@/components/site/ServiceWorker';
+import { WebAnalytics } from '@/components/site/WebAnalytics';
 import { getViewer } from '@/lib/auth';
 import { chatVisitor, tidioConfigFromEnv } from '@/lib/chat';
 import { site } from '@/lib/content';
@@ -66,6 +67,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {chat ? (
           <LiveChat {...chat} visitor={approved ? chatVisitor(viewer?.userId ?? null, viewer?.profile ?? null, viewer?.email ?? null) : undefined} />
         ) : null}
+        {/* Visit counting, no cookies; codes and personal query values are removed from the address first (owner, 2026-12-10).
+            Only on Vercel (the live site and previews): anywhere else the counting script does not exist. */}
+        {process.env.VERCEL === '1' ? <WebAnalytics /> : null}
       </body>
     </html>
   );

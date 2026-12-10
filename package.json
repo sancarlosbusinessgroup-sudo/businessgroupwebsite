@@ -29,6 +29,7 @@
     "@fontsource-variable/source-sans-3": "^5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
+    "@vercel/analytics": "^2.0.1",
     "browser-image-compression": "^2.0.2",
     "next": "^16.5.1",
     "pdf-lib": "^1.17.1",
