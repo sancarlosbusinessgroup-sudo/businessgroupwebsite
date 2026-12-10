@@ -42,6 +42,7 @@ export const changelog: readonly ChangelogEntry[] = [
     title: 'Guest Invites & Applications: the Background Check and the Interviews now start together when the application form comes back',
     details:
       "Interviewers can be chosen straight away instead of after the Background Check. A guest moves on to Voting once the Background Check is approved and two interviews are approved, in either order. The guest's row says which one is still open. Undo from there goes back to the Application Form.",
+    ref: '7f028aa',
   },
   {
     date: '2026-12-10',
