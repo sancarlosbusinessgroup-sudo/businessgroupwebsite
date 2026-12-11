@@ -21,7 +21,6 @@ const MEMBER_PATHS = [
   '/present',
   '/events/new',
   '/onboarding',
-  '/tools',
 ];
 
 /** Pages a signed-in account that is not approved may still open: the email links and choosing a new password. */

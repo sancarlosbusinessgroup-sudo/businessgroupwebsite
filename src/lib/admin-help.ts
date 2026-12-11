@@ -20,7 +20,6 @@ export type AdminTab =
   | '/admin/materials'
   | '/admin/gallery'
   | '/admin/history'
-  | '/admin/member-pages'
   | '/admin/changelog';
 
 export type AdminHelp = { summary: string; steps: string[] };
@@ -223,16 +222,6 @@ export const adminHelp: Record<AdminTab, AdminHelp> = {
       'Every change an admin made to another member’s profile, slots, events, photos or activity records: who made it, when, and what it was before and after.',
       'Only admins can see this list. Changes members make to their own data are not listed.',
       'Email Logs: the last 25 emails the site sent and whether they went out. Resend any that failed.',
-    ],
-  },
-  '/admin/member-pages': {
-    summary:
-      'Every public page members made with their Tools: link pages and Google review pages. Open any page, and switch one off if it breaks the rules or someone reports it.',
-    steps: [
-      'Members make these pages in Tools and edit them from My profile → My pages. Each page uses the member’s own profile address, so it can’t take someone else’s.',
-      'Switch off: the page shows “not found” until an admin switches it back on. The member sees it was switched off by an admin and can’t switch it back themselves.',
-      'Admins can’t change what a page says; only the member can. Pages switch off by themselves when a member leaves the group.',
-      'Visits and taps are counts only. Nothing about who visited is kept.',
     ],
   },
   '/admin/changelog': {

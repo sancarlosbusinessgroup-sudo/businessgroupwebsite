@@ -1,7 +1,5 @@
 // Site copy that rarely changes. Everything that members create lives in Supabase.
 
-import { toolsListed } from './tools/visibility';
-
 export const site = {
   name: 'Bay Area Referral Partners',
   shortName: 'Bay Area Referral Partners',
@@ -62,9 +60,6 @@ export const memberNav: readonly NavItem[] = [
   { href: '/gallery', label: 'Gallery' },
   // Owner, 2026-10-31: member events, beside Gallery.
   { href: '/events', label: 'Events' },
-  // Owner, 2026-12-10: free member tools (signature, business card, link page, review page, PDF, AI helpers, past-due kit).
-  // Same day: a demo for now, so the tab is left out of the menu while `toolsListed` is false; /tools still opens by its address.
-  ...(toolsListed ? [{ href: '/tools', label: 'Tools' }] : []),
   // "My profile" sits top right with Admin and Log out (owner, 2026-10-30).
   // Owner 2026-10-30: "Invite A Guest" sits right next to Support, even when the menu wraps.
   { href: '/invite-guest', label: 'Invite A Guest', keepWith: 'help' },
@@ -96,7 +91,12 @@ export const memberGuideVideos = {
   narrated: true,
   full: { file: 'members-guide-full', title: "Member's Guide: the full tour", duration: '19:48' },
   chapters: [
-    { file: '01-logging-in', title: 'Logging in for the first time', duration: '1:11', text: 'Log in with your temporary password, choose your own, and Forgot your password.' },
+    {
+      file: '01-logging-in',
+      title: 'Logging in for the first time',
+      duration: '1:11',
+      text: 'Log in with your temporary password, choose your own, and Forgot your password.',
+    },
     { file: '02-onboarding', title: 'Finishing your onboarding', duration: '1:26', text: 'Headshot and logo, your details, and the two agreements.' },
     {
       file: '03-dashboard',
@@ -116,7 +116,12 @@ export const memberGuideVideos = {
       duration: '1:26',
       text: 'Send a referral slip, see the confirmation, and update the ones you received.',
     },
-    { file: '06-one-on-ones', title: 'One-to-ones', duration: '1:33', text: 'Answer a request (with a message), report a one-to-one, request one, and the emails each step sends.' },
+    {
+      file: '06-one-on-ones',
+      title: 'One-to-ones',
+      duration: '1:33',
+      text: 'Answer a request (with a message), report a one-to-one, request one, and the emails each step sends.',
+    },
     {
       file: '07-closed-business',
       title: 'Closed business',
@@ -128,7 +133,12 @@ export const memberGuideVideos = {
     { file: '10-leaderboard', title: 'Leaderboard', duration: '0:39', text: 'The group’s totals and top members for any month, quarter or year, live.' },
     { file: '11-directory', title: 'Member Directory', duration: '1:04', text: 'Search members, filter and sort, download the contacts, and open a profile.' },
     { file: '12-events', title: 'Events', duration: '0:58', text: 'See member events and post your own workshop, mixer or open house.' },
-    { file: '13-gallery', title: 'Gallery', duration: '1:08', text: 'Browse photos, upload your own, tag the members in them, and approve a photo you’re tagged in.' },
+    {
+      file: '13-gallery',
+      title: 'Gallery',
+      duration: '1:08',
+      text: 'Browse photos, upload your own, tag the members in them, and approve a photo you’re tagged in.',
+    },
     {
       file: '14-my-profile',
       title: 'My profile',
@@ -202,8 +212,18 @@ export const adminGuideVideos = {
       duration: '2:09',
       text: 'Check the after-meeting email, choose the visitors, add your message and files, send it, and see it as a member receives it.',
     },
-    { file: '08-management-recap', title: 'Management Recap', duration: '1:09', text: 'The Management Team’s attendance email, its preview and switch, and the email as an admin receives it.' },
-    { file: '09-email-blast', title: 'Email Blast', duration: '2:06', text: 'Choose who gets it, write it, send yourself a test, send it, see it in a member’s inbox, and use it again.' },
+    {
+      file: '08-management-recap',
+      title: 'Management Recap',
+      duration: '1:09',
+      text: 'The Management Team’s attendance email, its preview and switch, and the email as an admin receives it.',
+    },
+    {
+      file: '09-email-blast',
+      title: 'Email Blast',
+      duration: '2:06',
+      text: 'Choose who gets it, write it, send yourself a test, send it, see it in a member’s inbox, and use it again.',
+    },
     {
       file: '10-guests',
       title: 'Guest Invites & Applications',
@@ -216,14 +236,51 @@ export const adminGuideVideos = {
       duration: '4:15',
       text: 'Filters, adding a past member, search, editing a profile, the admin role, fixing what a member filed, photo and logo, and approving a pending member (with the welcome email).',
     },
-    { file: '12-member-activity', title: 'Member Activity', duration: '1:19', text: 'Every report members filed, live as it comes in; delete duplicates and mistakes.' },
-    { file: '13-member-stats', title: 'Member Stats', duration: '1:29', text: 'Each member’s numbers for any period or dates, closed business, sorting, and the CSV.' },
+    {
+      file: '12-member-activity',
+      title: 'Member Activity',
+      duration: '1:19',
+      text: 'Every report members filed, live as it comes in; delete duplicates and mistakes.',
+    },
+    {
+      file: '13-member-stats',
+      title: 'Member Stats',
+      duration: '1:29',
+      text: 'Each member’s numbers for any period or dates, closed business, sorting, and the CSV.',
+    },
     { file: '14-report-cards', title: 'Report Cards', duration: '1:17', text: 'A quarterly check-in sheet per member: goals, a member’s card, and the PDFs.' },
-    { file: '15-barp-champion', title: 'BARP Champion', duration: '1:34', text: 'How points add up, the rankings, choosing a champion with a reason, and removing one.' },
-    { file: '16-management', title: 'Management', duration: '1:29', text: 'Who is listed on the About page and the slide, adding and removing people, and who gets the guest update emails.' },
-    { file: '17-gallery', title: 'Gallery', duration: '1:06', text: 'Put photos in order, fix a caption or album, or remove a photo (Super Admins).', superAdmin: true },
-    { file: '18-change-history', title: 'Change History', duration: '1:02', text: 'Who changed what in members’ data, and every email the site sent, with Resend for any that failed.' },
-    { file: '19-changelog', title: 'Changelog', duration: '0:45', text: 'Every change made to the website, and when: search it or show one kind (Super Admins).', superAdmin: true },
+    {
+      file: '15-barp-champion',
+      title: 'BARP Champion',
+      duration: '1:34',
+      text: 'How points add up, the rankings, choosing a champion with a reason, and removing one.',
+    },
+    {
+      file: '16-management',
+      title: 'Management',
+      duration: '1:29',
+      text: 'Who is listed on the About page and the slide, adding and removing people, and who gets the guest update emails.',
+    },
+    {
+      file: '17-gallery',
+      title: 'Gallery',
+      duration: '1:06',
+      text: 'Put photos in order, fix a caption or album, or remove a photo (Super Admins).',
+      superAdmin: true,
+    },
+    {
+      file: '18-change-history',
+      title: 'Change History',
+      duration: '1:02',
+      text: 'Who changed what in members’ data, and every email the site sent, with Resend for any that failed.',
+    },
+    {
+      file: '19-changelog',
+      title: 'Changelog',
+      duration: '0:45',
+      text: 'Every change made to the website, and when: search it or show one kind (Super Admins).',
+      superAdmin: true,
+    },
   ],
 } as const;
 
@@ -285,8 +342,6 @@ export const adminLinks = [
   { href: '/admin/champion', label: 'BARP Champion', blurb: 'The points ranking for each meeting’s champion. Confirm the pick or choose someone else.' },
   { href: '/admin/leadership', label: 'Management', blurb: 'Who is listed in the Management section of the About page and on the Management Team slide.' },
   { href: '/admin/gallery', label: 'Gallery', blurb: 'Reorder, recaption or remove the photos members upload.', superAdmin: true },
-  // Owner, 2026-12-10: the public pages members make with Tools, with a switch to turn any page off.
-  { href: '/admin/member-pages', label: 'Member Pages', blurb: 'Every link page and Google review page members made with Tools. Open one, or switch it off.' },
   { href: '/admin/history', label: 'Change History', blurb: 'Every change an admin made to someone else’s data, and the log of every email the site sent.' },
   {
     href: '/admin/video-guides',

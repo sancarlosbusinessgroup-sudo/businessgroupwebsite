@@ -18,10 +18,6 @@ import { EmailPrefsForm } from './EmailPrefsForm';
 import { MediaUpload } from './MediaUpload';
 import { MyPresentations } from './MyPresentations';
 import { ProfileForm } from './ProfileForm';
-import { MyPagesCard } from '@/components/tools/MyPagesCard';
-import { getMyPages } from '@/lib/data/tools';
-import { toolsListed } from '@/lib/tools/visibility';
-import { env } from '@/lib/env';
 
 export const metadata: Metadata = { title: 'My profile' };
 
@@ -43,13 +39,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     p.category_id ? supabase.from('categories').select('name').eq('id', p.category_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from('email_preferences').select('prefs').eq('profile_id', p.id).maybeSingle(),
   ]);
-  const [wins, currentChampion, pendingEmail, myPages] = await Promise.all([
+  const [wins, currentChampion, pendingEmail] = await Promise.all([
     getChampionAwards(24, p.id),
     getCrownedChampion(),
     editing ? pendingEmailChange(p.id) : Promise.resolve(null),
-    // My pages (owner, 2026-12-10): the member's link page and Google review page, shown under the public view.
-    // Hidden while Tools is a demo (`toolsListed`, same day).
-    toolsListed && !editing && !presenting ? getMyPages(p.id) : Promise.resolve(null),
   ]);
   const loginEmail = viewer.email ?? contactRes.data?.email ?? '';
   const champion = { current: currentChampion?.profileId === p.id ? currentChampion.label : null, past: wins.map((w) => w.label) };
@@ -141,7 +134,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             champion={champion}
           />
         )}
-        {myPages ? <MyPagesCard siteUrl={env.siteUrl} slug={p.slug} links={myPages.links} review={myPages.review} /> : null}
       </div>
     </div>
   );

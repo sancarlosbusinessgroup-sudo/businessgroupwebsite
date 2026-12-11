@@ -12,8 +12,6 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // The handwritten-name pictures for email signatures read these fonts at run time (owner, 2026-12-10).
-  outputFileTracingIncludes: { '/sig/name.png': ['./assets/fonts/signature/**'] },
   images: {
     remotePatterns: supabaseHost
       ? [

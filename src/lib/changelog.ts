@@ -38,59 +38,17 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-10',
+    kind: 'removed',
+    title: 'Member tools removed from the website',
+    details: 'The members-only tools, their pages and their admin page are gone, along with everything they stored.',
+  },
+  {
+    date: '2026-12-10',
     kind: 'changed',
     title: 'Guest Invites & Applications: the Background Check and the Interviews now start together when the application form comes back',
     details:
       "Interviewers can be chosen straight away instead of after the Background Check. A guest moves on to Voting once the Background Check is approved and two interviews are approved, in either order. The guest's row says which one is still open. Undo from there goes back to the Application Form.",
     ref: '7f028aa',
-  },
-  {
-    date: '2026-12-10',
-    kind: 'new',
-    ref: 'a6d9f07',
-    title: 'Tools → Business card: 13 new front designs and 2 new backs',
-    details:
-      'Big name, Two-tone split, Diagonal, Ultra minimal, Monogram, Dark luxe, Classic frame, Dot pattern, Blueprint, Photo half, Round photo, Retro stripes and Corner circle, next to the six simple looks; new backs Big initials and Dot pattern. Picked with buttons like the signature maker. Text in your colour is darkened automatically when the colour is too light to read; without a logo or photo, your initials are used.',
-  },
-  {
-    date: '2026-12-10',
-    kind: 'fixed',
-    ref: 'cd14247',
-    title: 'Tools → Email signature: the page fits phone screens again',
-    details:
-      'After the new signature designs, the page was wider than a phone screen, so some design buttons were cut off. Now only the preview box scrolls sideways (with a hint to swipe), and keyboard users can scroll it too.',
-  },
-  {
-    date: '2026-12-10',
-    kind: 'changed',
-    ref: 'f6badce',
-    title: 'Tools is a demo for now: off the menu and off profiles, still open by its address',
-    details:
-      'The Tools tab is no longer in the members’ menu, My profile no longer shows the My pages box, and public profiles no longer show the “My links” and “Leave a review” buttons. Nothing was removed: a signed-in member can still open Tools at /tools, link pages and review pages already made still work at their own addresses, and Admin → Member Pages is unchanged. One switch in the code brings all three back.',
-  },
-  {
-    date: '2026-12-10',
-    kind: 'new',
-    ref: '0f71008',
-    title: 'Tools → Email signature: 8 new designs with icons, email-safe fonts and handwritten names',
-    details:
-      'Side panel, Classic, Elegant, Big photo, Corporate, Centred, Logo first and Brand circle, next to the four simple looks. Choose a font that works in every email app (Arial, Georgia, Trebuchet, Verdana, Tahoma, Times), a handwritten name (sent as a small picture, with the name as text if pictures are hidden), and icons for phone, email, website and address in your colour. New optional Address line. Photos and logos are now sent as PNG pictures so classic Outlook shows them, with photos already cut into a circle. The preview keeps the signature’s real width and scrolls sideways on phones.',
-  },
-  {
-    date: '2026-12-10',
-    kind: 'fixed',
-    ref: '0f71008',
-    title: 'Tools: the ready-made messages and page link boxes are easy to read again',
-    details:
-      'On the past-due kit (reminder and payment plan messages), the Google review page (the “Ask a client” message) and the boxes showing your page address, the text was dark on a dark green box. They are now dark text on a light teal box.',
-  },
-  {
-    date: '2026-12-10',
-    kind: 'new',
-    ref: 'a578fbb',
-    title: 'New Tools tab for members: email signature, business card, link page, review page, PDF, AI helpers and past-due kit',
-    details:
-      'Tools (members only, in the menu after Events): an email signature maker; a business card designer with a print-ready PDF; a link page and digital card with Save my contact; a Google review page for clients (same Google button for every rating); a PDF toolkit (merge, pick pages, make smaller, photos to PDF, rotate, sign) that works in the browser; 12 AI writing helpers (10 drafts a day each, switched on once the AI keys are added); and a past-due recovery kit with reminder messages, a payment plan, a final demand letter and an evidence pack. Link and review pages are saved to the member’s profile under My pages, where they can edit, switch off or delete them. New admin tab Member Pages lets admins switch a page off. Past-due records are private to the member.',
   },
   {
     date: '2026-12-10',

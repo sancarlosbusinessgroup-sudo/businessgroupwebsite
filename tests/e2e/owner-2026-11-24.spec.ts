@@ -33,8 +33,6 @@ const tabOrder = [
   'BARP Champion',
   'Management',
   'Gallery',
-  // Added 2026-12-10 (owner): Member Pages, the link and review pages members make with Tools.
-  'Member Pages',
   'Change History',
   'Admin Video Guides',
   // Added 2026-12-08 (owner): Changelog, Super Admins only, last.
