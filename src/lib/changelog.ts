@@ -41,6 +41,7 @@ export const changelog: readonly ChangelogEntry[] = [
     kind: 'removed',
     title: 'Member tools removed from the website',
     details: 'The members-only tools, their pages and their admin page are gone, along with everything they stored.',
+    ref: '0050115',
   },
   {
     date: '2026-12-10',
