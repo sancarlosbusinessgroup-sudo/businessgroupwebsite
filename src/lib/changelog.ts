@@ -39,12 +39,14 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'data',
+    ref: '9be4ccb',
     title: 'Management: David, Mark and Michelle vote on new members; Viv, Bob and Laura are the subs',
     details: 'Set with the new “Votes on new members” choice on Admin → Management.',
   },
   {
     date: '2026-12-10',
     kind: 'changed',
+    ref: 'eb3044e',
     title: 'Voting on new members: only the three Membership Committee voters vote, all three must approve, and a sub can vote for one who is away',
     details:
       'Who votes and who subs is set on Admin → Management (“Votes on new members”, at most three voters). One Disapprove means the guest is not approved. A sub opens the vote and chooses which voter they stand in for. The voting invitation goes to the three voters and names the subs.',
@@ -52,6 +54,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'changed',
+    ref: 'eb3044e',
     title: 'Background Check: every item is optional (at least one must be ticked), and one committee member is in charge each month',
     details:
       'The voters take turns, a month each, in alphabetical order: David in December, Mark in January, Michelle in February. The name shows in the column and the pop-up.',
@@ -59,6 +62,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'new',
+    ref: 'eb3044e',
     title: 'Scan to save a contact: a QR code on the new-member welcome slide and on every member’s profile',
     details:
       'Pointing a phone camera at it adds the member’s name, business, email, phone and website to the phone’s contacts. On profiles it shows only to logged-in members.',
@@ -66,6 +70,7 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'new',
+    ref: 'eb3044e',
     title: 'Meetings: RSVP “Sending a team member” or “Sending an outside substitute”',
     details:
       'An outside substitute gets a link to Invite A Guest for the Zoom link. Admin → Meetings shows who is sending someone, and Admin → Attendance counts it over six months.',
@@ -73,12 +78,14 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     date: '2026-12-10',
     kind: 'changed',
+    ref: 'eb3044e',
     title: 'Attendance: an “Away (camera and mic off)” choice, and changes made by hand stay when Zoom is fetched again',
     details: 'Zoom does not report cameras or microphones, so Away is set by hand on Admin → Attendance.',
   },
   {
     date: '2026-12-10',
     kind: 'changed',
+    ref: 'eb3044e',
     title: 'Interview Guidelines: Management only',
   },
   {
