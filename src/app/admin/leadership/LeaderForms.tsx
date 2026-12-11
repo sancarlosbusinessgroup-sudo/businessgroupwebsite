@@ -8,7 +8,16 @@ import { idle, leadershipSchema } from '@/lib/validation';
 import { addLeader, updateLeader } from '../../actions/admin';
 
 type Member = { id: string; label: string };
-type Leader = { id: string; name: string; role: string; bio: string | null; profile_id: string | null; sort_order: number; guest_updates: boolean };
+type Leader = {
+  id: string;
+  name: string;
+  role: string;
+  bio: string | null;
+  profile_id: string | null;
+  sort_order: number;
+  guest_updates: boolean;
+  guest_vote?: 'voter' | 'sub' | null;
+};
 
 function Fields({
   prefix,
@@ -54,6 +63,19 @@ function Fields({
       <div className="md:col-span-2">
         <TextArea id={`${prefix}-bio`} name="bio" label="Short bio" defaultValue={v.bio ?? d?.bio ?? ''} error={errors.bio} maxLength={1000} />
       </div>
+      {/* Owner, 2026-12-11: the three who vote on new members, and the subs who can vote for one who is away. */}
+      <SelectField
+        id={`${prefix}-vote`}
+        name="guestVote"
+        label="Votes on new members"
+        defaultValue={v.guestVote ?? d?.guest_vote ?? ''}
+        error={errors.guestVote}
+        help="Three people vote (all must approve). A sub can vote in place of one who is away. Needs a linked member profile."
+      >
+        <option value="">No</option>
+        <option value="voter">Votes (Membership Committee)</option>
+        <option value="sub">Sub for the vote</option>
+      </SelectField>
       {/* Owner, 2026-12-08: people outside the Membership Committee who still get its guest update emails. */}
       <label htmlFor={`${prefix}-gu`} className="flex min-h-9 items-start gap-2.5 py-1.5 md:col-span-2">
         <input

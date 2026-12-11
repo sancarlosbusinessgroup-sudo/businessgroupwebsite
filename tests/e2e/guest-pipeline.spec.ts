@@ -35,9 +35,9 @@ async function rest(path: string, method = 'GET', body?: unknown) {
   return res.status === 204 ? [] : ((await res.json()) as Record<string, unknown>[]);
 }
 
-/** Everyone who votes in Voting: the Management list's admins (owner, 2026-12-08). */
+/** Everyone who votes in Voting (owner, 2026-12-11: the Management list's admins set to vote, "Votes on new members"). */
 async function voterIds(): Promise<string[]> {
-  const rows = await rest('leadership?select=profile_id,sort_order,profile:profiles(role,status)&profile_id=not.is.null&order=sort_order');
+  const rows = await rest('leadership?select=profile_id,sort_order,profile:profiles(role,status)&profile_id=not.is.null&guest_vote=eq.voter&order=sort_order');
   const ids: string[] = [];
   for (const r of rows) {
     const p = r.profile as { role: string; status: string } | null;
@@ -46,24 +46,40 @@ async function voterIds(): Promise<string[]> {
   return ids;
 }
 
-/** Puts the test admin on the Management list (so they interview and vote) for the length of a test. */
+/** The seeded admin on the Management list (Avery), who votes alongside the test admin. */
+const AVERY = '00000000-0000-4000-8000-000000000001';
+
+/**
+ * Puts the test admin on the Management list (so they interview and vote) for the length of a test. Owner,
+ * 2026-12-11: only the people set to vote do, so the test admin and Avery are both set to vote.
+ */
 async function adminOnManagement() {
   const adminId = (await rest(`member_contacts?email=eq.${users.admin}&select=profile_id`))[0]!.profile_id as string;
-  const [added] = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test interviewer', sort_order: 99, profile_id: adminId });
-  return { adminId, remove: () => rest(`leadership?id=eq.${added!.id}`, 'DELETE') };
+  const [added] = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test interviewer', sort_order: 99, profile_id: adminId, guest_vote: 'voter' });
+  await rest(`leadership?profile_id=eq.${AVERY}`, 'PATCH', { guest_vote: 'voter' });
+  return {
+    adminId,
+    remove: async () => {
+      await rest(`leadership?id=eq.${added!.id}`, 'DELETE');
+      await rest(`leadership?profile_id=eq.${AVERY}`, 'PATCH', { guest_vote: null });
+    },
+  };
 }
 
-/** Other voters' votes, written straight to the database, so the test admin's own vote is the one that decides. */
+/**
+ * The other voters' votes, written straight to the database, so the test admin's own vote is the one that decides
+ * (owner, 2026-12-11: all voters must approve).
+ */
 async function othersVote(guestId: string, adminId: string, vote: 'approve' | 'disapprove') {
   const ids = (await voterIds()).filter((x) => x !== adminId);
-  const needed = Math.floor((ids.length + 1) / 2) + 1;
-  for (const voter of ids.slice(0, needed - 1)) await rest('guest_final_votes', 'POST', { guest_id: guestId, voter_id: voter, vote });
+  for (const voter of ids) await rest('guest_final_votes', 'POST', { guest_id: guestId, voter_id: voter, seat_id: voter, vote });
 }
 
 // Owner, 2026-11-25: the guest list has the board's steps as columns, contact details under the name, a progress bar,
 // and every email waits for a confirm in a pop-up. Owner, 2026-12-08: seven steps, with the Background Check before the
-// Interviews; the interviews and the Final Vote are worked in pop-ups; Management votes and the majority decides.
-test('guest row: seven steps, each email confirmed in a pop-up, Background Check, two approved interviews, Management vote, undo', async ({ page }) => {
+// Interviews; the interviews and the Final Vote are worked in pop-ups. Owner, 2026-12-11: the voters set on the
+// Management list vote, and all must approve (was: all of Management, majority).
+test('guest row: seven steps, each email confirmed in a pop-up, Background Check, two approved interviews, the committee vote, undo', async ({ page }) => {
   test.setTimeout(180_000);
   const stamp = Date.now();
   const email = `pipeline.${stamp}@example.org`;
@@ -190,7 +206,8 @@ test('guest row: seven steps, each email confirmed in a pop-up, Background Check
     await bg.getByRole('button', { name: 'Mark as checked : Yelp reviews' }).click();
     await expect(bg.getByText(/^Checked by Ada Admin, .+ (AM|PM)$/)).toBeVisible();
     await expect(bg).toContainText('“No Yelp page”');
-    await expect(bg.getByRole('option', { name: 'Approve (tick every item first)' })).toBeDisabled();
+    // Owner, 2026-12-11: every item is optional; one ticked is enough to approve.
+    await expect(bg.getByRole('option', { name: 'Approve', exact: true })).toBeEnabled();
     for (const label of [
       'Website',
       'LinkedIn',
@@ -218,32 +235,36 @@ test('guest row: seven steps, each email confirmed in a pop-up, Background Check
     await expect(row.getByText(/^By Ada Admin, /)).toBeVisible();
     await expect(progress).toHaveAttribute('aria-valuetext', 'Step 6 of 7: Voting');
 
-    // Owner, 2026-12-09: the voting invitation to all of Management, confirmed in a pop-up; nothing to the guest.
-    await expect(row.getByText('Voting invitation not sent to Management yet.')).toBeVisible();
-    await row.getByRole('button', { name: 'Send Voting Invitation to All Management (Paula Pipeline)' }).click();
-    const voteInvite = page.getByRole('dialog', { name: 'Send Voting Invitation to All Management?' });
+    // Owner, 2026-12-09: the voting invitation, confirmed in a pop-up; nothing to the guest. Owner, 2026-12-11: to the
+    // Membership Committee's voters only.
+    await expect(row.getByText('Voting invitation not sent to the Membership Committee yet.')).toBeVisible();
+    await row.getByRole('button', { name: 'Send Voting Invitation to the Membership Committee (Paula Pipeline)' }).click();
+    const voteInvite = page.getByRole('dialog', { name: 'Send Voting Invitation to the Membership Committee?' });
     await expectAccessible(page);
-    await voteInvite.getByRole('button', { name: 'Send to all Management' }).click();
-    await expect(page.getByRole('status').filter({ hasText: /^Paula Pipeline: Voting invitation sent to all \d+ of Management\./ })).toBeVisible();
+    await voteInvite.getByRole('button', { name: 'Send to the Membership Committee' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: /^Paula Pipeline: Voting invitation sent to all \d+ voters of the Membership Committee\./ }),
+    ).toBeVisible();
     const [invited] = await emailsTo(users.admin, /^Please vote: Paula Pipeline for membership$/);
-    expect(invited?.textContent).toContain('passed the interviews and is up for the Management vote');
+    expect(invited?.textContent).toContain('is up for the Membership Committee’s vote');
+    expect(invited?.textContent).toContain('must approve');
     expect(await emailsTo(email, /^Please vote/, 1000)).toHaveLength(0);
     await page.reload();
     await expect(row.getByText(/^Voting invitation sent /)).toBeVisible();
-    await expect(row.getByText('Voting invitation not sent to Management yet.')).toHaveCount(0);
+    await expect(row.getByText('Voting invitation not sent to the Membership Committee yet.')).toHaveCount(0);
 
-    // Voting: every voter is listed; the test admin's vote is the one that makes the majority.
+    // Voting: every voter is listed; the test admin's vote is the last approval needed.
     await othersVote(g!.id as string, mgmt.adminId, 'approve');
     await page.reload();
     await row.getByRole('button', { name: 'Vote for Paula Pipeline' }).click();
     const vote = page.getByRole('dialog', { name: 'Voting: Paula Pipeline' });
-    await expect(vote.getByRole('list', { name: 'Who can vote' }).getByRole('listitem')).toHaveCount(others.length + 1);
+    await expect(vote.getByRole('list', { name: 'Who votes' }).getByRole('listitem')).toHaveCount(others.length + 1);
     await expect(vote.getByText('Ada Admin (you)')).toBeVisible();
     await expectAccessible(page);
     await vote.getByLabel('Your vote').selectOption('approve');
     await vote.getByRole('button', { name: 'Confirm my vote for Paula Pipeline' }).click();
     // Owner, 2026-12-09: the vote does not make them a member; the Membership Approval does.
-    await expect(page.getByRole('status').filter({ hasText: 'Your vote decided it: approved. Next: press Approve membership' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Your vote decided it: approved. All the voters approved. Next: press Approve membership' })).toBeVisible();
     expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('pending');
     await vote.getByRole('button', { name: 'Close' }).click();
     await page.reload();
@@ -416,8 +437,8 @@ test('no skipping: Forward opens the Background Check, Interviews and Voting pop
     await forward.click();
     const bg = page.getByRole('dialog', { name: `Background Check: ${name}` });
     await expect(bg).toBeVisible();
-    // Approving before every item is ticked is refused.
-    await expect(bg.getByRole('option', { name: 'Approve (tick every item first)' })).toBeDisabled();
+    // Approving before any item is ticked is refused (owner, 2026-12-11: at least one).
+    await expect(bg.getByRole('option', { name: 'Approve (tick at least one item first)' })).toBeDisabled();
     await bg.getByLabel('Approve or Disapprove').selectOption('disapprove');
     await bg.getByRole('button', { name: 'Confirm the Background Check decision' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Background Check not approved. No email was sent: please call them.' })).toBeVisible();
@@ -438,13 +459,13 @@ test('no skipping: Forward opens the Background Check, Interviews and Voting pop
       .click();
     expect((await rest(`guest_requests?id=eq.${g?.id}&select=one_on_ones_done_at`))[0]?.one_on_ones_done_at).toBeNull();
 
-    // Voting: an admin who is not on the Management list sees the votes but cannot vote.
+    // Voting: an admin who is not set to vote (owner, 2026-12-11) sees the votes but cannot vote.
     await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { one_on_ones_done_at: new Date().toISOString() });
     await page.reload();
     await expect(forward).toHaveText(/^Forward: Voting →/);
     await forward.click();
     const vote = page.getByRole('dialog', { name: `Voting: ${name}` });
-    await expect(vote.getByText('Only the people on the Management list vote.')).toBeVisible();
+    await expect(vote.getByText('Only the Membership Committee’s voters, or their subs, vote.')).toBeVisible();
     await expect(vote.getByLabel('Your vote')).toHaveCount(0);
     await vote.getByRole('button', { name: 'Close' }).click();
 
@@ -494,7 +515,8 @@ test('Undo from the Background Check and Interviews: back to the Application For
   }
 });
 
-test('Voting disapproved by majority: no email, a reminder to call with their phone number; undo clears the votes', async ({ page }) => {
+// Owner, 2026-12-11: all voters must approve, so one Disapprove decides it.
+test('Voting: one Disapprove decides it: no email, a reminder to call with their phone number; undo clears the votes', async ({ page }) => {
   const stamp = Date.now();
   const email = `notapproved.${stamp}@example.org`;
   const [g] = await rest('guest_requests', 'POST', { first_name: 'Nora', last_name: `Nope${stamp}`, email, phone: '650-555-0142' });
@@ -518,7 +540,7 @@ test('Voting disapproved by majority: no email, a reminder to call with their ph
   const userId = ((await res.json()) as { id: string }).id;
   const mgmt = await adminOnManagement();
   try {
-    await othersVote(g!.id as string, mgmt.adminId, 'disapprove');
+    await othersVote(g!.id as string, mgmt.adminId, 'approve');
     await login(page, users.admin, undefined, '/admin/guests#guests');
     const row = page
       .getByRole('table', { name: 'Guest invite requests, one column per step' })
@@ -537,7 +559,7 @@ test('Voting disapproved by majority: no email, a reminder to call with their ph
     expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('declined');
     expect(await emailsTo(email, /./, 1500)).toHaveLength(0);
     await row.getByRole('button', { name: /^↩ Undo the “disapprove”/ }).click();
-    await expect(page.getByRole('status').filter({ hasText: /Management votes again/ })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /Membership Committee votes again/ })).toBeVisible();
     expect((await rest(`profiles?id=eq.${userId}&select=status`))[0]?.status).toBe('pending');
     expect(await rest(`guest_final_votes?guest_id=eq.${g?.id}`)).toHaveLength(0);
   } finally {

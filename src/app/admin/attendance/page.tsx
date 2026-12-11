@@ -55,7 +55,8 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
   let body = <EmptyState title="No meetings yet">Attendance appears here after the first meeting.</EmptyState>;
   if (meeting) {
     const live = isLiveWindow(meeting, now) && !meeting.cancelled_reason;
-    const [impRes, partRes, attRes, linkRes, liveData, groupRes] = await Promise.all([
+    const sixMonthsAgo = new Date(now.getTime() - 183 * 86400000).toISOString();
+    const [impRes, partRes, attRes, linkRes, liveData, groupRes, rsvpRes, sentRes] = await Promise.all([
       supabase.from('attendance_imports').select('*').eq('meeting_id', meeting.id).maybeSingle(),
       supabase
         .from('zoom_participants')
@@ -64,13 +65,26 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
         .order('name'),
       supabase
         .from('attendance')
-        .select('profile_id, status, substitute, zoom, joined_at, left_at, minutes, left_early, late_override')
+        .select('profile_id, status, substitute, zoom, joined_at, left_at, minutes, left_early, late_override, away')
         .eq('meeting_id', meeting.id),
       supabase.from('meeting_links').select('join_url').eq('meeting_id', meeting.id).maybeSingle(),
       loadLiveAttendance(supabase, meeting.id),
       // When the group meeting really ended (owner, 2026-12-08): pressed on the slides or typed below.
       supabase.from('meeting_group_ends').select('ended_at, ended_by').eq('meeting_id', meeting.id).maybeSingle(),
+      // Owner, 2026-12-11: who said in their RSVP they are sending a team member or an outside substitute…
+      supabase.from('rsvps').select('profile_id, sending').eq('meeting_id', meeting.id).not('sending', 'is', null),
+      // …and how often each member did that in the last six months.
+      supabase
+        .from('rsvps')
+        .select('profile_id, meetings!inner(starts_at, cancelled_reason)')
+        .not('sending', 'is', null)
+        .gte('meetings.starts_at', sixMonthsAgo)
+        .lte('meetings.starts_at', now.toISOString())
+        .is('meetings.cancelled_reason', null),
     ]);
+    const rsvpSending = new Map((rsvpRes.data ?? []).map((r) => [r.profile_id, r.sending as 'team_member' | 'substitute']));
+    const sentCount = new Map<string, number>();
+    for (const r of sentRes.data ?? []) sentCount.set(r.profile_id, (sentCount.get(r.profile_id) ?? 0) + 1);
     const groupEnd = groupRes.data;
     const groupEndBy = groupEnd?.ended_by ? members.find((x) => x.id === groupEnd.ended_by) : undefined;
     const imp = impRes.data;
@@ -98,6 +112,9 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
         override: a?.left_early ?? null,
         missed: sum?.missed ?? 0,
         atLimit: !!sum?.atLimit,
+        away: !!a?.away,
+        rsvpSending: rsvpSending.get(p.id) ?? null,
+        sentSomeone: sentCount.get(p.id) ?? 0,
       };
     });
     const present = rows.filter((r) => r.choice === 'present' || r.choice === 'substitute').length;
@@ -208,7 +225,10 @@ export default async function AdminAttendancePage({ searchParams }: { searchPara
               ? ` (${formatMeetingTime(new Date(groupEnd.ended_at))}, set below)`
               : `: 9:45 AM, or when the meeting really ended if it finished earlier${imp?.ended_at ? ` (Zoom ended at ${formatMeetingTime(new Date(imp.ended_at))})` : ''}`}
             . Zoom isn’t always right, so set <strong>Late</strong> and <strong>Left early</strong> by hand when needed: “Excused – left early” is for an
-            emergency the member told us about, and doesn’t stop their 60-second infomercial at the next meeting.
+            emergency the member told us about, and doesn’t stop their 60-second infomercial at the next meeting. Anything you set here stays when Zoom is
+            fetched again. <strong>Away</strong> is for a member who stayed on Zoom with their camera and microphone off for a long time: Zoom doesn’t report
+            that, so it is set by hand. <strong>Sent someone</strong> counts the meetings in the last six months where their RSVP said they were sending a team
+            member or an outside substitute.
           </p>
           <GroupEndForm
             key={meeting.id}

@@ -5,7 +5,18 @@ import 'server-only';
 import { applicationPdfBlocks, applicationPdfName, submittedAtLabel, type SubmittedApplication } from '../application-pdf';
 import { referralStatusLabels, site } from '../content';
 import { buildPdf } from '../pdf';
-import { GUEST_STEPS, VETTING_LABEL, applicationDue, finalVoteTally, guestProgress, guestStepLabels, inVetting, isGuestStage } from '../guest-pipeline';
+import {
+  GUEST_STEPS,
+  VETTING_LABEL,
+  applicationDue,
+  finalVoteTally,
+  guestProgress,
+  guestStepLabels,
+  inVetting,
+  isGuestStage,
+  voteSeats,
+  votingPanel,
+} from '../guest-pipeline';
 import { roleParts } from '../leadership';
 import { formatMeetingDate, formatMeetingTime, formatMoney, formatShortDate } from '../dates';
 import { createAdminClient } from '../supabase/admin';
@@ -308,20 +319,19 @@ function stepNow(
   return guestStepLabels[GUEST_STEPS[guestProgress(stage, !!g.one_on_ones_done_at, votePassed).step]!];
 }
 
-/** Whether Management's vote approved a guest (owner, 2026-12-09): the majority of the Management list with an admin login. */
+/** Whether the vote approved a guest (owner, 2026-12-11: all of the Membership Committee's voters, or their subs). */
 async function guestVotePassed(db: NonNullable<ReturnType<typeof createAdminClient>>, guestId: string): Promise<boolean> {
   const [{ data: leaders }, { data: votes }] = await Promise.all([
-    db.from('leadership').select('profile:profiles(id, role, status)').not('profile_id', 'is', null),
-    db.from('guest_final_votes').select('voter_id, vote').eq('guest_id', guestId),
+    db
+      .from('leadership')
+      .select('guest_vote, sort_order, profile:profiles(id, first_name, last_name, role, status)')
+      .not('profile_id', 'is', null)
+      .not('guest_vote', 'is', null)
+      .order('sort_order'),
+    db.from('guest_final_votes').select('seat_id, voter_id, vote').eq('guest_id', guestId),
   ]);
-  const ids = new Set<string>();
-  for (const l of leaders ?? []) {
-    const p = (Array.isArray(l.profile) ? l.profile[0] : l.profile) as { id: string; role: string; status: string } | null;
-    if (p && p.role === 'admin' && p.status === 'approved') ids.add(p.id);
-  }
-  return (
-    finalVoteTally([...ids].map((id) => ({ voterId: id, name: '', vote: votes?.find((v) => v.voter_id === id)?.vote ?? null, at: null }))).result === 'approve'
-  );
+  const { voters, subs } = votingPanel(leaders ?? []);
+  return finalVoteTally(voteSeats(voters, subs, votes ?? [])).result === 'approve';
 }
 
 /**

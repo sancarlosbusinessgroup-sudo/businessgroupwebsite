@@ -8,6 +8,7 @@ import { PUBLIC_PROFILE_COLUMNS, getMemberBySlug, getMemberPhotos, getPublicPhon
 import { GalleryGrid } from '@/app/gallery/GalleryGrid';
 import { formatShortDate } from '@/lib/dates';
 import { mediaUrl } from '@/lib/env';
+import { contactQr } from '@/lib/contact-qr';
 import { createClient } from '@/lib/supabase/server';
 import { publicClient } from '@/lib/supabase/public';
 import { linkPagePath, reviewPagePath } from '@/lib/tools/member-pages';
@@ -69,6 +70,18 @@ export default async function MemberProfilePage({ params }: Props) {
   const linkPage = myPages.find((x) => x.kind === 'links');
   const reviewPage = myPages.find((x) => x.kind === 'review');
   const isSelf = viewer?.userId === profile.id;
+  // Owner, 2026-12-11: a QR code members scan to save this member's contact (members only: it has their email and phone).
+  const qr = member
+    ? await contactQr({
+        firstName: profile.first_name,
+        lastName: profile.last_name,
+        business: profile.business_name,
+        category: profile.categories?.name ?? null,
+        email,
+        phone,
+        website: profile.website,
+      })
+    : null;
   const champion = { current: current?.profileId === profile.id ? current.label : null, past: wins.map((w) => w.label) };
 
   return (
@@ -84,6 +97,21 @@ export default async function MemberProfilePage({ params }: Props) {
         ) : null}
       </div>
       <ProfileView profile={profile} contact={{ email, phone, membersOnly: !member }} viewerIsMember={member} isSelf={isSelf} champion={champion} />
+      {qr ? (
+        <section className="card flex flex-wrap items-center gap-5 p-6" aria-labelledby="save-contact-h">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made on the server */}
+          <img src={qr} alt={`QR code: save ${profile.first_name} ${profile.last_name}’s contact`} width={148} height={148} className="rounded-lg" />
+          <div className="flex max-w-[46ch] flex-col gap-1.5">
+            <h2 id="save-contact-h" className="font-display m-0 text-xl font-extrabold">
+              Save {isSelf ? 'your' : `${profile.first_name}’s`} contact
+            </h2>
+            <p className="text-ink-muted m-0">
+              Point your phone’s camera at the code and tap the contact card that pops up: name, business, email, phone and website go straight into your
+              contacts.
+            </p>
+          </div>
+        </section>
+      ) : null}
       {linkPage || reviewPage ? (
         <div className="flex flex-wrap gap-3" aria-label={`${profile.first_name}’s pages`} role="group">
           {linkPage ? (

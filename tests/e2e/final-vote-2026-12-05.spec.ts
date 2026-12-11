@@ -124,7 +124,10 @@ test('Forward through every step: decision pop-ups, the email options, committee
 
     // 5. Two interviews done and approved (written here), then Forward → the Voting pop-up ("Final Vote" until 2026-12-09). The test admin joins the
     //    Management list; the other voters' votes are written first, so the admin's vote decides.
-    const [added] = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test voter', sort_order: 99, profile_id: adminId });
+    // Owner, 2026-12-11: only the people set to vote do (the test admin and Avery here), and all must approve.
+    const [added] = await rest('leadership', 'POST', { name: 'Ada Admin', role: 'Test voter', sort_order: 99, profile_id: adminId, guest_vote: 'voter' });
+    const avery = '00000000-0000-4000-8000-000000000001';
+    await rest(`leadership?profile_id=eq.${avery}`, 'PATCH', { guest_vote: 'voter' });
     try {
       const leaders = await rest('leadership?select=profile_id,profile:profiles(role,status)&profile_id=not.is.null');
       const voters = [...new Set(leaders.filter((l) => (l.profile as { role: string } | null)?.role === 'admin').map((l) => l.profile_id as string))];
@@ -132,9 +135,9 @@ test('Forward through every step: decision pop-ups, the email options, committee
       for (const [n, id] of voters.slice(0, 2).entries())
         await rest('guest_interviews', 'POST', { guest_id: g!.id, seat: n + 1, interviewer_id: id, done_at: now, decision: 'approve', decided_at: now });
       await rest(`guest_requests?id=eq.${g?.id}`, 'PATCH', { one_on_ones_done_at: now });
-      const others = voters.filter((v) => v !== adminId);
-      const needed = Math.floor(voters.length / 2) + 1;
-      for (const v of others.slice(0, needed - 1)) await rest('guest_final_votes', 'POST', { guest_id: g!.id, voter_id: v, vote: 'approve' });
+      const committee3 = (await rest('leadership?select=profile_id&guest_vote=eq.voter')).map((l) => l.profile_id as string);
+      for (const v of committee3.filter((x) => x !== adminId))
+        await rest('guest_final_votes', 'POST', { guest_id: g!.id, voter_id: v, seat_id: v, vote: 'approve' });
       await page.reload();
       await expect(forward()).toHaveText(/^Forward: Voting →/);
       await forward().click();
@@ -143,7 +146,7 @@ test('Forward through every step: decision pop-ups, the email options, committee
       await voteDialog.getByRole('button', { name: `Confirm my vote for ${name}` }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Your vote decided it: approved.' })).toBeVisible();
       const [voted] = await emailsTo(committee, new RegExp(`^Guest update: ${name}, Membership Approval$`));
-      expect(voted?.textContent).toContain('Voting: APPROVED by the majority of Management.');
+      expect(voted?.textContent).toContain('Voting: APPROVED by all of the Membership Committee.');
       await voteDialog.getByRole('button', { name: 'Close' }).click();
       // Owner, 2026-12-09: then the Membership Approval, where someone presses Approve membership.
       await page.reload();
@@ -154,6 +157,7 @@ test('Forward through every step: decision pop-ups, the email options, committee
       await page.getByRole('dialog', { name: 'Email all members to welcome Fern?' }).getByRole('button', { name: 'Not now' }).click();
     } finally {
       await rest(`leadership?id=eq.${added!.id}`, 'DELETE');
+      await rest(`leadership?profile_id=eq.${avery}`, 'PATCH', { guest_vote: null });
     }
     const [approved] = await emailsTo(email, /^Your membership is approved, Fern!/);
     // Their account was made at the vote, so they choose a password first.

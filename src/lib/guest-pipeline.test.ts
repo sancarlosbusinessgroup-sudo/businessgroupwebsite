@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   BACKGROUND_ITEMS,
   backgroundLinks,
+  backgroundLead,
   backgroundTally,
   emptyBackground,
   finalVoteTally,
+  voteSeats,
+  votingPanel,
   interviewsPassed,
   applicationDue,
   applicationRemindersDue,
@@ -459,11 +462,30 @@ describe('Background Check (owner, 2026-12-08)', () => {
     ]);
   });
 
-  it('approving needs every item ticked', () => {
+  // Owner, 2026-12-11: every item is optional; at least one must be ticked (was: every item, 2026-12-08).
+  it('approving needs at least one item ticked', () => {
     const b = emptyBackground();
-    expect(backgroundTally(b)).toEqual({ checked: 0, total: 8, complete: false });
+    expect(backgroundTally(b)).toEqual({ checked: 0, total: 8, enough: false });
+    const one = { ...b, items: b.items.map((i, n) => (n === 1 ? { ...i, checkedAt: 'Dec 11, 2026, 9:00 AM', checkedBy: 'Laura Biche' } : i)) };
+    expect(backgroundTally(one)).toEqual({ checked: 1, total: 8, enough: true });
     const all = { ...b, items: b.items.map((i) => ({ ...i, checkedAt: 'Dec 8, 2026, 9:00 AM', checkedBy: 'Laura Biche' })) };
-    expect(backgroundTally(all)).toEqual({ checked: 8, total: 8, complete: true });
+    expect(backgroundTally(all)).toEqual({ checked: 8, total: 8, enough: true });
+  });
+
+  it('the voters take turns being in charge of the Background Checks, a month each, alphabetically from Dec 2026', () => {
+    const voters = [
+      { id: 'm', name: 'Mark Rogers' },
+      { id: 'd', name: 'David Flaig' },
+      { id: 'v', name: 'Michelle Velez' },
+    ];
+    expect(['2026-12', '2027-01', '2027-02', '2027-03', '2027-12'].map((k) => backgroundLead(voters, k)?.name)).toEqual([
+      'David Flaig',
+      'Mark Rogers',
+      'Michelle Velez',
+      'David Flaig',
+      'David Flaig',
+    ]);
+    expect(backgroundLead([], '2027-01')).toBeNull();
   });
 
   it('links each item to where to look, with the guest’s name and business', () => {
@@ -516,51 +538,90 @@ describe('Background Check (owner, 2026-12-08)', () => {
   });
 });
 
-describe('Final Vote (owner, 2026-12-08)', () => {
-  const ten = Array.from({ length: 10 }, (_, i) => ({ voterId: `v${i}`, name: `Voter ${i}`, vote: null as 'approve' | 'disapprove' | null, at: null }));
+describe('Voting (owner, 2026-12-08; three voters, all must approve, since 2026-12-11)', () => {
+  const three = ['a', 'b', 'c'].map((id) => ({ voterId: id, name: `Voter ${id}`, vote: null as 'approve' | 'disapprove' | null, at: null }));
   const cast = (approve: number, disapprove: number) =>
-    ten.map((v, i) => ({ ...v, vote: i < approve ? ('approve' as const) : i < approve + disapprove ? ('disapprove' as const) : null }));
+    three.map((v, i) => ({ ...v, vote: i < approve ? ('approve' as const) : i < approve + disapprove ? ('disapprove' as const) : null }));
 
-  it('the majority of everyone who votes decides, as soon as it is reached', () => {
-    expect(finalVoteTally(cast(0, 0))).toMatchObject({ needed: 6, result: null, waiting: 10, tied: false });
-    expect(finalVoteTally(cast(5, 0))).toMatchObject({ result: null, waiting: 5 });
-    expect(finalVoteTally(cast(6, 0))).toMatchObject({ result: 'approve' });
-    expect(finalVoteTally(cast(3, 6))).toMatchObject({ result: 'disapprove' });
+  it('all three must approve; one Disapprove decides it', () => {
+    expect(finalVoteTally(cast(0, 0))).toMatchObject({ needed: 3, result: null, waiting: 3 });
+    expect(finalVoteTally(cast(2, 0))).toMatchObject({ result: null, waiting: 1 });
+    expect(finalVoteTally(cast(3, 0))).toMatchObject({ result: 'approve', waiting: 0 });
+    expect(finalVoteTally(cast(0, 1))).toMatchObject({ result: 'disapprove' });
+    expect(finalVoteTally(cast(2, 1))).toMatchObject({ result: 'disapprove' });
+    expect(finalVoteTally([])).toMatchObject({ result: null });
   });
 
-  it('a 5–5 tie decides nothing', () => {
-    expect(finalVoteTally(cast(5, 5))).toMatchObject({ result: null, waiting: 0, tied: true });
+  it('voters and subs come from the Management list (approved admins only), in its order', () => {
+    const p = (id: string, first: string, o: Partial<{ role: string; status: string }> = {}) => ({
+      id,
+      first_name: first,
+      last_name: 'X',
+      role: 'admin',
+      status: 'approved',
+      ...o,
+    });
+    expect(
+      votingPanel([
+        { guest_vote: 'sub', profile: p('v', 'Viv') },
+        { guest_vote: 'voter', profile: [p('m', 'Mark')] },
+        { guest_vote: null, profile: p('j', 'Jeanie') },
+        { guest_vote: 'voter', profile: p('d', 'David') },
+        { guest_vote: 'voter', profile: p('n', 'Nora', { role: 'member' }) },
+        { guest_vote: 'sub', profile: null },
+      ]),
+    ).toEqual({
+      voters: [
+        { id: 'm', name: 'Mark X' },
+        { id: 'd', name: 'David X' },
+      ],
+      subs: [{ id: 'v', name: 'Viv X' }],
+    });
   });
 
-  it('odd numbers: 2 of 3 decide', () => {
-    expect(finalVoteTally(cast(2, 0).slice(0, 3))).toMatchObject({ needed: 2, result: 'approve' });
-    expect(finalVoteTally([])).toMatchObject({ result: null, tied: false });
+  it('a sub’s vote fills the seat of the voter they stand in for', () => {
+    const voters = [
+      { id: 'm', name: 'Mark' },
+      { id: 'd', name: 'David' },
+    ];
+    const subs = [{ id: 'v', name: 'Viv' }];
+    const seats = voteSeats(voters, subs, [
+      { seat_id: 'm', voter_id: 'm', vote: 'approve' },
+      { seat_id: 'd', voter_id: 'v', vote: 'approve' },
+      { seat_id: 'x', voter_id: 'x', vote: 'disapprove' },
+    ]);
+    expect(seats).toEqual([
+      { voterId: 'm', name: 'Mark', vote: 'approve', at: null, byId: null, by: null },
+      { voterId: 'd', name: 'David', vote: 'approve', at: null, byId: 'v', by: 'Viv' },
+    ]);
+    expect(finalVoteTally(seats).result).toBe('approve');
   });
 
   it('reminds to send the voting invitation until it is sent or someone votes (owner, 2026-12-09)', () => {
     const at = { stage: 'interview' as const, status: 'applied' as const, interviewDone: true };
     expect(guestReminders(flowFor({ ...at, votes: cast(0, 0) }))).toEqual([
-      { step: 'vote', text: 'Voting invitation not sent to Management yet.', tone: 'amber' },
-      { step: 'vote', text: 'Waiting for 10 of 10 votes (6 decide).', tone: 'teal' },
+      { step: 'vote', text: 'Voting invitation not sent to the Membership Committee yet.', tone: 'amber' },
+      { step: 'vote', text: 'Waiting for 3 of 3 votes (all 3 must approve).', tone: 'teal' },
     ]);
     expect(guestReminders(flowFor({ ...at, votes: cast(0, 0), votingInvitedOn: 'Dec 9, 2026' }))).toEqual([
-      { step: 'vote', text: 'Waiting for 10 of 10 votes (6 decide).', tone: 'teal' },
+      { step: 'vote', text: 'Waiting for 3 of 3 votes (all 3 must approve).', tone: 'teal' },
     ]);
   });
 
   it('an approved vote waits for Approve membership in the Membership Approval (owner, 2026-12-09)', () => {
     const at = { stage: 'interview' as const, status: 'applied' as const, interviewDone: true };
-    const passed = flowFor({ ...at, votes: cast(6, 0) });
+    const passed = flowFor({ ...at, votes: cast(3, 0) });
     expect(votePassed(passed)).toBe(true);
     expect(guestReminders(passed)).toEqual([{ step: 'membership', text: 'The vote approved them: press Approve membership.', tone: 'amber' }]);
-    expect(votePassed(flowFor({ ...at, votes: cast(5, 0) }))).toBe(false);
-    expect(votePassed(flowFor({ ...at, votes: cast(6, 0), interviewDone: false }))).toBe(false);
-    expect(votePassed(flowFor({ ...at, votes: cast(6, 0), status: 'joined' }))).toBe(false);
+    expect(votePassed(flowFor({ ...at, votes: cast(2, 0) }))).toBe(false);
+    expect(votePassed(flowFor({ ...at, votes: cast(3, 0), interviewDone: false }))).toBe(false);
+    expect(votePassed(flowFor({ ...at, votes: cast(3, 0), status: 'joined' }))).toBe(false);
   });
 
-  it('reminds who is still to vote, and about a tie', () => {
-    const at = { stage: 'interview' as const, status: 'applied' as const, interviewDone: true };
-    expect(guestReminders(flowFor({ ...at, votes: cast(2, 1) }))).toEqual([{ step: 'vote', text: 'Waiting for 7 of 10 votes (6 decide).', tone: 'teal' }]);
-    expect(guestReminders(flowFor({ ...at, votes: cast(5, 5) }))[0]).toMatchObject({ step: 'vote', tone: 'amber' });
+  it('reminds how many are still to vote', () => {
+    const at = { stage: 'interview' as const, status: 'applied' as const, interviewDone: true, votingInvitedOn: 'Dec 9, 2026' };
+    expect(guestReminders(flowFor({ ...at, votes: cast(2, 0) }))).toEqual([
+      { step: 'vote', text: 'Waiting for 1 of 3 votes (all 3 must approve).', tone: 'teal' },
+    ]);
   });
 });

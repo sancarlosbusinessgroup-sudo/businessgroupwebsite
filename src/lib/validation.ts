@@ -440,7 +440,15 @@ export const leadershipSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'on'),
+  // Owner, 2026-12-11: the three Membership Committee members who vote on new members, and their subs.
+  guestVote: z
+    .enum(['', 'voter', 'sub'])
+    .optional()
+    .transform((v) => (v ? v : null)),
 });
+
+/** How many people vote on new members (owner, 2026-12-11: the three of the Membership Committee). */
+export const GUEST_VOTERS = 3;
 
 export const seatLimitSchema = z.object({
   id: z.coerce.number().int().positive(),

@@ -24,4 +24,23 @@ describe('RSVP answers', () => {
     const changed = await as(user(ids.member), (q) => q(`update rsvps set attending = false where profile_id = $1 returning 1`, [ids.admin]));
     expect(changed).toHaveLength(0);
   });
+
+  // Owner, 2026-12-11 (migration 20261211000001): can't attend and sending a team member or an outside substitute.
+  it('a member says they are sending someone; only with "can\'t attend"', async () => {
+    const m = await aMeeting();
+    await as(user(ids.member), async (q) => {
+      await q(`insert into rsvps (meeting_id, profile_id, attending, sending) values ($1, $2, false, 'team_member')`, [m, ids.member]);
+      await q(`update rsvps set sending = 'substitute' where meeting_id = $1 and profile_id = $2`, [m, ids.member]);
+      const [row] = await q(`select attending, sending from rsvps where meeting_id = $1 and profile_id = $2`, [m, ids.member]);
+      expect(row).toEqual({ attending: false, sending: 'substitute' });
+      await expect(q(`update rsvps set attending = true where meeting_id = $1 and profile_id = $2`, [m, ids.member])).rejects.toThrow(
+        /rsvps_sending_not_attending/,
+      );
+    });
+    await as(user(ids.member), async (q) => {
+      await expect(
+        q(`insert into rsvps (meeting_id, profile_id, attending, sending) values ($1, $2, false, 'cousin')`, [m, ids.member]),
+      ).rejects.toThrow(/check constraint/);
+    });
+  });
 });

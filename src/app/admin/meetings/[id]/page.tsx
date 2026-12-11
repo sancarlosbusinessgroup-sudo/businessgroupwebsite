@@ -10,6 +10,7 @@ import { slotDescriptions, slotTitles } from '@/lib/content';
 import { formatMeetingDate, formatMeetingTime, isoToPacificLocal } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { adminDeleteMeeting, adminRevokeSlot, adminSetRsvp } from '../../../actions/admin-edit';
+import { rsvpShort, rsvpValue } from '@/lib/rsvp';
 import { MeetingCancelForm } from '../../MeetingCancelForm';
 import { MeetingHideForm } from '../../MeetingHideForm';
 import { AssignSlotForm, MeetingForm, SlotTopicForm } from '../MeetingForms';
@@ -30,7 +31,7 @@ export default async function AdminMeetingPage({ params, searchParams }: { param
     supabase.from('meetings').select('*, meeting_speakers(slot, display_name, business, profile_id, topic, topic_description)').eq('id', id).maybeSingle(),
     supabase.from('meeting_links').select('join_url, passcode').eq('meeting_id', id).maybeSingle(),
     supabase.from('profiles').select('id, first_name, last_name, business_name').eq('status', 'approved').order('first_name').order('last_name'),
-    supabase.from('rsvps').select('profile_id, attending, profile:profiles(first_name, last_name)').eq('meeting_id', id).order('created_at'),
+    supabase.from('rsvps').select('profile_id, attending, sending, profile:profiles(first_name, last_name)').eq('meeting_id', id).order('created_at'),
     getPresentationMaterials(supabase, [id]),
   ]);
   const m = mRes.data;
@@ -39,6 +40,8 @@ export default async function AdminMeetingPage({ params, searchParams }: { param
   const d = new Date(m.starts_at);
   const rsvps = rsvpRes.data ?? [];
   const rsvpIds = new Set(rsvps.map((r) => r.profile_id));
+  // Owner, 2026-12-11: members who can't come and send a team member or an outside substitute.
+  const sending = rsvps.filter((r) => !!r.sending).length;
 
   return (
     <div className="bg-canvas">
@@ -82,7 +85,8 @@ export default async function AdminMeetingPage({ params, searchParams }: { param
             />
             <section className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="rsvp-h">
               <h2 id="rsvp-h" className="h3">
-                RSVPs ({rsvps.filter((r) => r.attending).length} coming)
+                RSVPs ({rsvps.filter((r) => r.attending).length} coming
+                {sending ? `, ${sending} sending someone` : ''})
               </h2>
               {rsvps.length === 0 ? (
                 <EmptyState title="No RSVPs yet" />
@@ -94,7 +98,7 @@ export default async function AdminMeetingPage({ params, searchParams }: { param
                         <span className="font-bold">
                           {r.profile?.first_name} {r.profile?.last_name}
                         </span>{' '}
-                        <Pill tone={r.attending ? 'green' : 'gray'}>{r.attending ? 'Coming' : 'Not coming'}</Pill>
+                        <Pill tone={r.attending ? 'green' : r.sending ? 'teal' : 'gray'}>{rsvpShort[rsvpValue(r)]}</Pill>
                       </span>
                       <span className="flex gap-2">
                         <form action={adminSetRsvp}>

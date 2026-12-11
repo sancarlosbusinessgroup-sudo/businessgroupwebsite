@@ -91,6 +91,8 @@ export type Database = {
           substitute: boolean;
           left_early: 'yes' | 'no' | 'excused' | null;
           late_override: 'yes' | 'no' | null;
+          away: boolean;
+          status_by_hand: boolean;
         };
         Insert: {
           checked_in_at?: string | null;
@@ -105,6 +107,8 @@ export type Database = {
           substitute?: boolean;
           left_early?: 'yes' | 'no' | 'excused' | null;
           late_override?: 'yes' | 'no' | null;
+          away?: boolean;
+          status_by_hand?: boolean;
         };
         Update: {
           checked_in_at?: string | null;
@@ -119,6 +123,8 @@ export type Database = {
           substitute?: boolean;
           left_early?: 'yes' | 'no' | 'excused' | null;
           late_override?: 'yes' | 'no' | null;
+          away?: boolean;
+          status_by_hand?: boolean;
         };
         Relationships: [
           {
@@ -986,9 +992,9 @@ export type Database = {
         Relationships: [];
       };
       guest_final_votes: {
-        Row: { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at: string };
-        Insert: { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at?: string };
-        Update: { guest_id?: string; voter_id?: string; vote?: 'approve' | 'disapprove'; voted_at?: string };
+        Row: { guest_id: string; voter_id: string; seat_id: string; vote: 'approve' | 'disapprove'; voted_at: string };
+        Insert: { guest_id: string; voter_id: string; seat_id: string; vote: 'approve' | 'disapprove'; voted_at?: string };
+        Update: { guest_id?: string; voter_id?: string; seat_id?: string; vote?: 'approve' | 'disapprove'; voted_at?: string };
         Relationships: [];
       };
       guest_interviews: {
@@ -1060,6 +1066,7 @@ export type Database = {
           sort_order: number;
           updated_at: string;
           guest_updates: boolean;
+          guest_vote: 'voter' | 'sub' | null;
         };
         Insert: {
           bio?: string | null;
@@ -1072,6 +1079,7 @@ export type Database = {
           sort_order?: number;
           updated_at?: string;
           guest_updates?: boolean;
+          guest_vote?: 'voter' | 'sub' | null;
         };
         Update: {
           bio?: string | null;
@@ -1084,6 +1092,7 @@ export type Database = {
           sort_order?: number;
           updated_at?: string;
           guest_updates?: boolean;
+          guest_vote?: 'voter' | 'sub' | null;
         };
         Relationships: [
           {
@@ -1839,9 +1848,9 @@ export type Database = {
         ];
       };
       rsvps: {
-        Row: { attending: boolean; created_at: string; meeting_id: string; profile_id: string };
-        Insert: { attending?: boolean; created_at?: string; meeting_id: string; profile_id: string };
-        Update: { attending?: boolean; created_at?: string; meeting_id?: string; profile_id?: string };
+        Row: { attending: boolean; sending: 'team_member' | 'substitute' | null; created_at: string; meeting_id: string; profile_id: string };
+        Insert: { attending?: boolean; sending?: 'team_member' | 'substitute' | null; created_at?: string; meeting_id: string; profile_id: string };
+        Update: { attending?: boolean; sending?: 'team_member' | 'substitute' | null; created_at?: string; meeting_id?: string; profile_id?: string };
         Relationships: [
           { foreignKeyName: 'rsvps_meeting_id_fkey'; columns: ['meeting_id']; isOneToOne: false; referencedRelation: 'meetings'; referencedColumns: ['id'] },
           { foreignKeyName: 'rsvps_profile_id_fkey'; columns: ['profile_id']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] },
@@ -2198,6 +2207,7 @@ export type Database = {
       respond_gallery_tag: { Args: { p_photo: string; p_approve: boolean }; Returns: string };
       is_admin: { Args: never; Returns: boolean };
       is_final_voter: { Args: never; Returns: boolean };
+      can_take_vote_seat: { Args: { p_seat: string }; Returns: boolean };
       is_owner: { Args: never; Returns: boolean };
       is_approved_member: { Args: never; Returns: boolean };
       join_meeting: { Args: { p_meeting: string }; Returns: string };

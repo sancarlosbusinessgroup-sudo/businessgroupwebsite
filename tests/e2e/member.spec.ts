@@ -32,10 +32,11 @@ test.describe('member area', () => {
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard' })).toBeVisible();
   });
 
-  test("RSVP dropdown: can attend, can't attend, and back to no answer, saved each time", async ({ page }) => {
+  test("RSVP dropdown: can attend, can't attend, sending someone, and back to no answer, saved each time", async ({ page }) => {
     await page.goto('/meetings');
     const first = page.getByRole('combobox', { name: /^RSVP for / }).first();
-    await expect(first.locator('option')).toHaveText(['RSVP', 'Can attend', 'Can’t attend']);
+    // Owner, 2026-12-11 (David Flaig's suggestion): also "sending a team member" or "an outside substitute".
+    await expect(first.locator('option')).toHaveText(['RSVP', 'Can attend', 'Can’t attend', 'Sending a team member', 'Sending an outside substitute']);
     await first.selectOption('yes');
     await expect.poll(async () => (await db('rsvps?select=attending')).map((r) => r.attending)).toEqual([true]);
     await page.reload();
@@ -45,6 +46,18 @@ test.describe('member area', () => {
       .first()
       .selectOption('no');
     await expect.poll(async () => (await db('rsvps?select=attending')).map((r) => r.attending)).toEqual([false]);
+    await page
+      .getByRole('combobox', { name: /^RSVP for / })
+      .first()
+      .selectOption('substitute');
+    await expect.poll(async () => (await db('rsvps?select=attending,sending')).map((r) => [r.attending, r.sending])).toEqual([[false, 'substitute']]);
+    // An outside substitute still needs the Zoom link: the Invite A Guest form is linked.
+    await expect(page.getByRole('link', { name: /Send your substitute the Zoom link/ }).first()).toHaveAttribute('href', '/invite-guest');
+    await page
+      .getByRole('combobox', { name: /^RSVP for / })
+      .first()
+      .selectOption('team_member');
+    await expect.poll(async () => (await db('rsvps?select=attending,sending')).map((r) => [r.attending, r.sending])).toEqual([[false, 'team_member']]);
     await page
       .getByRole('combobox', { name: /^RSVP for / })
       .first()

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PageHero } from '@/components/ui';
-import { isAdmin, requireMember } from '@/lib/auth';
+import { isAdmin, requireAdmin } from '@/lib/auth';
 import { INTERVIEW_GUIDELINES_PATH } from '@/lib/content';
 import { interviewGuidelines as g } from '@/lib/interview-guidelines';
 
@@ -12,11 +12,12 @@ export const metadata: Metadata = {
 };
 
 /**
- * Interview Guidelines (owner, 2026-12-08): one page for logged-in members, linked from the Interviews pop-up (next
- * to each decision and the comments box) and from the emails about interviews.
+ * Interview Guidelines (owner, 2026-12-08): one page, linked from the Interviews pop-up (next to each decision and the
+ * comments box) and from the emails about interviews. Owner, 2026-12-11: Management (admins) only; members go to
+ * their dashboard.
  */
 export default async function InterviewGuidelinesPage() {
-  const viewer = await requireMember(INTERVIEW_GUIDELINES_PATH);
+  const viewer = await requireAdmin(INTERVIEW_GUIDELINES_PATH);
   return (
     <>
       <PageHero

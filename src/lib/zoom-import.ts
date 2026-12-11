@@ -69,7 +69,7 @@ export async function importZoomAttendance(db: Db, meetingId: string, by: string
     db.from('guest_requests').select('id, first_name, last_name, email, status').in('status', ['requested', 'visited']).gte('created_at', since),
     db.from('zoom_aliases').select('key, profile_id'),
     db.from('zoom_participants').select('key, resolution, matched_by, profile_id, guest_id, invited_by').eq('meeting_id', meetingId),
-    db.from('attendance').select('profile_id, status, checked_in_at, method').eq('meeting_id', meetingId),
+    db.from('attendance').select('profile_id, status, status_by_hand, checked_in_at, method').eq('meeting_id', meetingId),
   ]);
   if (membersRes.error || guestsRes.error || aliasRes.error || existingRes.error || attRes.error) {
     const error = 'Could not read members from the database.';
@@ -141,10 +141,11 @@ export async function importZoomAttendance(db: Db, meetingId: string, by: string
     }
   }
   const before = new Map((attRes.data ?? []).map((a) => [a.profile_id, a]));
+  // Owner, 2026-12-11: a choice an admin set by hand (Absent, Excused…) stays when Zoom is fetched again.
   const att = [...present].map(([profileId, t]) => ({
     meeting_id: meetingId,
     profile_id: profileId,
-    status: 'present' as const,
+    status: before.get(profileId)?.status_by_hand ? before.get(profileId)!.status : ('present' as const),
     zoom: true,
     joined_at: t.joinedAt,
     left_at: t.leftAt,

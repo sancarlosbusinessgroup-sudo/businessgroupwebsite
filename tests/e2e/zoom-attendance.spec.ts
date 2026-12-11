@@ -115,19 +115,29 @@ test.describe('Zoom attendance', () => {
     await row('Hannah Brooks')
       .getByRole('combobox', { name: /^Attendance for/ })
       .selectOption('excused');
+    // Owner, 2026-12-11: Priya was on Zoom but is marked Excused by hand; Elena stayed on Zoom with her camera and mic off.
+    await row('Priya Raman')
+      .getByRole('combobox', { name: /^Attendance for/ })
+      .selectOption('excused');
+    await row('Elena Vasquez').getByRole('combobox', { name: 'Away: Elena Vasquez' }).selectOption('yes');
     await table.getByRole('button', { name: 'Save attendance' }).click();
-    await expect(table.getByRole('status')).toHaveText('Saved 2 changes.');
+    await expect(table.getByRole('status')).toHaveText('Saved 4 changes.');
     await page.reload();
     await expect(row('Daniel Cho').getByRole('combobox', { name: /^Attendance for/ })).toHaveValue('substitute');
     await expect(row('Hannah Brooks').getByRole('combobox', { name: /^Attendance for/ })).toHaveValue('excused');
+    await expect(row('Elena Vasquez').getByRole('combobox', { name: 'Away: Elena Vasquez' })).toHaveValue('yes');
+    await expect(row('Elena Vasquez').getByRole('cell').first()).toContainText('Away');
     await expectAccessible(page);
 
-    // Fetching again changes nothing: Theo is matched from the remembered name, Daniel keeps his substitute.
+    // Fetching again keeps what was set by hand: Theo is matched from the remembered name, Daniel keeps his substitute,
+    // and Priya stays Excused although she is in the Zoom report (owner, 2026-12-11).
     await page.getByRole('button', { name: 'Fetch from Zoom again' }).click();
     await expect(page.getByRole('status').first()).toHaveText('5 people in the Zoom report, 4 members marked present, 1 invited guest found.');
     await page.reload();
     await expect(row('Daniel Cho').getByRole('combobox', { name: /^Attendance for/ })).toHaveValue('substitute');
     await expect(row('Theo Marchetti').getByRole('combobox', { name: /^Attendance for/ })).toHaveValue('present');
+    await expect(row('Priya Raman').getByRole('combobox', { name: /^Attendance for/ })).toHaveValue('excused');
+    await expect(row('Elena Vasquez').getByRole('combobox', { name: 'Away: Elena Vasquez' })).toHaveValue('yes');
   });
 
   test('a member sees their Zoom times, flags and missed-meeting count; no access to the admin page', async ({ page }) => {

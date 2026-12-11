@@ -150,10 +150,10 @@ export const guestStepHints: Record<GuestStep, string> = {
   zoom: 'Send the Zoom link if it hasn’t gone out, then press First Zoom Done once they have joined a meeting.',
   form: 'Send the application form when the Membership Committee agrees. They have 30 days to send it back and get a reminder every Monday until then.',
   background:
-    'Starts when the application form is back, at the same time as the Interviews. Press Background Check to look them up online (website, LinkedIn, Google and Yelp reviews, BBB, licenses). Tick each item you checked and add notes, then approve it.',
+    'Starts when the application form is back, at the same time as the Interviews. One committee member is in charge each month. Press Background Check to look them up online (website, LinkedIn, Google and Yelp reviews, BBB, licenses). Every item is optional: tick what you checked (at least one) and add notes, then approve it.',
   panel:
     'Starts when the application form is back, at the same time as the Background Check. Press Interviews to choose up to three interviewers from Management. Each interview is marked done, then approved or disapproved. Two interviews approved and an approved Background Check move them on to Voting.',
-  vote: 'Send the voting invitation to all of Management. Everyone on the Management list votes Approve or Disapprove; the majority decides. Approved moves them on to the Membership Approval; disapproved sends no email (call them).',
+  vote: 'Send the voting invitation to the Membership Committee. Its three voters vote Approve or Disapprove, and all three must approve; a sub can vote for one who is away. Approved moves them on to the Membership Approval; disapproved sends no email (call them).',
   membership:
     'After the vote approves them: press Approve membership to make them a member, then send the welcome email to them and the announcement to all members.',
 };
@@ -341,7 +341,7 @@ export const interviewsPassed = (rows: { done_at: string | null; decision: strin
 // --- Background Check (owner, 2026-12-08) ---------------------------------------------------------------------------
 // Once the application form is back (at the same time as the Interviews, owner 2026-12-10), admins look the guest up
 // online. Each item is ticked by whoever checked it (their name and the time show beside it), with an optional note,
-// plus one findings box for the whole check. Approve needs every item ticked; the guest moves on to Voting once the
+// plus one findings box for the whole check. Approve needs at least one item ticked (owner, 2026-12-11); the guest moves on to Voting once the
 // Background Check is approved and two interviews are approved.
 // Items follow "1. Business legitimacy" of the Interview Guidelines, plus the online reviews the owner named.
 
@@ -402,32 +402,109 @@ export const emptyBackground = (): BackgroundCheck => ({
   decidedAt: null,
 });
 
-/** How many items are ticked, and whether all are (needed to approve). */
-export function backgroundTally(b: BackgroundCheck): { checked: number; total: number; complete: boolean } {
+/**
+ * Owner, 2026-12-11: every item is optional (not every business has a Yelp page or a BBB listing). Approving needs at
+ * least this many items ticked.
+ */
+export const BACKGROUND_MIN_CHECKED = 1;
+
+/** How many items are ticked, and whether there are enough to approve (at least one, owner 2026-12-11). */
+export function backgroundTally(b: BackgroundCheck): { checked: number; total: number; enough: boolean } {
   const checked = b.items.filter((i) => i.checkedAt).length;
-  return { checked, total: BACKGROUND_ITEMS.length, complete: checked === BACKGROUND_ITEMS.length };
+  return { checked, total: BACKGROUND_ITEMS.length, enough: checked >= BACKGROUND_MIN_CHECKED };
+}
+
+/**
+ * Who is in charge of the Background Checks this month (owner, 2026-12-11): the Membership Committee members who vote
+ * take turns, one month each, in alphabetical order by first name, starting December 2026 (David, Mark, Michelle).
+ * `monthKey` is the Pacific month, "2027-01".
+ */
+export const BACKGROUND_ROTATION_FROM = '2026-12';
+export function backgroundLead<T extends { name: string }>(voters: T[], monthKey: string): T | null {
+  if (!voters.length) return null;
+  const sorted = [...voters].sort((a, b) => a.name.localeCompare(b.name));
+  const [y0, m0] = BACKGROUND_ROTATION_FROM.split('-').map(Number) as [number, number];
+  const [y, m] = monthKey.split('-').map(Number) as [number, number];
+  const n = (y - y0) * 12 + (m - m0);
+  return sorted[((n % sorted.length) + sorted.length) % sorted.length]!;
 }
 
 // --- Voting (owner, 2026-12-08; called "Final Vote" until 2026-12-09) -------------------------------------------------
-// Everyone on the Management list votes for themselves (Approve or Disapprove). The majority decides: more than half
-// of everyone who can vote. The decision is made the moment one side has that many votes.
+// Owner, 2026-12-11: only the three Membership Committee members vote (Admin → Management, "Votes on new members"),
+// and all three must approve. One "No" is enough to decide it: the guest is not approved. A sub ("Sub for the vote")
+// can vote in place of a committee member who is away; their vote fills that member's seat.
 
-export type FinalVote = { voterId: string; name: string; vote: 'approve' | 'disapprove' | null; at: string | null };
+/**
+ * One committee member's seat in the vote. `voterId`/`name`: the committee member. `byId`/`by`: who cast the vote when
+ * a sub stood in for them (null when they voted themselves or nobody has voted yet).
+ */
+export type FinalVote = {
+  voterId: string;
+  name: string;
+  vote: 'approve' | 'disapprove' | null;
+  at: string | null;
+  byId?: string | null;
+  by?: string | null;
+};
 
+export type VotePerson = { id: string; name: string };
+
+type LeaderProfile = { id: string; first_name: string; last_name: string; role: string; status: string };
+
+/**
+ * The voters and the subs from the Management list (owner, 2026-12-11), in the list's order. Only people linked to an
+ * approved admin account count.
+ */
+export function votingPanel(
+  leaders: { guest_vote?: string | null; profile: LeaderProfile | LeaderProfile[] | null }[],
+): { voters: VotePerson[]; subs: VotePerson[] } {
+  const voters: VotePerson[] = [];
+  const subs: VotePerson[] = [];
+  for (const l of leaders) {
+    const p = Array.isArray(l.profile) ? (l.profile[0] ?? null) : l.profile;
+    if (!p || p.role !== 'admin' || p.status !== 'approved') continue;
+    const list = l.guest_vote === 'voter' ? voters : l.guest_vote === 'sub' ? subs : null;
+    if (list && ![...voters, ...subs].some((x) => x.id === p.id)) list.push({ id: p.id, name: `${p.first_name} ${p.last_name}` });
+  }
+  return { voters, subs };
+}
+
+/** Each voter's seat with the vote that fills it (their own, or a sub's). Votes for anyone else's seat are ignored. */
+export function voteSeats(
+  voters: VotePerson[],
+  subs: VotePerson[],
+  rows: { seat_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at?: string | null }[],
+  stamp: (iso: string | null) => string | null = () => null,
+): FinalVote[] {
+  return voters.map((v) => {
+    const r = rows.find((x) => x.seat_id === v.id);
+    const bySub = r && r.voter_id !== v.id;
+    return {
+      voterId: v.id,
+      name: v.name,
+      vote: r?.vote ?? null,
+      at: r ? stamp(r.voted_at ?? null) : null,
+      byId: bySub ? r.voter_id : null,
+      by: bySub ? (subs.find((s) => s.id === r.voter_id)?.name ?? 'A sub') : null,
+    };
+  });
+}
+
+/**
+ * Owner, 2026-12-11: all of the voters must approve (three of three). The first Disapprove decides it: not approved.
+ * `needed` is how many approvals it takes (everyone).
+ */
 export function finalVoteTally(votes: FinalVote[]): {
   approve: number;
   disapprove: number;
   waiting: number;
   needed: number;
   result: 'approve' | 'disapprove' | null;
-  tied: boolean;
 } {
   const approve = votes.filter((v) => v.vote === 'approve').length;
   const disapprove = votes.filter((v) => v.vote === 'disapprove').length;
-  const needed = Math.floor(votes.length / 2) + 1;
-  const result = votes.length === 0 ? null : approve >= needed ? 'approve' : disapprove >= needed ? 'disapprove' : null;
-  const waiting = votes.length - approve - disapprove;
-  return { approve, disapprove, waiting, needed, result, tied: !result && waiting === 0 && votes.length > 0 };
+  const result = votes.length === 0 ? null : disapprove > 0 ? 'disapprove' : approve === votes.length ? 'approve' : null;
+  return { approve, disapprove, waiting: votes.length - approve - disapprove, needed: votes.length, result };
 }
 
 /**
@@ -462,9 +539,9 @@ export type GuestFlow = {
   interviews: InterviewSeat[];
   /** Background Check (owner, 2026-12-08). */
   background: BackgroundCheck;
-  /** Voting (owner, 2026-12-08): one entry per person on the Management list. */
+  /** Voting (owner, 2026-12-11): one seat per Membership Committee member who votes. */
   votes: FinalVote[];
-  /** When the latest voting invitation went to Management (owner, 2026-12-09). */
+  /** When the latest voting invitation went out (owner, 2026-12-09; to the committee's voters since 2026-12-11). */
   votingInvitedOn: string | null;
   /** Put away from the guest list (owner, 2026-12-08). */
   archived: boolean;
@@ -542,9 +619,9 @@ export function guestReminders(g: GuestFlow): GuestReminder[] {
     out.push({ step: 'membership', text: 'The vote approved them: press Approve membership.', tone: 'amber' });
   } else if (g.stage === 'interview' && g.interviewDone) {
     const t = finalVoteTally(g.votes);
-    if (!g.votingInvitedOn && !t.approve && !t.disapprove) out.push({ step: 'vote', text: 'Voting invitation not sent to Management yet.', tone: 'amber' });
-    if (t.tied) out.push({ step: 'vote', text: 'The vote is tied. Someone can change their vote, or talk it over at Management.', tone: 'amber' });
-    else if (t.waiting) out.push({ step: 'vote', text: `Waiting for ${t.waiting} of ${g.votes.length} votes (${t.needed} decide).`, tone: 'teal' });
+    if (!g.votingInvitedOn && !t.approve && !t.disapprove)
+      out.push({ step: 'vote', text: 'Voting invitation not sent to the Membership Committee yet.', tone: 'amber' });
+    if (t.waiting) out.push({ step: 'vote', text: `Waiting for ${t.waiting} of ${g.votes.length} votes (all ${t.needed} must approve).`, tone: 'teal' });
   }
   return out;
 }

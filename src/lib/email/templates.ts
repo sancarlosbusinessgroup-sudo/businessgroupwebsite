@@ -891,7 +891,7 @@ export function guestStepUpdateEmail(o: {
 }
 
 /**
- * "Send Voting Invitation to All Management" (owner, 2026-12-09): a guest passed the interviews and is up for the vote.
+ * "Send Voting Invitation" (owner, 2026-12-09; to the Membership Committee's voters since 2026-12-11): a guest is up for the vote.
  * Everyone on the Management list who votes gets it, after an admin confirms.
  */
 export function votingInvitationEmail(o: {
@@ -900,28 +900,31 @@ export function votingInvitationEmail(o: {
   guestName: string;
   business?: string | null;
   by?: string | null;
-  /** How many people vote (the Management list). */
+  /** How many people vote (the Membership Committee's voters, owner 2026-12-11). */
   voters: number;
+  /** Who can vote in place of a voter who is away. */
+  subs?: string[];
 }): Email {
-  const needed = Math.floor(o.voters / 2) + 1;
   const list: [string, string][] = [['Guest', o.guestName]];
   if (o.business) list.push(['Business', o.business]);
   if (o.by) list.push(['Sent by', o.by]);
+  const subs = o.subs?.length ? o.subs.join(', ') : null;
   return {
     subject: `Please vote: ${o.guestName} for membership`,
     ...layout({
       siteUrl: o.siteUrl,
-      preheader: `${o.guestName} passed the interviews and is up for your vote.`,
+      preheader: `${o.guestName} passed the Background Check and the interviews and is up for your vote.`,
       heading: `Your vote: ${o.guestName}`,
       blocks: [
-        { p: `Hi ${o.toFirstName}, ${o.guestName} passed the interviews and is up for the Management vote.` },
+        { p: `Hi ${o.toFirstName}, ${o.guestName} passed the Background Check and the interviews and is up for the Membership Committee’s vote.` },
         { list },
         {
-          p: `Please log in and vote Approve or Disapprove in the Voting column of Guest Invites & Applications. The majority decides: ${needed} of ${o.voters} votes. You can change your vote until it is decided.`,
+          p: `Please log in and vote Approve or Disapprove in the Voting column of Guest Invites & Applications. All ${o.voters} voters must approve; one Disapprove means they are not approved. You can change your vote until it is decided.`,
         },
+        ...(subs ? [{ p: `Away? Ask one of the subs (${subs}) to vote in your place. They choose your name when they vote.` }] : []),
       ],
       cta: { label: 'Vote now', href: `${o.siteUrl}/admin/guests` },
-      footer: `You get this email because you are on the ${site.name} Management list.`,
+      footer: `You get this email because you vote on new members for the ${site.name} Membership Committee.`,
     }),
   };
 }

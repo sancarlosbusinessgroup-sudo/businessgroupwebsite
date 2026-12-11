@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { rsvpColumns } from '@/lib/rsvp';
 import { createClient } from '@/lib/supabase/server';
 import { bustPublic } from '@/lib/data/public';
 import { onMemberStatus, onSlotAssigned, onSlotRevoked } from '@/lib/email/events';
@@ -368,14 +369,14 @@ export async function adminSetSlotTopic(_prev: ActionState, formData: FormData):
 export async function adminSetRsvp(formData: FormData): Promise<void> {
   const meetingId = uuid.safeParse(formData.get('meetingId'));
   const profileId = uuid.safeParse(formData.get('profileId'));
-  const value = z.enum(['yes', 'no', 'none']).safeParse(formData.get('value'));
+  const value = z.enum(['yes', 'no', 'team_member', 'substitute', 'none']).safeParse(formData.get('value'));
   if (!meetingId.success || !profileId.success || !value.success) return;
   const { supabase, isAdmin } = await admin();
   if (!isAdmin) return;
   if (value.data === 'none') {
     await supabase.from('rsvps').delete().eq('meeting_id', meetingId.data).eq('profile_id', profileId.data);
   } else {
-    await supabase.from('rsvps').upsert({ meeting_id: meetingId.data, profile_id: profileId.data, attending: value.data === 'yes' });
+    await supabase.from('rsvps').upsert({ meeting_id: meetingId.data, profile_id: profileId.data, ...rsvpColumns(value.data) });
   }
   revalidatePath(`/admin/meetings/${meetingId.data}`);
   revalidatePath('/admin');

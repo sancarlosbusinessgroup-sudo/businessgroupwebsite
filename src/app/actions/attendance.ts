@@ -171,7 +171,7 @@ export async function saveAttendance(_prev: ActionState, formData: FormData): Pr
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from('attendance')
-    .select('profile_id, status, substitute, left_early, late_override')
+    .select('profile_id, status, substitute, left_early, late_override, away, status_by_hand')
     .eq('meeting_id', meetingId.data);
   const had = new Map((existing ?? []).map((r) => [r.profile_id, r]));
   const early = new Map<string, Early>();
@@ -187,6 +187,13 @@ export async function saveAttendance(_prev: ActionState, formData: FormData): Pr
     if (!m || typeof v !== 'string' || !(LATE as readonly string[]).includes(v)) continue;
     late.set(m[1]!, v === 'auto' ? null : (v as 'yes' | 'no'));
   }
+  // Owner, 2026-12-11: "Away" (camera and microphone off), set by hand: Zoom doesn't report it.
+  const away = new Map<string, boolean>();
+  for (const [k, v] of formData.entries()) {
+    const m = k.match(/^a_([0-9a-f-]{36})$/);
+    if (!m || (v !== 'yes' && v !== 'no')) continue;
+    away.set(m[1]!, v === 'yes');
+  }
   const rows: {
     meeting_id: string;
     profile_id: string;
@@ -194,6 +201,8 @@ export async function saveAttendance(_prev: ActionState, formData: FormData): Pr
     substitute: boolean;
     left_early: Early;
     late_override: 'yes' | 'no' | null;
+    away: boolean;
+    status_by_hand: boolean;
   }[] = [];
   for (const [k, v] of formData.entries()) {
     const m = k.match(/^s_([0-9a-f-]{36})$/);
@@ -206,10 +215,30 @@ export async function saveAttendance(_prev: ActionState, formData: FormData): Pr
     const leftEarly = early.has(profileId) ? early.get(profileId)! : (prev?.left_early ?? null);
     const prevLate = prev?.late_override === 'yes' || prev?.late_override === 'no' ? prev.late_override : null;
     const lateOverride = late.has(profileId) ? late.get(profileId)! : prevLate;
+    const isAway = away.has(profileId) ? away.get(profileId)! : !!prev?.away;
+    // Owner, 2026-12-11: a changed choice is kept when Zoom is fetched again.
+    const changed = !prev || prev.status !== status || prev.substitute !== substitute;
+    const byHand = changed ? true : !!prev?.status_by_hand;
     // No row and absent: nothing to store (no row already means absent).
-    if (!prev && choice === 'absent') continue;
-    if (prev && prev.status === status && prev.substitute === substitute && (prev.left_early ?? null) === leftEarly && prevLate === lateOverride) continue;
-    rows.push({ meeting_id: meetingId.data, profile_id: profileId, status, substitute, left_early: leftEarly, late_override: lateOverride });
+    if (!prev && choice === 'absent' && !isAway) continue;
+    if (
+      prev &&
+      !changed &&
+      (prev.left_early ?? null) === leftEarly &&
+      prevLate === lateOverride &&
+      !!prev.away === isAway
+    )
+      continue;
+    rows.push({
+      meeting_id: meetingId.data,
+      profile_id: profileId,
+      status,
+      substitute,
+      left_early: leftEarly,
+      late_override: lateOverride,
+      away: isAway,
+      status_by_hand: byHand,
+    });
   }
   if (rows.length) {
     const { error } = await supabase.from('attendance').upsert(

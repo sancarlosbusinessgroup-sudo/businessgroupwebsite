@@ -53,31 +53,86 @@ describe('Background Check items', () => {
 });
 
 describe('Final Vote', () => {
-  it('only people on the Management list with an admin login vote, and only for themselves', async () => {
-    // ids.admin (Avery) is on the Management list in the seed data; ids.member (Marcus) is on it but not an admin.
-    await asAfter(setup, ids.admin, async (q) => {
+  // Owner, 2026-12-11 (migration 20261211000001): only the people set to vote on the Management list vote (all must
+  // approve), each in their own seat; a sub votes in the seat of a voter who is away. Was: everyone on the list.
+  const voter = `update leadership set guest_vote = 'voter' where profile_id = '${ids.admin}'`;
+  // Marcus (ids.member) made an admin and a sub for these tests.
+  const sub = [
+    `update profiles set role = 'admin' where id = '${ids.member}'`,
+    `update leadership set guest_vote = 'sub' where profile_id = '${ids.member}'`,
+  ];
+
+  it('a voter votes in their own seat only; an admin who is not set to vote cannot vote', async () => {
+    await asAfter([...setup, voter], ids.admin, async (q) => {
       expect(await q(`select public.is_final_voter() as v`)).toEqual([{ v: true }]);
-      await q(`insert into guest_final_votes (guest_id, voter_id, vote) values ($1, $2, 'approve')`, [guestId, ids.admin]);
+      await q(`insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ($1, $2, $2, 'approve')`, [guestId, ids.admin]);
       await q(`update guest_final_votes set vote = 'disapprove' where guest_id = $1 and voter_id = $2`, [guestId, ids.admin]);
-      await fails(q, `insert into guest_final_votes (guest_id, voter_id, vote) values ($1, $2, 'approve')`, [guestId, ids.member], /row-level security/);
       await fails(q, `update guest_final_votes set vote = 'maybe' where guest_id = $1`, [guestId], /check constraint/);
+      await fails(
+        q,
+        `insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ($1, $2, $2, 'approve')`,
+        [guestId, ids.member],
+        /row-level security/,
+      );
       expect(await q(`select vote from guest_final_votes`)).toEqual([{ vote: 'disapprove' }]);
     });
-    await asAfter(setup, ids.member, async (q) => {
-      expect(await q(`select public.is_final_voter() as v`)).toEqual([{ v: false }]);
-      await fails(q, `insert into guest_final_votes (guest_id, voter_id, vote) values ($1, $2, 'approve')`, [guestId, ids.member], /row-level security/);
+    // A voter cannot fill someone else's seat.
+    await asAfter([...setup, voter, `update leadership set guest_vote = 'voter' where profile_id = '${ids.member}'`], ids.admin, async (q) => {
+      await fails(
+        q,
+        `insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ($1, $2, $3, 'approve')`,
+        [guestId, ids.admin, ids.member],
+        /row-level security/,
+      );
     });
-    // An admin who is not on the Management list (like the Super Admins) cannot vote.
-    await asAfter([...setup, `delete from leadership where profile_id = '${ids.admin}'`], ids.admin, async (q) => {
-      await fails(q, `insert into guest_final_votes (guest_id, voter_id, vote) values ($1, $2, 'approve')`, [guestId, ids.admin], /row-level security/);
+    // On the Management list, an admin, but not set to vote.
+    await asAfter(setup, ids.admin, async (q) => {
+      expect(await q(`select public.is_final_voter() as v`)).toEqual([{ v: false }]);
+      await fails(
+        q,
+        `insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ($1, $2, $2, 'approve')`,
+        [guestId, ids.admin],
+        /row-level security/,
+      );
+    });
+    await asAfter([...setup, `update leadership set guest_vote = 'voter' where profile_id = '${ids.member}'`], ids.member, async (q) => {
+      // Set to vote but not an admin.
+      expect(await q(`select public.is_final_voter() as v`)).toEqual([{ v: false }]);
     });
     await as(anon, async (q) => {
       await expect(q(`select vote from guest_final_votes`)).rejects.toThrow(/permission denied/);
     });
   });
 
+  it('a sub votes in the seat of a voter, never their own; one vote per seat', async () => {
+    await asAfter([...setup, voter, ...sub], ids.member, async (q) => {
+      expect(await q(`select public.is_final_voter() as v`)).toEqual([{ v: true }]);
+      await fails(
+        q,
+        `insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ($1, $2, $2, 'approve')`,
+        [guestId, ids.member],
+        /row-level security/,
+      );
+      await q(`insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ($1, $2, $3, 'approve')`, [guestId, ids.member, ids.admin]);
+      expect(await q(`select voter_id, seat_id, vote from guest_final_votes`)).toEqual([{ voter_id: ids.member, seat_id: ids.admin, vote: 'approve' }]);
+    });
+    // The voter's seat is taken by the sub: the voter's own vote is refused.
+    await asAfter(
+      [...setup, voter, ...sub, `insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ('${guestId}', '${ids.member}', '${ids.admin}', 'approve')`],
+      ids.admin,
+      async (q) => {
+        await fails(
+          q,
+          `insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ($1, $2, $2, 'disapprove')`,
+          [guestId, ids.admin],
+          /duplicate key/,
+        );
+      },
+    );
+  });
+
   it('any admin can clear the votes (Undo of a decision); removing a guest removes them', async () => {
-    const withVote = [...setup, `insert into guest_final_votes (guest_id, voter_id, vote) values ('${guestId}', '${ids.member}', 'approve')`];
+    const withVote = [...setup, `insert into guest_final_votes (guest_id, voter_id, seat_id, vote) values ('${guestId}', '${ids.member}', '${ids.member}', 'approve')`];
     await asAfter(withVote, ids.admin, async (q) => {
       await q(`delete from guest_final_votes where guest_id = $1`, [guestId]);
       expect(await q(`select vote from guest_final_votes where guest_id = $1`, [guestId])).toEqual([]);
