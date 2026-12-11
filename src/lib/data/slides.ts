@@ -1,4 +1,5 @@
 import 'server-only';
+import { contactQr } from '../contact-qr';
 import { createClient } from '../supabase/server';
 import { localDateKey } from '../dates';
 import { periodRange } from '../periods';
@@ -79,6 +80,8 @@ export type NewMemberCard = {
   phone: string | null;
   website: string | null;
   about: string | null;
+  /** Owner, 2026-12-11: QR code (SVG data URL) that saves their contact to a phone. */
+  qr: string | null;
 };
 
 export async function getDeckData(slug: string): Promise<DeckData | null> {
@@ -238,21 +241,34 @@ export async function getDeckData(slug: string): Promise<DeckData | null> {
     })),
     media,
     openCategories: seats.filter((c) => c.open && c.name !== 'Other').map((c) => c.name),
-    newMembers: (newRes.data ?? []).map((p) => {
-      const c = (Array.isArray(p.member_contacts) ? p.member_contacts[0] : p.member_contacts) as { email: string | null; phone: string | null } | null;
-      const cat = (Array.isArray(p.categories) ? p.categories[0] : p.categories) as { name: string } | null;
-      return {
-        id: p.id,
-        name: `${p.first_name} ${p.last_name}`,
-        business: p.business_name,
-        category: cat?.name ?? null,
-        photo: p.avatar_path,
-        email: c?.email ?? null,
-        phone: c?.phone ?? null,
-        website: p.website,
-        about: p.about,
-      };
-    }),
+    newMembers: await Promise.all(
+      (newRes.data ?? []).map(async (p) => {
+        const c = (Array.isArray(p.member_contacts) ? p.member_contacts[0] : p.member_contacts) as { email: string | null; phone: string | null } | null;
+        const cat = (Array.isArray(p.categories) ? p.categories[0] : p.categories) as { name: string } | null;
+        const card = {
+          firstName: p.first_name,
+          lastName: p.last_name,
+          business: p.business_name,
+          category: cat?.name ?? null,
+          email: c?.email ?? null,
+          phone: c?.phone ?? null,
+          website: p.website,
+        };
+        return {
+          id: p.id,
+          name: `${p.first_name} ${p.last_name}`,
+          business: p.business_name,
+          category: card.category,
+          photo: p.avatar_path,
+          email: card.email,
+          phone: card.phone,
+          website: p.website,
+          about: p.about,
+          // Owner, 2026-12-11 (Laura's idea): members scan it to save the new member's contact.
+          qr: await contactQr(card).catch(() => null),
+        };
+      }),
+    ),
     visitors: visitorsRes.data ?? [],
     asks: asksRes.data.filter((a): a is typeof a & { weekly_ask: string } => !!a.weekly_ask),
     five: card('education'),

@@ -1,13 +1,14 @@
 import { EmptyState, Pill } from '@/components/ui';
 import { visitorSignInPath } from '@/lib/content';
 import { env } from '@/lib/env';
-import { formatMeetingTime, formatShortDate, nowMs } from '@/lib/dates';
+import { formatMeetingTime, formatShortDate, localDateKey, nowMs } from '@/lib/dates';
 import { getViewer } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { setMemberStatus } from '../actions/admin';
 import {
   BACKGROUND_ITEMS,
   GUEST_STEPS,
+  backgroundLead,
   emptyBackground,
   isBackgroundItem,
   guestStepHints,
@@ -17,6 +18,8 @@ import {
   isGuestStage,
   stepState,
   votePassed,
+  voteSeats,
+  votingPanel,
   vettingOf,
   zoomLinkSender,
 } from '@/lib/guest-pipeline';
@@ -72,7 +75,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
     // Interviewers: everyone on the Management list (owner, 2026-12-05).
     supabase
       .from('leadership')
-      .select('role, sort_order, profile:profiles(id, first_name, last_name, role, status)')
+      .select('role, sort_order, guest_vote, profile:profiles(id, first_name, last_name, role, status)')
       .not('profile_id', 'is', null)
       .order('sort_order'),
     supabase.from('profiles').select('id, first_name, last_name').eq('status', 'approved').order('first_name').order('last_name'),
@@ -183,8 +186,8 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
       ? supabase.from('guest_background_checks').select('guest_id, item, checked_at, checked_by, note').in('guest_id', ids)
       : Promise.resolve({ data: [] as { guest_id: string; item: string; checked_at: string; checked_by: string | null; note: string | null }[] }),
     ids.length
-      ? supabase.from('guest_final_votes').select('guest_id, voter_id, vote, voted_at').in('guest_id', ids)
-      : Promise.resolve({ data: [] as { guest_id: string; voter_id: string; vote: 'approve' | 'disapprove'; voted_at: string }[] }),
+      ? supabase.from('guest_final_votes').select('guest_id, voter_id, seat_id, vote, voted_at').in('guest_id', ids)
+      : Promise.resolve({ data: [] as { guest_id: string; voter_id: string; seat_id: string; vote: 'approve' | 'disapprove'; voted_at: string }[] }),
     supabase.from('email_log').select('dedupe_key, created_at').eq('kind', 'new_member_announcement').eq('status', 'sent').order('created_at').limit(2000),
     getViewer(),
     // Owner, 2026-12-09: when the voting invitation last went to Management (one email per person, same key).
@@ -207,13 +210,11 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   for (const v of votesRes.data ?? []) votesByGuest.set(v.guest_id, [...(votesByGuest.get(v.guest_id) ?? []), v]);
   const announcedOn = lastSent(announcedRes.data);
   const votingInvitedOn = lastSent(invitesToVoteRes.data);
-  // Voting (owner, 2026-12-08): everyone on the Management list with an admin login votes.
-  const voters: { id: string; name: string }[] = [];
-  for (const l of leadersRes.data ?? []) {
-    const p = firstOf(l.profile) as { id: string; first_name: string; last_name: string; role: string; status: string } | null;
-    if (p && p.role === 'admin' && p.status === 'approved' && !voters.some((x) => x.id === p.id))
-      voters.push({ id: p.id, name: `${p.first_name} ${p.last_name}` });
-  }
+  // Voting (owner, 2026-12-11): the Membership Committee's three voters, and the subs who may stand in for them.
+  const { voters, subs } = votingPanel(leadersRes.data ?? []);
+  const myVote: 'voter' | 'sub' | null = voters.some((v) => v.id === viewer?.userId) ? 'voter' : subs.some((v) => v.id === viewer?.userId) ? 'sub' : null;
+  // Background Checks (owner, 2026-12-11): one voter in charge each month, in turn.
+  const bgLead = backgroundLead(voters, localDateKey(new Date(now)).slice(0, 7));
 
   const cards: (GuestRow & { survey: (typeof guests)[number]['guest_surveys']; createdAt: string })[] = guests.map((g) => {
     const memberId = memberByEmail.get(g.email.toLowerCase()) ?? null;
@@ -267,10 +268,7 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
         decidedBy: g.background_decided_by ? (personName.get(g.background_decided_by) ?? 'Former member') : g.background_decision ? 'Former member' : null,
         decidedAt: stamp(g.background_decided_at),
       },
-      votes: voters.map((v) => {
-        const x = (votesByGuest.get(g.id) ?? []).find((r) => r.voter_id === v.id);
-        return { voterId: v.id, name: v.name, vote: x?.vote ?? null, at: x ? stamp(x.voted_at) : null };
-      }),
+      votes: voteSeats(voters, subs, votesByGuest.get(g.id) ?? [], stamp),
       votingInvitedOn: votingInvitedOn.get(g.id) ?? null,
       archived: !!g.archived_at,
       announcedOn: memberId ? (announcedOn.get(memberId) ?? null) : null,
@@ -298,7 +296,13 @@ export async function GuestSections({ back }: { back: GuestSectionsPage }) {
   const members = (membersRes.data ?? []).map((m) => ({ id: m.id, name: `${m.first_name} ${m.last_name}` }));
 
   return (
-    <GuestStepsProvider interviewers={interviewers} nextMeeting={nextMeeting} meId={viewer?.userId ?? ''} guests={cards}>
+    <GuestStepsProvider
+      interviewers={interviewers}
+      nextMeeting={nextMeeting}
+      meId={viewer?.userId ?? ''}
+      guests={cards}
+      voting={{ me: myVote, subs: subs.map((x) => x.name), bgLead: bgLead?.name ?? null }}
+    >
       <section id="guests" className="card flex flex-col gap-3.5 p-[22px]" aria-labelledby="gr-h">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="gr-h" className="font-display m-0 text-[22px] font-extrabold">

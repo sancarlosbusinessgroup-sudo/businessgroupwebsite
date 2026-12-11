@@ -55,6 +55,7 @@ import {
   stageRank,
   stepState,
   votePassed,
+  type FinalVote,
   type GuestFlow,
   type GuestStep,
   type InterviewDecision,
@@ -135,9 +136,14 @@ type Ctx = {
   interviewers: PanelistOption[];
   /** The signed-in admin (owner, 2026-12-08: each votes for themselves in Voting). */
   meId: string;
+  /** Voting (owner, 2026-12-11): whether the signed-in admin votes or subs, the subs' names, and this month's Background Check lead. */
+  voting: VotingInfo;
   /** The latest data of a guest, so an open pop-up shows each change as it is saved. */
   fresh: (g: GuestCardData) => GuestCardData;
 };
+
+export type VotingInfo = { me: 'voter' | 'sub' | null; subs: string[]; bgLead: string | null };
+const NO_VOTING: VotingInfo = { me: null, subs: [], bgLead: null };
 
 const GuestStepsContext = createContext<Ctx | null>(null);
 
@@ -159,12 +165,14 @@ export function GuestStepsProvider({
   nextMeeting,
   meId = '',
   guests = [],
+  voting = NO_VOTING,
   children,
 }: {
   interviewers?: PanelistOption[];
   nextMeeting: string | null;
   meId?: string;
   guests?: GuestCardData[];
+  voting?: VotingInfo;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -192,7 +200,7 @@ export function GuestStepsProvider({
     });
 
   return (
-    <GuestStepsContext.Provider value={{ ask: setAsking, run, pending, interviewers, meId, fresh }}>
+    <GuestStepsContext.Provider value={{ ask: setAsking, run, pending, interviewers, meId, voting, fresh }}>
       {children}
       {/* Keyed so each question starts with an empty note and the panelists box ticked. */}
       <AskDialog key={asking ? `${asking.kind}:${asking.g.id}` : 'none'} asking={asking} close={() => setAsking(null)} nextMeeting={nextMeeting} />
@@ -247,7 +255,7 @@ function Modal({ open, close, title, children, wide = false }: { open: boolean; 
 }
 
 function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: () => void; nextMeeting: string | null }) {
-  const { run, pending } = useSteps();
+  const { run, pending, voting } = useSteps();
   const [note, setNote] = useState('');
   const [alsoPanel, setAlsoPanel] = useState(true);
   if (!asking)
@@ -473,20 +481,23 @@ function AskDialog({ asking, close, nextMeeting }: { asking: Ask | null; close: 
           )}
         </Modal>
       );
-    // Owner, 2026-12-09: "Send Voting Invitation to All Management".
+    // Owner, 2026-12-09: "Send Voting Invitation"; to the Membership Committee's voters since 2026-12-11.
     case 'voting_invite': {
       const n = asking.g.votes.length;
       return (
-        <Modal open close={close} title="Send Voting Invitation to All Management?">
+        <Modal open close={close} title="Send Voting Invitation to the Membership Committee?">
           <p className="m-0">
-            Everyone on the Management list who votes ({n} {n === 1 ? 'person' : 'people'}) gets an email: {g.name} passed the interviews and is up for their
-            vote, with a link to vote here. Nothing is emailed to {first}.
+            The {n} {n === 1 ? 'voter' : 'voters'} ({asking.g.votes.map((v) => v.name).join(', ') || 'nobody set yet'}) get an email: {g.name} passed the
+            Background Check and the interviews and is up for their vote, with a link to vote here. All of them must approve. Nothing is emailed to {first}.
           </p>
+          {voting.subs.length ? (
+            <Muted>The email names the subs ({voting.subs.join(', ')}), who can vote in place of a voter who is away.</Muted>
+          ) : null}
           {asking.g.votingInvitedOn ? <Muted>The voting invitation was last sent {asking.g.votingInvitedOn}. Sending again works as a reminder.</Muted> : null}
           {actions(
             <>
               <button type="button" className="btn btn-primary" disabled={pending || !n} onClick={() => run(g, sendVotingInvitation, form({ id: g.id }))}>
-                {pending ? 'Sending…' : 'Send to all Management'}
+                {pending ? 'Sending…' : 'Send to the Membership Committee'}
               </button>
               <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>
                 Cancel
@@ -711,7 +722,7 @@ function InterviewComment({ g, s }: { g: GuestCardData; s: InterviewSeat }) {
 
 /** What one step shows for a guest: its state, buttons and reminders. */
 export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
-  const { ask, run, meId } = useSteps();
+  const { ask, run, meId, voting } = useSteps();
   const reminders = guestReminders(g).filter((r) => r.step === step);
   const state = stepState(g.stage, step, atVote(g), votePassed(g), vettingOf(g));
   const reached = (s: Parameters<typeof stageRank>[0]) => stageRank(g.stage) >= stageRank(s);
@@ -882,6 +893,8 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           Background Check
         </Btn>,
       );
+      // Owner, 2026-12-11: one Membership Committee member is in charge each month.
+      if (voting.bgLead && !b.decision && inVetting(g.stage, atVote(g))) body.push(<Muted key="lead">In charge this month: {voting.bgLead}</Muted>);
       break;
     }
 
@@ -982,7 +995,7 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           <div key="v" className="flex flex-col items-start gap-0.5">
             <Pill tone="green">Vote result: Approved</Pill>
             <Muted>
-              {voted} of {g.votes.length} of Management voted: {t.approve} approve, {t.disapprove} disapprove
+              {voted} of {g.votes.length} of the Membership Committee voted: {t.approve} approve, {t.disapprove} disapprove
             </Muted>
           </div>,
         );
@@ -1016,10 +1029,10 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
           ),
         );
       } else if (atVote(g)) {
-        // Owner, 2026-12-08: each person on the Management list votes; the majority decides.
+        // Owner, 2026-12-11: the Membership Committee's three voters vote, and all must approve; subs can stand in.
         const t = finalVoteTally(g.votes);
-        const mine = g.votes.find((v) => v.voterId === meId);
-        // Owner, 2026-12-09: the voting invitation to all of Management, confirmed in a pop-up.
+        const mine = myVoteOf(g.votes, meId, voting.me);
+        // Owner, 2026-12-09: the voting invitation, confirmed in a pop-up (to the committee's voters since 2026-12-11).
         body.push(
           g.votingInvitedOn ? (
             <div key="inv" className="flex flex-col items-start gap-0.5">
@@ -1030,17 +1043,27 @@ export function StepCell({ g, step }: { g: GuestCardData; step: GuestStep }) {
             </div>
           ) : (
             <Btn key="inv" primary onClick={() => ask({ kind: 'voting_invite', g })} sr={`(${g.name})`}>
-              Send Voting Invitation to All Management
+              Send Voting Invitation to the Membership Committee
             </Btn>
           ),
           <Pill key="t" tone="amber">
-            {t.approve} approve · {t.disapprove} disapprove
+            {t.approve} of {t.needed} approved
           </Pill>,
+          !g.votes.length ? (
+            <Reminder key="none" tone="red">
+              Nobody is set to vote. Choose the three voters on Admin → Management.
+            </Reminder>
+          ) : null,
           <Muted key="n">
-            {t.waiting} of {g.votes.length} still to vote · {t.needed} decide
+            {t.waiting} still to vote · all {t.needed} must approve
           </Muted>,
-          <Btn key="b" primary={!!mine && !mine.vote && !!g.votingInvitedOn} onClick={() => ask({ kind: 'vote', g })} sr={`for ${g.name}`}>
-            {mine ? (mine.vote ? 'Change my vote' : 'Vote') : 'See the votes'}
+          <Btn
+            key="b"
+            primary={voting.me === 'voter' && !!mine && !mine.vote && !!g.votingInvitedOn}
+            onClick={() => ask({ kind: 'vote', g })}
+            sr={`for ${g.name}`}
+          >
+            {mine?.vote ? 'Change my vote' : voting.me === 'voter' ? 'Vote' : voting.me === 'sub' ? 'See the votes / vote as a sub' : 'See the votes'}
           </Btn>,
         );
       } else if (reached('application_done')) body.push(<Muted key="w">After the Background Check and Interviews</Muted>);
@@ -1241,7 +1264,7 @@ function ForwardDialog({ g, close }: { g: GuestCardData; close: () => void }) {
  * name and the time show beside it) with an optional note; a findings box; then Approve or Disapprove with Confirm.
  */
 function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => void }) {
-  const { run, pending, fresh } = useSteps();
+  const { run, pending, fresh, voting } = useSteps();
   const g = fresh(given);
   const b = g.background;
   const t = backgroundTally(b);
@@ -1257,9 +1280,15 @@ function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => 
   return (
     <Modal open close={close} title={`Background Check: ${g.name}`} wide>
       <p className="m-0">
-        Look {first} up online and tick each item once you have checked it. Your name and the time are saved beside it. Approving needs every item ticked. The
-        Interviews run at the same time: an approved Background Check and two approved interviews move {first} on to Voting. Nothing is emailed to {first}.
+        Look {first} up online and tick each item once you have checked it. Your name and the time are saved beside it. Every item is optional: tick what
+        you checked (not every business has a Yelp page or a BBB listing). Approving needs at least one item ticked. The Interviews run at the same time:
+        an approved Background Check and two approved interviews move {first} on to Voting. Nothing is emailed to {first}.
       </p>
+      {voting.bgLead ? (
+        <p className="m-0 text-sm">
+          <strong>In charge this month: {voting.bgLead}.</strong> The Membership Committee takes turns, one month each.
+        </p>
+      ) : null}
       <p className="m-0 text-sm">
         <strong>
           Checked {t.checked} of {t.total}.
@@ -1330,15 +1359,15 @@ function BackgroundDialog({ g: given, close }: { g: GuestCardData; close: () => 
                 disabled={pending}
               >
                 <option value="">Choose…</option>
-                <option value="approve" disabled={!t.complete}>
-                  Approve{t.complete ? '' : ' (tick every item first)'}
+                <option value="approve" disabled={!t.enough}>
+                  Approve{t.enough ? '' : ' (tick at least one item first)'}
                 </option>
                 <option value="disapprove">Disapprove</option>
               </select>
             </div>
             <Btn
               primary
-              disabled={!choice || (choice === 'approve' && !t.complete)}
+              disabled={!choice || (choice === 'approve' && !t.enough)}
               onClick={() => run(g, setBackgroundDecision, form({ guestId: g.id, decision: choice }), { keep: choice !== 'approve' }).then(() => setChoice(''))}
             >
               Confirm<span className="sr-only"> the Background Check decision</span>
@@ -1471,50 +1500,89 @@ function InterviewsDialog({ g: given, close }: { g: GuestCardData; close: () => 
 }
 
 /**
- * Voting pop-up (owner, 2026-12-08; "Final Vote" until 2026-12-09): everyone on the Management list with their vote so far, and the signed-in
- * admin's own Approve / Disapprove with Confirm. The majority of everyone who votes decides.
+ * The seat the signed-in admin's vote fills (owner, 2026-12-11): a voter's own seat; a sub's the seat they voted in
+ * (null until they vote). Null for anyone else.
+ */
+export function myVoteOf(votes: FinalVote[], meId: string, me: 'voter' | 'sub' | null): FinalVote | null {
+  if (me === 'voter') return votes.find((v) => v.voterId === meId) ?? null;
+  if (me === 'sub') return votes.find((v) => v.byId === meId) ?? null;
+  return null;
+}
+
+/**
+ * Voting pop-up (owner, 2026-12-08; "Final Vote" until 2026-12-09): the Membership Committee's voters with their vote
+ * so far (owner, 2026-12-11), and the signed-in admin's own Approve / Disapprove with Confirm. All must approve. A sub
+ * first chooses which voter they stand in for (only voters who haven't voted).
  */
 function VoteDialog({ g: given, close }: { g: GuestCardData; close: () => void }) {
-  const { run, pending, fresh, meId } = useSteps();
+  const { run, pending, fresh, meId, voting } = useSteps();
   const g = fresh(given);
   const t = finalVoteTally(g.votes);
-  const mine = g.votes.find((v) => v.voterId === meId) ?? null;
+  const mine = myVoteOf(g.votes, meId, voting.me);
   const [vote, setVote] = useState<'' | 'approve' | 'disapprove'>('');
+  const [seat, setSeat] = useState('');
   const id = useId();
+  const seatId = useId();
   const first = g.name.split(' ')[0];
   const decided = g.status === 'joined' || !!g.membershipDeclined || votePassed(g);
+  const open = g.votes.filter((v) => !v.vote);
+  const subSeat = voting.me === 'sub' ? (mine?.voterId ?? seat) : '';
+  const canVote = voting.me === 'voter' ? !!mine && !(mine.vote && mine.byId) : voting.me === 'sub' ? !!subSeat : false;
   return (
     <Modal open close={close} title={`Voting: ${g.name}`}>
       <p className="m-0">
-        Everyone on the Management list votes. The majority decides: {t.needed} of {g.votes.length} votes. The vote that reaches {t.needed} approves {first} (on
-        to the Membership Approval, where someone presses Approve membership and sends the welcome email) or disapproves them (no email; call them).
+        The Membership Committee&rsquo;s {g.votes.length} voters vote, and all {t.needed} must approve {first} (on to the Membership Approval, where someone
+        presses Approve membership and sends the welcome email). One Disapprove decides it: {first} is not approved (no email; call them).
+        {voting.subs.length ? ` A sub (${voting.subs.join(', ')}) can vote in place of a voter who is away.` : ''}
       </p>
       <p className="m-0">
         <Pill tone="amber">
-          {t.approve} approve · {t.disapprove} disapprove · {t.waiting} still to vote
+          {t.approve} of {t.needed} approved · {t.disapprove} disapprove · {t.waiting} still to vote
         </Pill>
       </p>
-      {t.tied ? <Reminder tone="amber">The vote is tied. Someone can change their vote, or talk it over at Management.</Reminder> : null}
-      <ul className="m-0 grid list-none gap-1 p-0 text-sm sm:grid-cols-2" aria-label="Who can vote">
+      <ul className="m-0 grid list-none gap-1 p-0 text-sm sm:grid-cols-2" aria-label="Who votes">
         {g.votes.map((v) => (
           <li key={v.voterId} className="border-line flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5">
-            <span className="font-semibold">
-              {v.name}
-              {v.voterId === meId ? ' (you)' : ''}
+            <span className="flex flex-col">
+              <span className="font-semibold">
+                {v.name}
+                {v.voterId === meId ? ' (you)' : ''}
+              </span>
+              {v.by ? <span className="text-ink-muted text-xs">Voted by {v.byId === meId ? 'you' : v.by} (sub)</span> : null}
             </span>
             {v.vote ? <Pill tone={v.vote === 'approve' ? 'green' : 'red'}>{v.vote === 'approve' ? 'Approve' : 'Disapprove'}</Pill> : <Muted>Waiting</Muted>}
           </li>
         ))}
       </ul>
+      {!g.votes.length ? <Reminder tone="red">Nobody is set to vote. Choose the three voters on Admin → Management.</Reminder> : null}
       {decided ? (
         <Muted>The vote is decided.</Muted>
-      ) : mine ? (
+      ) : voting.me === 'voter' && mine?.byId ? (
+        <Muted>{mine.by} voted in your place. They can take that vote back if you want to vote yourself.</Muted>
+      ) : voting.me ? (
         <div className="flex flex-wrap items-end gap-2">
+          {voting.me === 'sub' && !mine ? (
+            <div>
+              <label className="label m-0 text-[13px]" htmlFor={seatId}>
+                Voting in place of
+              </label>
+              <select id={seatId} className="field min-w-[170px]" value={seat} onChange={(e) => setSeat(e.target.value)} disabled={pending || !open.length}>
+                <option value="">{open.length ? 'Choose who is away…' : 'Everyone has voted'}</option>
+                {open.map((v) => (
+                  <option key={v.voterId} value={v.voterId}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <div>
             <label className="label m-0 text-[13px]" htmlFor={id}>
-              {mine.vote ? `Your vote: ${mine.vote === 'approve' ? 'Approve' : 'Disapprove'}. Change it to` : 'Your vote'}
+              {mine?.vote
+                ? `Your vote${voting.me === 'sub' ? ` (for ${mine.name})` : ''}: ${mine.vote === 'approve' ? 'Approve' : 'Disapprove'}. Change it to`
+                : 'Your vote'}
             </label>
-            <select id={id} className="field min-w-[170px]" value={vote} onChange={(e) => setVote(e.target.value as typeof vote)} disabled={pending}>
+            <select id={id} className="field min-w-[170px]" value={vote} onChange={(e) => setVote(e.target.value as typeof vote)} disabled={pending || !canVote}>
               <option value="">Choose…</option>
               <option value="approve">Approve</option>
               <option value="disapprove">Disapprove</option>
@@ -1522,19 +1590,24 @@ function VoteDialog({ g: given, close }: { g: GuestCardData; close: () => void }
           </div>
           <Btn
             primary
-            disabled={!vote || vote === mine.vote}
-            onClick={() => run(g, castFinalVote, form({ id: g.id, vote }), { keep: true }).then(() => setVote(''))}
+            disabled={!canVote || !vote || vote === mine?.vote}
+            onClick={() =>
+              run(g, castFinalVote, form({ id: g.id, vote, seat: subSeat }), { keep: true }).then(() => {
+                setVote('');
+                setSeat('');
+              })
+            }
           >
             Confirm my vote<span className="sr-only"> for {g.name}</span>
           </Btn>
-          {mine.vote ? (
+          {mine?.vote && (voting.me === 'sub' || !mine.byId) ? (
             <button type="button" className={linkButton} disabled={pending} onClick={() => run(g, castFinalVote, form({ id: g.id, vote: '' }), { keep: true })}>
               Take back my vote
             </button>
           ) : null}
         </div>
       ) : (
-        <Muted>Only the people on the Management list vote.</Muted>
+        <Muted>Only the Membership Committee&rsquo;s voters, or their subs, vote.</Muted>
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-outline" onClick={close} disabled={pending}>

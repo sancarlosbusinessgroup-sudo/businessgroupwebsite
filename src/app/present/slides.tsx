@@ -487,7 +487,8 @@ export function buildSlides(d: DeckData): DeckSlide[] {
       suffix,
     );
 
-  // Welcome our new members (owner, 2026-12-08): name, photo, email, phone and business, two per slide.
+  // Welcome our new members (owner, 2026-12-08): name, photo, email, phone and business, two per slide; a QR code to
+  // save their contact (owner, 2026-12-11).
   let welcomed = false;
   const addWelcome = (at?: number) => {
     welcomed = true;
@@ -536,6 +537,22 @@ export function buildSlides(d: DeckData): DeckSlide[] {
                     </span>
                   ) : null}
                 </span>
+                {/* Owner, 2026-12-11: scan to save their contact. */}
+                {m.qr ? (
+                  <span className="ml-auto flex flex-none flex-col items-center gap-[0.4cqw]">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made on the server */}
+                    <img
+                      src={m.qr}
+                      alt={`QR code: save ${m.name}’s contact`}
+                      className="rounded-[0.6cqw] bg-white"
+                      style={{ width: group.length > 1 ? '9cqw' : '13cqw', height: group.length > 1 ? '9cqw' : '13cqw' }}
+                      data-testid="new-member-qr"
+                    />
+                    <span className="text-[1.2cqw] font-semibold" style={{ color: MUTED }}>
+                      Scan to save contact
+                    </span>
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>

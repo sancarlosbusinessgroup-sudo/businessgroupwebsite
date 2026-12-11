@@ -4,8 +4,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyBackground, interviewSeats, type FinalVote } from '@/lib/guest-pipeline';
 import { GuestProgress, GuestStepsProvider, StepCell, type GuestCardData } from './GuestSteps';
 
-// Owner, 2026-12-09: "Final Vote" is now "Voting", before "Membership Approval". Voting has "Send Voting Invitation to
-// All Management" (confirmed in a pop-up); Membership Approval has "Approve membership" once the vote approves them.
+// Owner, 2026-12-09: "Final Vote" is now "Voting", before "Membership Approval". Voting has "Send Voting Invitation"
+// (confirmed in a pop-up; to the Membership Committee's three voters since 2026-12-11); Membership Approval has
+// "Approve membership" once the vote approves them.
 
 const actions = vi.hoisted(() => ({
   sendVotingInvitation: vi.fn(async () => ({ status: 'success' as const, message: 'Voting invitation sent to all 3 of Management.' })),
@@ -14,6 +15,7 @@ const actions = vi.hoisted(() => ({
     message: 'Membership approved. They are now a member.',
     values: { ask: 'welcome' },
   })),
+  castFinalVote: vi.fn(async () => ({ status: 'success' as const, message: 'Your vote is saved.' })),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -23,7 +25,6 @@ vi.mock('@/app/actions/guests', () => ({
   acceptGuest: vi.fn(),
   approveApplicant: vi.fn(),
   archiveGuest: vi.fn(),
-  castFinalVote: vi.fn(),
   confirmPanelSlot: vi.fn(),
   declineGuest: vi.fn(),
   dismissAnnouncement: vi.fn(),
@@ -84,9 +85,9 @@ const guest = (o: Partial<GuestCardData> = {}): GuestCardData => ({
   ...o,
 });
 
-const show = (g: GuestCardData) =>
+const show = (g: GuestCardData, me: 'voter' | 'sub' | null = 'voter', meId = 'a') =>
   render(
-    <GuestStepsProvider nextMeeting={null} meId="a" guests={[g]}>
+    <GuestStepsProvider nextMeeting={null} meId={meId} guests={[g]} voting={{ me, subs: ['Sam Sub'], bgLead: 'Voter a' }}>
       <GuestProgress g={g} />
       <div data-testid="vote">
         <StepCell g={g} step="vote" />
@@ -107,16 +108,18 @@ beforeAll(() => {
   };
 });
 
-describe('Voting, then Membership Approval (owner, 2026-12-09)', () => {
-  it('at Voting: the invitation button opens a confirm pop-up that emails all of Management', async () => {
+describe('Voting, then Membership Approval (owner, 2026-12-09; three voters, all must approve, since 2026-12-11)', () => {
+  it('at Voting: the invitation button opens a confirm pop-up that emails the Membership Committee’s voters', async () => {
     show(guest());
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 6 of 7: Voting');
-    expect(screen.getByTestId('vote')).toHaveTextContent('Voting invitation not sent to Management yet.');
+    expect(screen.getByTestId('vote')).toHaveTextContent('Voting invitation not sent to the Membership Committee yet.');
+    expect(screen.getByTestId('vote')).toHaveTextContent('0 of 3 approved');
     expect(screen.getByTestId('membership')).toHaveTextContent('After Voting');
-    fireEvent.click(screen.getByRole('button', { name: /^Send Voting Invitation to All Management ?\(Gina Guest\)$/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send Voting Invitation to All Management?' });
-    expect(dialog).toHaveTextContent('Everyone on the Management list who votes (3 people) gets an email');
-    fireEvent.click(screen.getByRole('button', { name: 'Send to all Management' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Send Voting Invitation to the Membership Committee ?\(Gina Guest\)$/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send Voting Invitation to the Membership Committee?' });
+    expect(dialog).toHaveTextContent('The 3 voters (Voter a, Voter b, Voter c) get an email');
+    expect(dialog).toHaveTextContent('The email names the subs (Sam Sub)');
+    fireEvent.click(screen.getByRole('button', { name: 'Send to the Membership Committee' }));
     await waitFor(() => expect(actions.sendVotingInvitation).toHaveBeenCalledOnce());
     expect((actions.sendVotingInvitation.mock.calls[0] as unknown as [unknown, FormData])[1].get('id')).toBe('g1');
   });
@@ -128,20 +131,59 @@ describe('Voting, then Membership Approval (owner, 2026-12-09)', () => {
     expect(screen.queryByRole('button', { name: /^Send Voting Invitation/ })).toBeNull();
   });
 
-  it('the vote approved them: Voting shows Approved, Membership Approval has Approve membership', async () => {
+  it('two of three approvals decide nothing yet', () => {
     show(guest({ votes: voters(2), votingInvitedOn: 'Dec 9, 2026' }));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 6 of 7: Voting');
+    expect(screen.getByTestId('vote')).toHaveTextContent('2 of 3 approved');
+    expect(screen.getByTestId('vote')).toHaveTextContent('Waiting for 1 of 3 votes (all 3 must approve).');
+  });
+
+  it('the vote approved them: Voting shows Approved, Membership Approval has Approve membership', async () => {
+    show(guest({ votes: voters(3), votingInvitedOn: 'Dec 9, 2026' }));
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 7 of 7: Membership Approval');
     expect(screen.getByTestId('vote')).toHaveTextContent('Approved');
     expect(screen.queryByRole('button', { name: /Voting Invitation|Send again/ })).toBeNull();
-    // Owner, 2026-12-09: under the button, how many of Management voted and the result.
+    // Owner, 2026-12-09: under the button, how many voted and the result.
     expect(screen.getByTestId('membership')).toHaveTextContent('Vote result: Approved');
-    expect(screen.getByTestId('membership')).toHaveTextContent('2 of 3 of Management voted: 2 approve, 0 disapprove');
+    expect(screen.getByTestId('membership')).toHaveTextContent('3 of 3 of the Membership Committee voted: 3 approve, 0 disapprove');
     fireEvent.click(screen.getByRole('button', { name: /^Approve membership ?for Gina Guest$/ }));
     await screen.findByRole('dialog', { name: 'Approve Gina’s membership?' });
     fireEvent.click(screen.getAllByRole('button', { name: 'Approve membership' }).at(-1)!);
     await waitFor(() => expect(actions.approveVotedMembership).toHaveBeenCalledOnce());
     // Then the welcome email is offered, never sent by itself.
     expect(await screen.findByRole('dialog', { name: 'Email Gina that their membership is approved?' })).toBeInTheDocument();
+  });
+});
+
+// Owner, 2026-12-11: "If they are not available, Viv, Bob Padrick, and Laura can sub."
+describe('A sub votes in place of a voter who is away (owner, 2026-12-11)', () => {
+  it('the sub chooses a voter who hasn’t voted, then votes in their seat', async () => {
+    const g = guest({ votes: voters(1), votingInvitedOn: 'Dec 9, 2026' });
+    show(g, 'sub', 's1');
+    fireEvent.click(screen.getByRole('button', { name: /^See the votes \/ vote as a sub ?for Gina Guest$/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Voting: Gina Guest' });
+    expect(dialog).toHaveTextContent('A sub (Sam Sub) can vote in place of a voter who is away.');
+    const seat = screen.getByRole('combobox', { name: 'Voting in place of' });
+    // Only voters who haven't voted can be chosen.
+    expect([...(seat as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['Choose who is away…', 'Voter b', 'Voter c']);
+    const confirm = screen.getByRole('button', { name: /^Confirm my vote/ });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(seat, { target: { value: 'c' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Your vote' }), { target: { value: 'approve' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(actions.castFinalVote).toHaveBeenCalledOnce());
+    const fd = (actions.castFinalVote.mock.calls[0] as unknown as [unknown, FormData])[1];
+    expect([fd.get('vote'), fd.get('seat')]).toEqual(['approve', 'c']);
+  });
+
+  it('the voter sees who voted in their place', async () => {
+    const votes = voters(0).map((v) => (v.voterId === 'a' ? { ...v, vote: 'approve' as const, byId: 's1', by: 'Sam Sub' } : v));
+    show(guest({ votes, votingInvitedOn: 'Dec 9, 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Change my vote ?for Gina Guest$/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Voting: Gina Guest' });
+    expect(dialog).toHaveTextContent('Voted by Sam Sub (sub)');
+    expect(dialog).toHaveTextContent('Sam Sub voted in your place.');
+    expect(screen.queryByRole('button', { name: /^Confirm my vote/ })).toBeNull();
   });
 });
 

@@ -221,6 +221,12 @@ export type AttendanceRow = {
   override: 'yes' | 'no' | 'excused' | null;
   missed: number;
   atLimit: boolean;
+  /** Owner, 2026-12-11: on Zoom but away (camera and microphone off), set by hand. */
+  away: boolean;
+  /** Their RSVP said they are sending someone (owner, 2026-12-11). */
+  rsvpSending: 'team_member' | 'substitute' | null;
+  /** How many meetings in the last six months they sent someone to (from their RSVPs). */
+  sentSomeone: number;
 };
 
 export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string; rows: AttendanceRow[]; limit: number }) {
@@ -229,7 +235,7 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
     <form action={action} aria-label="Attendance for this meeting" className="flex flex-col gap-4">
       <input type="hidden" name="meetingId" value={meetingId} />
       <ScrollArea label="Attendance table">
-        <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[1280px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-line border-b">
               <th scope="col" className="py-2 pr-3">
@@ -242,13 +248,19 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
                 Missed (6 months)
               </th>
               <th scope="col" className="py-2 pr-3">
+                Sent someone (6 months)
+              </th>
+              <th scope="col" className="py-2 pr-3">
                 Attendance
               </th>
               <th scope="col" className="py-2 pr-3">
                 Late
               </th>
-              <th scope="col" className="py-2">
+              <th scope="col" className="py-2 pr-3">
                 Left early
+              </th>
+              <th scope="col" className="py-2">
+                Away
               </th>
             </tr>
           </thead>
@@ -274,9 +286,22 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
                       <Pill tone="teal">Left early · excused</Pill>
                     </span>
                   ) : null}
+                  {r.away ? (
+                    <span className="ml-2">
+                      <Pill tone="amber">Away</Pill>
+                    </span>
+                  ) : null}
                 </td>
                 <td className={`py-2 pr-3 tabular-nums ${r.atLimit ? 'text-red font-bold' : ''}`}>
                   {r.missed} of {limit}
+                </td>
+                <td className="py-2 pr-3 tabular-nums">
+                  {r.sentSomeone}
+                  {r.rsvpSending ? (
+                    <span className="ml-2">
+                      <Pill tone="teal">{r.rsvpSending === 'team_member' ? 'RSVP: sending a team member' : 'RSVP: sending a substitute'}</Pill>
+                    </span>
+                  ) : null}
                 </td>
                 <td className="py-2">
                   <label className="sr-only" htmlFor={`s-${r.id}`}>
@@ -317,6 +342,16 @@ export function AttendanceTable({ meetingId, rows, limit }: { meetingId: string;
                     <option value="yes">Left early</option>
                     <option value="no">Did not leave early</option>
                     <option value="excused">Excused – left early (emergency)</option>
+                  </select>
+                </td>
+                <td className="py-2 pl-3">
+                  <label className="sr-only" htmlFor={`a-${r.id}`}>
+                    Away: {r.name}
+                  </label>
+                  {/* Owner 2026-12-11: on Zoom but away, camera and microphone off. Zoom can't tell us this, so it is set by hand. */}
+                  <select key={String(r.away)} id={`a-${r.id}`} name={`a_${r.id}`} defaultValue={r.away ? 'yes' : 'no'} className="field min-h-11 py-1">
+                    <option value="no">—</option>
+                    <option value="yes">Away (camera and mic off)</option>
                   </select>
                 </td>
               </tr>

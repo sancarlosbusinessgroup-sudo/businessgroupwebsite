@@ -19,6 +19,7 @@ import { getPresentationMaterials } from '@/lib/data/presentation-materials';
 import { slotDescriptions, slotShort, slotTitles } from '@/lib/content';
 import { CorrectionForm } from './CorrectionForm';
 import { RsvpSelect } from './RsvpSelect';
+import { rsvpValue } from '@/lib/rsvp';
 import { ScrollArea } from '@/components/ScrollArea';
 
 export const metadata: Metadata = { title: 'Meetings & attendance' };
@@ -32,7 +33,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
 
   const [upcoming, rsvpRes, pastRes, attRes, spokeRes, endsRes, groupEndsRes, lastHeldRes] = await Promise.all([
     getUpcomingMeetings(80),
-    supabase.from('rsvps').select('meeting_id, attending').eq('profile_id', me.id),
+    supabase.from('rsvps').select('meeting_id, attending, sending').eq('profile_id', me.id),
     supabase
       .from('meetings')
       .select('id, starts_at, ends_at, cancelled_reason')
@@ -71,7 +72,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   ]);
   if (pastRes.error || attRes.error || rsvpRes.error) throw new Error('Could not load your meetings');
 
-  const rsvp = new Map((rsvpRes.data ?? []).map((r) => [r.meeting_id, r.attending ? ('yes' as const) : ('no' as const)]));
+  const rsvp = new Map((rsvpRes.data ?? []).map((r) => [r.meeting_id, rsvpValue(r)]));
   const history = attendanceHistory(pastRes.data ?? [], attRes.data ?? []);
   const yearStart = `${new Date().getFullYear()}-01-01`;
   const thisYear = history.items.filter((i) => i.meeting.starts_at >= yearStart && i.status === 'present').length;

@@ -14,7 +14,7 @@ import { safely } from '@/lib/email/notify';
 import { sendMemberRecap } from '@/lib/email/cron';
 import { requireAdmin } from '@/lib/auth';
 import { advanceGuest, logGuestEvent } from '@/lib/data/guest-steps';
-import { type ActionState, fieldErrors, formToObject, leadershipSchema, seatLimitSchema } from '@/lib/validation';
+import { GUEST_VOTERS, type ActionState, fieldErrors, formToObject, leadershipSchema, seatLimitSchema } from '@/lib/validation';
 
 // Every write here is also restricted to admins by RLS (is_admin()). Actions with side effects outside the
 // database (emails, Brevo) check the caller first, so a non-admin can't trigger them (audit, 2026-10-27).
@@ -86,7 +86,33 @@ export async function setSeatLimit(_prev: ActionState, formData: FormData): Prom
 // --- Management list (About page) ------------------------------------------
 
 function leadershipRow(d: z.output<typeof leadershipSchema>) {
-  return { name: d.name, role: d.role, bio: d.bio ?? null, profile_id: d.profileId, sort_order: d.sortOrder, guest_updates: d.guestUpdates };
+  return {
+    name: d.name,
+    role: d.role,
+    bio: d.bio ?? null,
+    profile_id: d.profileId,
+    sort_order: d.sortOrder,
+    guest_updates: d.guestUpdates,
+    guest_vote: d.guestVote,
+  };
+}
+
+/**
+ * Owner, 2026-12-11: at most three people vote on new members, and voting or subbing needs a linked account. Returns a
+ * message for the field, or null when it is fine. `id`: the row being edited (it doesn't count against the limit).
+ */
+async function guestVoteProblem(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  d: z.output<typeof leadershipSchema>,
+  id?: string,
+): Promise<string | null> {
+  if (!d.guestVote) return null;
+  if (!d.profileId) return 'Link their member profile first, so they can vote on the website.';
+  if (d.guestVote !== 'voter') return null;
+  let q = supabase.from('leadership').select('id', { count: 'exact', head: true }).eq('guest_vote', 'voter');
+  if (id) q = q.neq('id', id);
+  const { count } = await q;
+  return (count ?? 0) >= GUEST_VOTERS ? `Only ${GUEST_VOTERS} people vote. Change one of the others to “Sub” or “No” first.` : null;
 }
 
 export async function addLeader(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -94,9 +120,12 @@ export async function addLeader(_prev: ActionState, formData: FormData): Promise
   const parsed = leadershipSchema.safeParse(values);
   if (!parsed.success) return { status: 'error', message: 'Please fix the highlighted fields.', errors: fieldErrors(parsed.error), values };
   const supabase = await createClient();
+  const voteProblem = await guestVoteProblem(supabase, parsed.data);
+  if (voteProblem) return { status: 'error', message: voteProblem, errors: { guestVote: voteProblem }, values };
   const { error } = await supabase.from('leadership').insert(leadershipRow(parsed.data));
   if (error) return { status: 'error', message: GENERIC, values };
   revalidatePath('/admin/leadership');
+  revalidatePath('/admin/guests');
   revalidatePath('/about');
   await bustPublic('leadership');
   return { status: 'success', message: 'Added.' };
@@ -109,9 +138,12 @@ export async function updateLeader(_prev: ActionState, formData: FormData): Prom
   if (!id.success) return { status: 'error', message: GENERIC };
   if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error), values };
   const supabase = await createClient();
+  const voteProblem = await guestVoteProblem(supabase, parsed.data, id.data);
+  if (voteProblem) return { status: 'error', message: voteProblem, errors: { guestVote: voteProblem }, values };
   const { data, error } = await supabase.from('leadership').update(leadershipRow(parsed.data)).eq('id', id.data).select('id');
   if (error || !data?.length) return { status: 'error', message: GENERIC, values };
   revalidatePath('/admin/leadership');
+  revalidatePath('/admin/guests');
   revalidatePath('/about');
   await bustPublic('leadership');
   return { status: 'success', message: 'Saved' };
@@ -123,6 +155,7 @@ export async function removeLeader(formData: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.from('leadership').delete().eq('id', id.data);
   revalidatePath('/admin/leadership');
+  revalidatePath('/admin/guests');
   revalidatePath('/about');
   await bustPublic('leadership');
 }

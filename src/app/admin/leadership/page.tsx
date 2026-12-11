@@ -27,7 +27,8 @@ export default async function AdminLeadershipPage() {
         <AdminNav current="/admin/leadership" />
         <HowThisWorks tab="/admin/leadership">
           The people listed here appear in the Management section of the About page, in sort order. While the list is empty, About shows the original leadership
-          text.
+          text. <strong>Votes on new members</strong> sets who votes in Guest Invites &amp; Applications: three people vote and all must approve; a sub can vote
+          in place of one who is away. The voters also take turns, one month each, being in charge of the Background Checks.
         </HowThisWorks>
         <div className="flex flex-wrap items-start gap-5">
           <section className="card flex min-w-0 flex-[3_1_520px] flex-col gap-3.5 p-[22px]" aria-labelledby="team-h">

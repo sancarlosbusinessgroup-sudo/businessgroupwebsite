@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { rsvpColumns } from '@/lib/rsvp';
 import { createClient } from '@/lib/supabase/server';
 import { bustPublic } from '@/lib/data/public';
 import {
@@ -64,10 +65,13 @@ export async function joinMeeting(formData: FormData): Promise<void> {
   redirect(data);
 }
 
-/** RSVP dropdown: "yes" = can attend, "no" = can't attend, "" = clear the answer. */
+/**
+ * RSVP dropdown: "yes" = can attend, "no" = can't attend, "team_member" / "substitute" = can't attend and sending
+ * someone (owner, 2026-12-11), "" = clear the answer.
+ */
 export async function setRsvp(formData: FormData): Promise<void> {
   const id = uuid.safeParse(formData.get('meetingId'));
-  const answer = z.enum(['yes', 'no', '']).safeParse(formData.get('answer') ?? '');
+  const answer = z.enum(['yes', 'no', 'team_member', 'substitute', '']).safeParse(formData.get('answer') ?? '');
   if (!id.success || !answer.success) return;
   const { supabase, user } = await session();
   if (!user) return;
@@ -75,7 +79,7 @@ export async function setRsvp(formData: FormData): Promise<void> {
   else
     await supabase
       .from('rsvps')
-      .upsert({ meeting_id: id.data, profile_id: user.id, attending: answer.data === 'yes' }, { onConflict: 'meeting_id,profile_id' });
+      .upsert({ meeting_id: id.data, profile_id: user.id, ...rsvpColumns(answer.data) }, { onConflict: 'meeting_id,profile_id' });
   revalidatePath('/meetings');
   revalidatePath('/dashboard');
 }

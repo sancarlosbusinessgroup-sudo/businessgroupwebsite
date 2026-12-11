@@ -240,10 +240,16 @@ test('Meetings → Past Meeting Slides: past meetings with their slides, present
   }
 });
 
-test('Interview Guidelines: one page for members, linked from the interviews', async ({ page }) => {
+// Owner, 2026-12-11: Management only (was every member, 2026-12-08). Members go to their dashboard.
+test('Interview Guidelines: one page for Management, linked from the interviews', async ({ page }) => {
   await page.goto('/interview-guidelines');
   await expect(page).toHaveURL(/\/login\?next=%2Finterview-guidelines/);
   await login(page, users.member, undefined, '/interview-guidelines');
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto('/interview-guidelines');
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.context().clearCookies();
+  await login(page, users.admin, undefined, '/interview-guidelines');
   await expect(page.getByRole('heading', { name: 'Interview Guidelines', level: 1 })).toBeVisible();
   for (const h of ['1. Business legitimacy', '4. Commitment and availability', '7. Group culture fit', 'Suggested process'])
     await expect(page.getByRole('heading', { name: h })).toBeVisible();
@@ -293,6 +299,9 @@ test('new members: a welcome slide with photo and contact details, and the Team 
     await expect(slide).toContainText(email);
     await expect(slide).toContainText('650-555-0177');
     await expect(slide).toContainText('nina.example.org');
+    // Owner, 2026-12-11: a QR code to save their contact.
+    await expect(slide.getByRole('img', { name: `QR code: save Nina New${stamp}’s contact` })).toBeVisible();
+    await expect(slide).toContainText('Scan to save contact');
 
     // The daily job the day before (Monday, March 15, 7 AM Pacific): one reminder to the Team Leader, not twice.
     const auth = { authorization: 'Bearer local-cron-secret' };
