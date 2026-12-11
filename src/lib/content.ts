@@ -168,7 +168,7 @@ export const memberGuideVideos = {
  */
 export const adminGuideVideos = {
   narrated: true,
-  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '36:48' },
+  full: { file: 'admins-guide-full', title: 'Admin Guide: the full tour', duration: '34:59' },
   chapters: [
     {
       file: '01-admin-area',
@@ -227,8 +227,8 @@ export const adminGuideVideos = {
     {
       file: '10-guests',
       title: 'Guest Invites & Applications',
-      duration: '7:11',
-      text: 'Every step from invite request to Membership Approval: each button, pop-up and email the guest, Management, the committee and the members get, including the voting invitation and the vote.',
+      duration: '5:20',
+      text: 'Every step from invite request to Membership Approval: the Background Check and the Interviews together, the Membership Committee’s vote (all three must approve, with a sub standing in), the emails, the welcome slide, rejecting, archiving and adding a guest.',
     },
     {
       file: '11-members',

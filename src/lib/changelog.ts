@@ -38,6 +38,13 @@ export const changelog: readonly ChangelogEntry[] = [
   // ── December 2026 ──
   {
     date: '2026-12-10',
+    kind: 'changed',
+    title: 'Admin Video Guides: the Guest Invites & Applications chapter re-recorded for the new voting and Background Check',
+    details:
+      'It now shows the Background Check and the Interviews running together, the monthly person in charge, the optional checklist, the three Membership Committee voters (with a sub voting for one who is away), and the new member on the welcome slide with the QR code. The full tour is rebuilt with it (now 34:59).',
+  },
+  {
+    date: '2026-12-10',
     kind: 'data',
     ref: '9be4ccb',
     title: 'Management: David, Mark and Michelle vote on new members; Viv, Bob and Laura are the subs',
